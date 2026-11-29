@@ -6,14 +6,10 @@ This document is the handoff gate between application hardening and the user's m
 ## User's current database facts (reported / snapshot supplied by user)
 - Database: `sparepart_db`
 - Engine: TiDB Cloud Starter, MySQL-compatible
-- Snapshot previously supplied by user: 31 tables; 25/30 required table checks were present, five tables were missing at that time:
-  - `accounting_periods`
-  - `accounting_period_guard`
-  - `cash_transactions`
-  - `channel_cost_allocations`
-  - `product_price_history`
+- User later supplied a table/index snapshot reporting 42 tables and 117 indexes, and separately confirmed all four migration-025 tables exist.
+- User reports migration files 001–025 have been applied; this is user-confirmed, not independently queried by the coding agent.
 - User reported only exploratory setup, no production usage or real business transactions.
-- These are historical snapshot facts, not a fresh live inspection. Re-audit current schema before migration.
+- These are reported facts, not a fresh live inspection. Re-audit current schema before applying migration 026.
 
 ## Gate before asking user to run SQL
 - [ ] All application-code blockers found in audit have either been fixed or explicitly listed as not implemented. (Current partial distributor return/history implementation and remaining gaps are documented.)
@@ -37,13 +33,7 @@ This document is the handoff gate between application hardening and the user's m
 7. **Operational safety**: backup confirmation, credentials safety, transaction limitations for DDL, and how to stop if a statement fails.
 
 ## Current migration status note (important)
-The user has confirmed completion of the 11 migration checks they previously reported (including 017 after column verification and 018). That does **not** verify the newer migration files 019–024. Before final database handoff, check each of these against the actual `sparepart_db` schema and run only missing, preflight-approved statements:
-- 019 consignment delivery print audit
-- 020 cash reconciliation sessions
-- 021 retail receipt print audit
-- 022 cash account source type
-- 023 distributor sales-report print event audit
-- 024 single distributor login unique index (duplicate preflight is mandatory)
+The user reports migrations 001–025 are applied. Migration 025 was executed and the user confirmed these four tables are present: `distributor_shortage_claims`, `distributor_shortage_claim_items`, `bank_statement_imports`, and `bank_statement_rows`. Do not rerun 025 blindly. Migration 026 is in main but has not been confirmed applied. Before using the opening-balance form, preflight and apply the latest `server/migrations/026_opening_cash_balances.sql`; if an earlier 026 version was run, rerun the latest additive file to seed account 3900 and ensure missing columns/indexes exist.
 No migration SQL was executed by the coding agent.
 
 ## Additional migrations created during hardening
@@ -54,8 +44,8 @@ No migration SQL was executed by the coding agent.
 - `022_cash_account_source_type.sql`: cash/bank source classification (`RETAIL`, `SALES`, `GENERAL`); existing accounts default `GENERAL`, and owner can reclassify only before any journal/cash transaction history.
 - `023_sales_report_print_event_audit.sql`: append-only print/reprint event log for distributor sales notes; rapid-print audit uses the first logged print timestamp. Legacy reports without event logs fall back to the migration-017 last-print timestamp and are labelled as legacy. Migration 023 is included in the migration-order review.
 - `024_users_single_distributor_login.sql`: unique index enforcing one distributor login per distributor, matching current reset-password and distributor-creation logic; preflight duplicate check required.
-- `025_shortage_claims_bank_statement_reconciliation.sql`: claim review/settlement audit tables and external bank-statement import/matching tables; additive and not yet applied.
-- All are additive; review schema dependencies against TiDB before running.
+- `025_shortage_claims_bank_statement_reconciliation.sql`: claim review/settlement audit tables and external bank-statement import/matching tables; user reports applied and four tables confirmed. Claim API now requires a posted delivery reference and caps cumulative claims. Claim approval/settlement remains informational and does not automatically post stock, AR or cash journals.
+- `026_opening_cash_balances.sql`: opening cash/bank batch and journal-reference schema; seeds 3900 Ekuitas Saldo Awal so an existing cash balance is not misclassified as a new owner capital contribution. User application is pending.\n- All are additive; review schema dependencies against TiDB before running.
 
 ## Cash reconciliation sessions (migration 020)
 - Owner-only opening/closing count sessions per cash/bank account.
@@ -85,7 +75,7 @@ No migration SQL was executed by the coding agent.
 - Ecer and distributor channel revenue, costs, remittances, and cash sources must stay separately traceable.
 
 ## Current state
-This is a preparation/checklist document. It does not certify application readiness, schema readiness, or migration safety. The migration audit starts only after the remaining implementation and tests are completed and the latest branch is checked.
+Code hardening PRs #14–#18, #20 and #22 have been merged to main and passed CI on their PR heads. This document still does not certify application readiness, live schema readiness, or migration safety. Enzonic deployment and runtime TiDB reconciliation remain unverified. Read-only transaction checks are in TIDB_TRANSACTION_INTEGRITY_AUDIT.sql; run them after migration 026.
 
 ## Migration 025 — new audit gap tables (not applied)
 - `distributor_shortage_claims` / `_items`: distributor claim with optional delivery linkage, evidence reference, review status, approved quantities, HPP snapshots, approved charge and settlement fields. Claim approval is review metadata only; it does not post stock, AR, or GL.
