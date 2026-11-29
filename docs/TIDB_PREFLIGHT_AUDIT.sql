@@ -14,6 +14,7 @@ SELECT expected.table_name,
 FROM (
  SELECT 'accounting_periods' table_name UNION ALL SELECT 'accounting_period_guard' UNION ALL SELECT 'auth_sessions' UNION ALL SELECT 'owner_setup_guard'
  UNION ALL SELECT 'accounts' UNION ALL SELECT 'audit_logs'
+ UNION ALL SELECT 'bank_statement_imports' UNION ALL SELECT 'bank_statement_rows'
  UNION ALL SELECT 'cash_accounts' UNION ALL SELECT 'cash_transactions'
  UNION ALL SELECT 'channel_cost_allocations' UNION ALL SELECT 'consignment_deliveries'
  UNION ALL SELECT 'consignment_delivery_items' UNION ALL SELECT 'consignment_delivery_print_logs'
@@ -22,9 +23,10 @@ FROM (
  UNION ALL SELECT 'distributor_payment_allocations' UNION ALL SELECT 'distributor_payment_submissions'
  UNION ALL SELECT 'distributor_sales_report_items' UNION ALL SELECT 'distributor_sales_reports' UNION ALL SELECT 'distributor_sales_report_print_logs'
  UNION ALL SELECT 'distributor_sales_return_items' UNION ALL SELECT 'distributor_sales_returns'
+ UNION ALL SELECT 'distributor_shortage_claim_items' UNION ALL SELECT 'distributor_shortage_claims'
  UNION ALL SELECT 'distributors' UNION ALL SELECT 'expenses' UNION ALL SELECT 'inventory_adjustments'
  UNION ALL SELECT 'inventory_adjustment_items' UNION ALL SELECT 'journal_entries' UNION ALL SELECT 'journal_lines'
- UNION ALL SELECT 'opening_balances' UNION ALL SELECT 'product_price_history' UNION ALL SELECT 'products'
+ UNION ALL SELECT 'opening_balances' UNION ALL SELECT 'opening_balance_batches' UNION ALL SELECT 'product_price_history' UNION ALL SELECT 'products'
  UNION ALL SELECT 'purchase_items' UNION ALL SELECT 'purchase_returns' UNION ALL SELECT 'purchase_return_items'
  UNION ALL SELECT 'purchases' UNION ALL SELECT 'retail_sale_items' UNION ALL SELECT 'retail_sale_print_logs' UNION ALL SELECT 'retail_sale_returns'
  UNION ALL SELECT 'retail_sale_return_items' UNION ALL SELECT 'retail_sales' UNION ALL SELECT 'stock_locations'
@@ -44,10 +46,10 @@ WHERE TABLE_SCHEMA=DATABASE()
  'consignment_deliveries','consignment_delivery_items','distributor_sales_reports',
  'distributor_sales_report_items','distributor_payment_submissions',
  'distributor_payment_allocations','distributor_sales_returns','distributor_sales_return_items','supplier_payment_allocations','purchase_returns','purchase_return_items',
- 'accounts','cash_accounts','cash_transactions','expenses','channel_cost_allocations',
- 'product_price_history','accounting_periods','accounting_period_guard',
+ 'accounts','bank_statement_imports','bank_statement_rows','cash_accounts','cash_transactions','expenses','channel_cost_allocations',
+ 'product_price_history','opening_balance_batches','opening_balances','accounting_periods','accounting_period_guard',
  'inventory_adjustments','inventory_adjustment_items','consignment_delivery_print_logs',
- 'distributor_consignment_return_requests','distributor_consignment_return_request_items','cash_reconciliation_sessions','distributor_sales_report_print_logs','retail_sales','retail_sale_items','retail_sale_print_logs','retail_sale_returns','retail_sale_return_items'
+ 'distributor_consignment_return_requests','distributor_consignment_return_request_items','distributor_shortage_claims','distributor_shortage_claim_items','cash_reconciliation_sessions','distributor_sales_report_print_logs','retail_sales','retail_sale_items','retail_sale_print_logs','retail_sale_returns','retail_sale_return_items'
  )
 ORDER BY TABLE_NAME, ORDINAL_POSITION;
 
@@ -114,7 +116,32 @@ FROM (
  SELECT 'distributor_sales_report_print_logs','report_id' UNION ALL
  SELECT 'distributor_sales_report_print_logs','print_number' UNION ALL
  SELECT 'distributor_sales_report_print_logs','user_id' UNION ALL
- SELECT 'distributor_sales_report_print_logs','printed_at'
+ SELECT 'distributor_sales_report_print_logs','printed_at' UNION ALL
+ SELECT 'distributor_shortage_claims','claim_code' UNION ALL
+ SELECT 'distributor_shortage_claims','delivery_id' UNION ALL
+ SELECT 'distributor_shortage_claims','settlement_status' UNION ALL
+ SELECT 'distributor_shortage_claims','approved_charge_amount' UNION ALL
+ SELECT 'distributor_shortage_claim_items','quantity_claimed' UNION ALL
+ SELECT 'distributor_shortage_claim_items','quantity_approved' UNION ALL
+ SELECT 'bank_statement_imports','import_code' UNION ALL
+ SELECT 'bank_statement_imports','cash_account_id' UNION ALL
+ SELECT 'bank_statement_imports','file_fingerprint' UNION ALL
+ SELECT 'bank_statement_imports','status' UNION ALL
+ SELECT 'bank_statement_rows','import_id' UNION ALL
+ SELECT 'bank_statement_rows','row_number' UNION ALL
+ SELECT 'bank_statement_rows','match_status' UNION ALL
+ SELECT 'bank_statement_rows','matched_journal_entry_id' UNION ALL
+ SELECT 'opening_balance_batches','batch_code' UNION ALL
+ SELECT 'opening_balance_batches','cash_account_id' UNION ALL
+ SELECT 'opening_balance_batches','ledger_account_id' UNION ALL
+ SELECT 'opening_balance_batches','balance_date' UNION ALL
+ SELECT 'opening_balance_batches','amount' UNION ALL
+ SELECT 'opening_balance_batches','journal_entry_id' UNION ALL
+ SELECT 'opening_balance_batches','status' UNION ALL
+ SELECT 'opening_balance_batches','created_by_user_id' UNION ALL
+ SELECT 'opening_balances','batch_id' UNION ALL
+ SELECT 'opening_balances','journal_entry_id' UNION ALL
+ SELECT 'opening_balances','created_by_user_id'
 ) expected
 LEFT JOIN information_schema.COLUMNS actual
  ON actual.TABLE_SCHEMA=DATABASE()
@@ -128,18 +155,19 @@ FROM information_schema.STATISTICS
 WHERE TABLE_SCHEMA=DATABASE()
  AND TABLE_NAME IN (
  'users','products','stock_locations','stock_movements','distributors',
+ 'bank_statement_imports','bank_statement_rows','opening_balance_batches','opening_balances',
  'consignment_deliveries','consignment_delivery_items','distributor_sales_reports',
  'distributor_sales_report_items','distributor_payment_submissions',
  'distributor_payment_allocations','distributor_sales_returns','distributor_sales_return_items',
  'accounts','cash_accounts','cash_transactions','expenses','channel_cost_allocations',
  'product_price_history','accounting_periods','accounting_period_guard',
  'inventory_adjustments','inventory_adjustment_items','consignment_delivery_print_logs',
- 'distributor_consignment_return_requests','distributor_consignment_return_request_items','cash_reconciliation_sessions',
+ 'distributor_consignment_return_requests','distributor_consignment_return_request_items','distributor_shortage_claims','distributor_shortage_claim_items','cash_reconciliation_sessions',
  'retail_sales','retail_sale_items','retail_sale_print_logs','retail_sale_returns','retail_sale_return_items'
  )
 ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX;
 
--- Expected indexes for migrations 007 and 024 (read-only check).
+-- Expected indexes for migrations 007, 024, 025 and 026 (read-only check).
 SELECT expected.table_name,expected.index_name,
        CASE WHEN actual.INDEX_NAME IS NULL THEN 'MISSING' ELSE 'PRESENT' END status,
        actual.NON_UNIQUE
@@ -149,7 +177,19 @@ FROM (
  SELECT 'auth_sessions','idx_auth_sessions_expiry' UNION ALL
  SELECT 'auth_sessions','idx_auth_sessions_revoked' UNION ALL
  SELECT 'owner_setup_guard','PRIMARY' UNION ALL
- SELECT 'users','uq_users_single_distributor_login'
+ SELECT 'users','uq_users_single_distributor_login' UNION ALL
+ SELECT 'distributor_shortage_claims','uq_shortage_claim_code' UNION ALL
+ SELECT 'bank_statement_imports','uq_bank_statement_import_code' UNION ALL
+ SELECT 'bank_statement_imports','uq_bank_statement_file_fingerprint' UNION ALL
+ SELECT 'bank_statement_rows','uq_bank_statement_row_fingerprint' UNION ALL
+ SELECT 'bank_statement_rows','uq_bank_statement_row_number' UNION ALL
+ SELECT 'bank_statement_rows','uq_bank_statement_journal_match' UNION ALL
+ SELECT 'opening_balance_batches','uq_opening_balance_batch_code' UNION ALL
+ SELECT 'opening_balance_batches','uq_opening_balance_cash_account' UNION ALL
+ SELECT 'opening_balance_batches','uq_opening_balance_ledger_account' UNION ALL
+ SELECT 'opening_balance_batches','uq_opening_balance_journal' UNION ALL
+ SELECT 'opening_balances','uq_opening_balance_batch_account' UNION ALL
+ SELECT 'opening_balances','idx_opening_balances_journal'
 ) expected
 LEFT JOIN information_schema.STATISTICS actual
  ON actual.TABLE_SCHEMA=DATABASE()
@@ -161,12 +201,19 @@ ORDER BY expected.table_name,expected.index_name;
 -- Read-only counts for core tables reported as existing in the initial DB snapshot.
 -- If any of these are absent, skip the corresponding count statement.
 SELECT 'users' table_name, COUNT(*) row_count FROM users
+UNION ALL SELECT 'bank_statement_imports',COUNT(*) FROM bank_statement_imports
+UNION ALL SELECT 'bank_statement_rows',COUNT(*) FROM bank_statement_rows
+UNION ALL SELECT 'distributor_shortage_claims',COUNT(*) FROM distributor_shortage_claims
+UNION ALL SELECT 'distributor_shortage_claim_items',COUNT(*) FROM distributor_shortage_claim_items
 UNION ALL SELECT 'products',COUNT(*) FROM products
 UNION ALL SELECT 'stock_locations',COUNT(*) FROM stock_locations
 UNION ALL SELECT 'stock_movements',COUNT(*) FROM stock_movements
 UNION ALL SELECT 'suppliers',COUNT(*) FROM suppliers
 UNION ALL SELECT 'distributors',COUNT(*) FROM distributors
 ORDER BY table_name;
+
+-- CONDITIONAL POSTFLIGHT: run only after migration 026 created opening_balance_batches.
+SELECT 'opening_balance_batches' table_name,COUNT(*) row_count FROM opening_balance_batches;
 
 -- CONDITIONAL POSTFLIGHT: run only after migration 007 created owner_setup_guard.
 SELECT id,COUNT(*) guard_rows FROM owner_setup_guard WHERE id=1 GROUP BY id;
