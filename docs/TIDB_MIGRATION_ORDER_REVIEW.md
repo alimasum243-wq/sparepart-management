@@ -30,10 +30,12 @@ The SQL files are manual migration scripts. **Do not run them until preflight is
 24. `server/migrations/022_cash_account_source_type.sql`
 25. `server/migrations/023_sales_report_print_event_audit.sql`
 26. `server/migrations/024_users_single_distributor_login.sql` — unique constraint to enforce one distributor login per distributor; duplicate `users.distributor_id` values must be resolved during preflight before applying.
+27. `server/migrations/025_shortage_claims_bank_statement_reconciliation.sql` — shortage claim and bank statement import/matching tables. User reports this migration was applied and all four tables were confirmed present; do not rerun blindly.
+28. `server/migrations/026_opening_cash_balances.sql` — opening cash/bank batch, journal links, and account 3900 Ekuitas Saldo Awal. This migration is new and still requires TiDB preflight/application. If the earlier 026 version was applied, rerunning the updated additive file is intended to add account 3900 and ensure missing columns/indexes exist.
 
 This is a **provisional dependency order only**, not approval to execute. Each statement must be conditionally reconciled to the live schema before the user runs SQL.
 
-## Prefix collisions, legacy file, and migration tracking
+## Status update (2026-11-29)\n\n- User confirmed migration 025 was executed; `distributor_shortage_claims`, `distributor_shortage_claim_items`, `bank_statement_imports`, and `bank_statement_rows` were verified present by the user. Treat 025 as applied, not missing.\n- Migration 026 is in main but not confirmed applied. It creates `opening_balance_batches`, extends `opening_balances`, and seeds 3900 Ekuitas Saldo Awal.\n- No migration ledger exists; the exact live schema still needs read-only preflight.\n\n## Prefix collisions, legacy file, and migration tracking
 
 - Prefix 004 has two files; prefix 005 has two files. Do not rely on lexicographic ordering; use the dependency list above only after schema checks.
 - **Server migration 002 is absent.** A separate file `database/migrations/002_distributor_accounting_foundation.sql` exists but is a legacy/alternate migration: it is not in the active `server/migrations` set, includes non-idempotent `ALTER TABLE` statements, and creates older table shapes/names (including `consignment_dispatches`) that differ from the current implementation. **Do not run it as a missing migration 002 and do not combine it with the active migration series.** Its objects/changes must only be considered after explicit comparison with actual schema.
