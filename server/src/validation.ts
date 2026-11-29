@@ -68,3 +68,5 @@ export const safeOperationalMessage = (error:unknown,fallback:string):string => 
   if(error instanceof Error&&error.name!=='Error')return fallback;
   return error instanceof Error?error.message:fallback;
 };
+
+export const validShortageClaimQty = (delivered:number,previouslyClaimed:number,requested:number):boolean => Number.isFinite(delivered)&&Number.isFinite(previouslyClaimed)&&Number.isFinite(requested)&&delivered>=0&&previouslyClaimed>=0&&requested>0&&hasAtMost3Decimals(previouslyClaimed)&&hasAtMost3Decimals(requested)&&previouslyClaimed+requested<=delivered+0.0000001;
