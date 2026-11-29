@@ -7,7 +7,7 @@
 ## Verified baseline (reported/observed)
 - User reports migrations 001–025 are applied; four migration-025 tables were confirmed present by the user. This remains user-reported, not an independent database connection.
 - Migration 026 is now in main for opening cash/bank balances and account 3900 Ekuitas Saldo Awal; TiDB application is pending user execution/verification.
-- PRs #13–#18, #20–#26 are merged. PR #15 aligns HPP to location-weighted average cost; PR #16 requires shortage claims to reference a delivery; PR #17 protects control accounts from manual journals; PR #18/#21/#22 add the opening cash workflow, batch status and credit 3900 rather than 3100; PR #20 allows GENERAL cash accounts to be shared across channels; PR #23 supports 110x/111x subaccounts; PR #24 blocks all 110x/111x from manual journals; PR #25 prevents account-code overflow; PR #26 adds read-only TiDB integrity checks.
+- PRs #13–#18, #20–#27 are merged. PR #15 aligns HPP to location-weighted average cost; PR #16 requires shortage claims to reference a delivery; PR #17 protects control accounts from manual journals; PR #18/#21/#22 add the opening cash workflow, batch status and credit 3900 rather than 3100; PR #20 allows GENERAL cash accounts to be shared across channels; PR #23 supports 110x/111x subaccounts; PR #24 blocks all 110x/111x from manual journals; PR #25 prevents account-code overflow; PR #26 adds read-only TiDB integrity checks; PR #27 aligns the manual-journal UI with the 110x/111x backend guard and updates Enzonic deployment guidance.
 - CI passed on those PR heads before merge. Re-check the exact latest main SHA and main-branch workflows before deployment.
 - Code review is not proof of runtime transaction correctness; the read-only SQL checks are in `docs/TIDB_TRANSACTION_INTEGRITY_AUDIT.sql`.
 
@@ -23,7 +23,7 @@
 Environment: user chose online application testing rather than local setup. Because the assistant cannot access deployment controls or the database directly, online runtime acceptance requires the user to open the deployed app and provide observed results. The reported empty database status is not independently verified.
 
 ### A1. Opening balances and trial balance
-- [ ] Apply migration 026 and confirm `opening_balance_batches`, added `opening_balances` reference columns, and account 3900 Ekuitas Saldo Awal.
+- [ ] Apply the latest migration 026 and confirm `opening_balance_batches.status`, added `opening_balances` reference columns, and account 3900 Ekuitas Saldo Awal. The migration now uses ALTER ... ADD COLUMN IF NOT EXISTS so an earlier 026 revision can be safely rerun.
 - [ ] Record the pre-existing Rp40,000,000 cash in KAS-UTAMA through the Saldo Awal Kas/Bank form. Expected journal: Dr 1100 Kas Rp40,000,000 / Cr 3900 Ekuitas Saldo Awal Rp40,000,000. Do not also record the same amount as Setoran Modal 3100.
 - [ ] Record the two agreed cash purchases separately through Pembelian after the opening balance; verify cash remaining Rp2,665,000 after Rp22,310,000 and Rp15,025,000 purchases, assuming no other cash movements.
 - [ ] Enter opening inventory by product/location only through the stock opening adjustment workflow, not a manual journal to account 1300.
