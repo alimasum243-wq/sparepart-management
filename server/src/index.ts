@@ -809,35 +809,6 @@ app.post('/api/expenses', async (req,res) => {
 
 
 // Pembayaran utang pemasok: dapat dicicil dan dialokasikan ke beberapa faktur.
-app.get("/api/supplier-payments/outstanding", async (_req,res) => {
-  try {
-    const [rows] = await pool.query<RowDataPacket[]>(`
-      SELECT p.id AS purchase_id,p.purchase_code,p.supplier_invoice_no,p.purchase_date,
-        p.supplier_id,s.supplier_name,p.grand_total,
-        COALESCE(a.allocated_total,0) AS paid_total,COALESCE(pr.returned_total,0) AS returned_total,COALESCE(sc.applied_total,0) AS applied_credit_total,
-        GREATEST(p.grand_total-COALESCE(a.allocated_total,0)-COALESCE(pr.returned_total,0)-COALESCE(sc.applied_total,0),0) AS outstanding
-      FROM purchases p
-      JOIN suppliers s ON s.id=p.supplier_id
-      LEFT JOIN (
-        SELECT spa.purchase_id,SUM(spa.allocated_amount) AS allocated_total
-        FROM supplier_payment_allocations spa
-        JOIN supplier_payments sp ON sp.id=spa.supplier_payment_id
-        WHERE sp.posted_at IS NOT NULL
-        GROUP BY spa.purchase_id
-      ) a ON a.purchase_id=p.id
-      LEFT JOIN (SELECT p2.id purchase_id,SUM(pr.total) returned_total FROM purchase_returns pr JOIN purchases p2 ON p2.id=pr.purchase_id WHERE pr.status='POSTED' GROUP BY p2.id) pr ON pr.purchase_id=p.id
-      LEFT JOIN (SELECT purchase_id,SUM(amount) applied_total FROM supplier_credit_settlements WHERE settlement_type='APPLY_TO_PURCHASE' AND status='POSTED' GROUP BY purchase_id) sc ON sc.purchase_id=p.id
-      WHERE p.status='POSTED'
-        AND p.grand_total>COALESCE(a.allocated_total,0)+COALESCE(pr.returned_total,0)+COALESCE(sc.applied_total,0)
-      ORDER BY p.purchase_date,p.id
-    `);
-    res.json({ok:true,purchases:rows});
-  } catch(error) {
-    console.error("Gagal memuat utang pemasok:",error);
-    res.status(500).json({ok:false,message:"Gagal memuat daftar utang pemasok."});
-  }
-});
-
 app.post("/api/supplier-payments", async (_req,res) => {
   return res.status(409).json({ok:false,message:"Pembelian wajib dibayar lunas melalui kas/bank saat transaksi. Pembayaran utang pemasok terpisah tidak digunakan."});
 });
@@ -848,8 +819,8 @@ app.get("/api/supplier-credits",async(_req,res)=>{
  }catch(e){return res.status(503).json({ok:false,message:safeOperationalMessage(e,'Kredit pemasok belum tersedia; jalankan migration 027.')});}
 });
 app.post("/api/supplier-credits/:id/settle",async(req,res)=>{
- const id=Number(req.params.id),date=String(req.body?.settlement_date||''),type=String(req.body?.settlement_type||'').toUpperCase(),amount=Number(req.body?.amount),purchaseId=Number(req.body?.purchase_id||0),cashId=Number(req.body?.cash_account_id||0);
- if(!Number.isInteger(id)||id<=0||!isDateOnly(date)||type!=='REFUND'||!Number.isFinite(amount)||amount<=0||amount>1000000000000||!hasAtMost2Decimals(amount)||(type==='REFUND'&&(!Number.isInteger(cashId)||cashId<=0))||(type==='APPLY_TO_PURCHASE'&&(!Number.isInteger(purchaseId)||purchaseId<=0)))return res.status(400).json({ok:false,message:'Tanggal, jenis penyelesaian, nominal, dan akun/faktur wajib valid.'});
+ const id=Number(req.params.id),date=String(req.body?.settlement_date||''),type=String(req.body?.settlement_type||'').toUpperCase(),amount=Number(req.body?.amount),cashId=Number(req.body?.cash_account_id||0);
+ if(!Number.isInteger(id)||id<=0||!isDateOnly(date)||type!=='REFUND'||!Number.isFinite(amount)||amount<=0||amount>1000000000000||!hasAtMost2Decimals(amount)||!Number.isInteger(cashId)||cashId<=0)return res.status(400).json({ok:false,message:'Tanggal, nominal, dan akun kas/bank penerima refund wajib valid.'});
  const conn=await pool.getConnection();
  try{
   await conn.beginTransaction();await assertAccountingPeriodOpen(conn,date);
@@ -865,7 +836,7 @@ app.post("/api/supplier-credits/:id/settle",async(req,res)=>{
   if(!cash.length||!cash[0].ledger_id||!validCashLedgerAccount(String(cash[0].account_type),String(cash[0].ledger_code)))throw new Error('Akun kas/bank tidak aktif atau ledger-nya tidak sesuai kelompok kode kas/bank.');
   const debitAccount=Number(cash[0].ledger_id),description='Pengembalian dana kredit retur pemasok';
   const settlementCode=`KST-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
-  const [ins]=await conn.execute<ResultSetHeader>(`INSERT INTO supplier_credit_settlements (settlement_code,credit_note_id,supplier_id,settlement_type,purchase_id,cash_account_id,settlement_date,amount,status,created_by_user_id) VALUES (?,?,?,?,?,?,?,?,'POSTED',?)`,[settlementCode,id,note.supplier_id,type,type==='APPLY_TO_PURCHASE'?purchaseId:null,type==='REFUND'?cashId:null,date,amount,(req as any).identity?.id||null]);
+  const [ins]=await conn.execute<ResultSetHeader>(`INSERT INTO supplier_credit_settlements (settlement_code,credit_note_id,supplier_id,settlement_type,purchase_id,cash_account_id,settlement_date,amount,status,created_by_user_id) VALUES (?,?,?,?,?,?,?,?,'POSTED',?)`,[settlementCode,id,note.supplier_id,'REFUND',null,cashId,date,amount,(req as any).identity?.id||null]);
   const journalCode=`JRN-${settlementCode}`;
   const [j]=await conn.execute<ResultSetHeader>(`INSERT INTO journal_entries (journal_code,journal_date,source_type,source_id,description,status,created_by_user_id) VALUES (?,?, 'SUPPLIER_CREDIT_SETTLEMENT', ?, ?, 'POSTED', ?)`,[journalCode,date,ins.insertId,description,(req as any).identity?.id||null]);
   await conn.execute(`INSERT INTO journal_lines (journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,0,?),(?,?,0,?,?)`,[j.insertId,debitAccount,amount,description,j.insertId,Number(creditAccount[0].id),amount,'Pengurangan piutang retur pemasok']);
@@ -873,7 +844,7 @@ app.post("/api/supplier-credits/:id/settle",async(req,res)=>{
   await conn.execute(`UPDATE supplier_credit_notes SET remaining_amount=?,status=? WHERE id=?`,[next,next<=0.009?'SETTLED':'OPEN',id]);
   await conn.execute(`UPDATE supplier_credit_settlements SET journal_entry_id=? WHERE id=?`,[j.insertId,ins.insertId]);
   await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'POST','SUPPLIER_CREDIT_SETTLEMENT',?,?)`,[(req as any).identity?.id||null,ins.insertId,`Kredit pemasok ${note.credit_code} diselesaikan ${type}; nominal ${amount}; ${settlementCode}`]);
-  await conn.commit();return res.status(201).json({ok:true,message:type==='REFUND'?'Pengembalian dana pemasok berhasil dicatat.':'Kredit pemasok berhasil dialokasikan ke faktur.',settlement_code:settlementCode,remaining_amount:next,journal_entry_id:j.insertId});
+  await conn.commit();return res.status(201).json({ok:true,message:'Pengembalian dana pemasok berhasil dicatat.',settlement_code:settlementCode,remaining_amount:next,journal_entry_id:j.insertId});
  }catch(e){await conn.rollback();return res.status(400).json({ok:false,message:safeOperationalMessage(e,'Penyelesaian kredit pemasok gagal.')});}finally{conn.release();}
 });
 
