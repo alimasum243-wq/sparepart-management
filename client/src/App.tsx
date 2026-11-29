@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   LayoutDashboard, Package, ShoppingCart, Truck, ReceiptText, Wallet,
-  Users, BarChart3, Menu, X, ShieldCheck, Database, ChevronRight, ClipboardList,
+  Users, BarChart3, Menu, X, ShieldCheck, Database, ChevronRight, ChevronDown, ClipboardList,
   Plus, Trash2, RefreshCw, Save, AlertCircle, CheckCircle2, LogOut, Pencil, Power, RotateCcw, History, Download
 } from 'lucide-react'
 
@@ -12,10 +12,14 @@ type Product = { id:number; sku:string; product_name:string; purchase_cost:strin
 type Location = { id:number; location_code:string; location_name:string; location_type:string }
 type Item = { product_id:string; quantity:string; unit_cost:string }
 type Options = { suppliers:Supplier[]; products:Product[]; locations:Location[]; cash_accounts:any[] }
-const nav = [
-  {label:'Dashboard',icon:LayoutDashboard},{label:'Audit Kanal Penjualan',icon:BarChart3},{label:'Produk & Persediaan',icon:Package},{label:'Kartu Stok',icon:ClipboardList},{label:'Histori Harga',icon:History},{label:'Pembelian',icon:ShoppingCart},
-  {label:'Gudang Sales',icon:Truck},{label:'Retur Titipan',icon:RotateCcw},{label:'Kasir Retail',icon:ReceiptText},{label:'Penjualan',icon:ReceiptText},{label:'Aging Piutang',icon:BarChart3},{label:'Utang & Piutang',icon:Users},
-  {label:'Kas & Pengeluaran',icon:Wallet},{label:'Rekonsiliasi Kas',icon:ClipboardList},{label:'Kas, Modal & Transfer',icon:Wallet},{label:'Stock Opname & Adjustment',icon:ClipboardList},{label:'Retur Barang',icon:RotateCcw},{label:'Histori Transaksi',icon:History},{label:'COA & Jurnal',icon:ClipboardList},{label:'Neraca',icon:BarChart3},{label:'Laporan',icon:BarChart3},{label:'Klaim Kekurangan',icon:ClipboardList},{label:'Rekonsiliasi Bank',icon:Wallet},{label:'Kontribusi Investor',icon:BarChart3}
+const navGroups = [
+  {label:'Barang & Stok',items:[{label:'Produk & Persediaan',icon:Package},{label:'Kartu Stok',icon:ClipboardList},{label:'Histori Harga',icon:History},{label:'Stock Opname & Adjustment',icon:ClipboardList}]},
+  {label:'Pembelian',items:[{label:'Pembelian',icon:ShoppingCart},{label:'Retur Barang',icon:RotateCcw}]},
+  {label:'Sales',items:[{label:'Gudang Sales',icon:Truck},{label:'Retur Titipan',icon:RotateCcw},{label:'Penjualan',icon:ReceiptText},{label:'Aging Piutang',icon:BarChart3},{label:'Utang & Piutang',icon:Users},{label:'Klaim Kekurangan',icon:ClipboardList},{label:'Audit Kanal Penjualan',icon:BarChart3}]},
+  {label:'Penjualan Eceran',items:[{label:'Kasir Retail',icon:ReceiptText}]},
+  {label:'Keuangan',items:[{label:'Kas & Pengeluaran',icon:Wallet},{label:'Kas, Modal & Transfer',icon:Wallet},{label:'Rekonsiliasi Kas',icon:ClipboardList},{label:'Rekonsiliasi Bank',icon:Wallet}]},
+  {label:'Laporan',items:[{label:'Histori Transaksi',icon:History},{label:'Laporan',icon:BarChart3},{label:'Neraca',icon:BarChart3},{label:'Kontribusi Investor',icon:BarChart3}]},
+  {label:'Administrasi',items:[{label:'COA & Jurnal',icon:ClipboardList}]}
 ]
 const money = (n:number) => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(n)||0)
 const csvCell = (v:unknown) => { const s=String(v??''); const safe=typeof v==='string'&&/^[=+\-@\t\r]/.test(s.trimStart())?`'${s}`:s; return `"${safe.replaceAll('"','""')}"`; }
@@ -38,6 +42,7 @@ export default function App() {
   const [user,setUser]=useState<User|null>(null)
   const [active,setActive]=useState('Dashboard')
   const [menuOpen,setMenuOpen]=useState(false)
+  const [expandedGroup,setExpandedGroup]=useState('Sales')
   const [apiStatus,setApiStatus]=useState<'checking'|'ok'|'error'>('checking')
   const [authLoading,setAuthLoading]=useState(Boolean(token))
   const [authError,setAuthError]=useState('')
@@ -52,7 +57,10 @@ export default function App() {
   if(user.role==='DISTRIBUTOR')return <DistributorPortal token={token} user={user} onLogout={logout}/>
   return <div className="shell">
     <aside className={`sidebar ${menuOpen?'open':''}`}><div className="brand"><img className="sidebar-brand-logo" src="/brand/sparepart-enzonic.svg" alt="Sparepart Enzonic" /><button className="mobile-close" onClick={()=>setMenuOpen(false)} aria-label="Tutup menu"><X size={20}/></button></div>
-      <div className="nav-caption">MENU UTAMA</div><nav>{nav.map(item=>{const Icon=item.icon;return <button key={item.label} className={`nav-item ${active===item.label?'selected':''}`} onClick={()=>{setActive(item.label);setMenuOpen(false)}}><Icon size={18}/><span>{item.label}</span>{item.label==='Penjualan'&&pendingCounts.sales>0&&<span className="nav-badge" title="Laporan penjualan menunggu persetujuan">{pendingCounts.sales}</span>}{item.label==='Penjualan'&&pendingCounts.payments>0&&<span className="nav-badge payment-badge" title="Pembayaran menunggu verifikasi">{pendingCounts.payments}</span>}{item.label==='Klaim Kekurangan'&&pendingCounts.claims>0&&<span className="nav-badge" title="Klaim kekurangan menunggu pemeriksaan">{pendingCounts.claims}</span>}{active===item.label&&<ChevronRight size={16} className="nav-arrow"/>}</button>})}</nav>
+      <div className="nav-caption">MENU UTAMA</div><nav className="nav-groups">
+      <button className={`nav-item nav-dashboard ${active==='Dashboard'?'selected':''}`} onClick={()=>{setActive('Dashboard');setMenuOpen(false)}}><LayoutDashboard size={18}/><span>Dashboard</span>{active==='Dashboard'&&<ChevronRight size={16} className="nav-arrow"/>}</button>
+      {navGroups.map(group=>{const open=expandedGroup===group.label;return <section className="nav-group" key={group.label}><button className={`nav-group-toggle ${group.items.some(item=>item.label===active)?'group-active':''}`} aria-expanded={open} onClick={()=>setExpandedGroup(open?'':group.label)}><span>{group.label}</span><ChevronDown size={15} className={open?'group-chevron expanded':'group-chevron'}/></button>{open&&<div className="nav-group-items">{group.items.map(item=>{const Icon=item.icon;return <button key={item.label} className={`nav-item ${active===item.label?'selected':''}`} onClick={()=>{setActive(item.label);setMenuOpen(false)}}><Icon size={17}/><span>{item.label}</span>{item.label==='Penjualan'&&pendingCounts.sales>0&&<span className="nav-badge">{pendingCounts.sales}</span>}{item.label==='Penjualan'&&pendingCounts.payments>0&&<span className="nav-badge payment-badge">{pendingCounts.payments}</span>}{item.label==='Klaim Kekurangan'&&pendingCounts.claims>0&&<span className="nav-badge">{pendingCounts.claims}</span>}{active===item.label&&<ChevronRight size={15} className="nav-arrow"/>}</button>})}</div>}</section>})}
+      </nav>
       <div className="sidebar-bottom"><ShieldCheck size={16}/><span>Masuk sebagai pemilik</span></div></aside>
     {menuOpen&&<button className="scrim" onClick={()=>setMenuOpen(false)} aria-label="Tutup navigasi"/>}
     <main className="main"><header className="topbar"><button className="menu-toggle" onClick={()=>setMenuOpen(true)} aria-label="Buka menu"><Menu/></button><div><span className="eyebrow">SISTEM MANAJEMEN USAHA</span><h1>{active==='Dashboard'?'Panel Operasional':active}</h1></div><div className="connection"><span className={`dot ${apiStatus==='ok'?'ok':apiStatus==='error'?'error':''}`}/><span>{apiStatus==='ok'?'API + database terhubung':apiStatus==='error'?'API/database bermasalah':'Memeriksa API'}</span></div><button className="secondary-button" onClick={logout}><LogOut size={15}/> Keluar</button></header>
