@@ -11,7 +11,7 @@ import type { RowDataPacket, ResultSetHeader } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 import { pool } from "./db.js";
 import distributorRouter, { authMiddleware, ownerMiddleware } from "./distributor.js";
-import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, needsRetailPriceOverride, validRetailOverrideReason, salesQuantityMeetsMoq, retailMasterPriceConfigured, validUnitCost, cashSessionExpectedClosing, cashSessionVariance, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage } from "./validation.js";
+import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, needsRetailPriceOverride, validRetailOverrideReason, salesQuantityMeetsMoq, retailMasterPriceConfigured, validUnitCost, cashSessionExpectedClosing, cashSessionVariance, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage, locationAverageUnitCost } from "./validation.js";
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
@@ -22,6 +22,22 @@ const getWarehouseLocationId = async (conn:PoolConnection):Promise<number> => {
   const [rows]=await conn.execute<RowDataPacket[]>(`SELECT id FROM stock_locations WHERE location_type='WAREHOUSE' AND is_active=1 ORDER BY id FOR UPDATE`);
   if(rows.length!==1) throw new Error('Harus ada tepat satu gudang aktif; dukungan multi-gudang belum tersedia.');
   return Number(rows[0].id);
+};
+const stockBalanceAtLocation = async (conn:PoolConnection,productId:number,locationId:number):Promise<{qty:number;value:number}> => {
+  const [rows]=await conn.execute<RowDataPacket[]>(`SELECT
+    COALESCE(SUM(CASE WHEN to_location_id=? THEN quantity ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id=? THEN quantity ELSE 0 END),0) qty,
+    COALESCE(SUM(CASE WHEN to_location_id=? THEN quantity*unit_cost ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id=? THEN quantity*unit_cost ELSE 0 END),0) value
+    FROM stock_movements WHERE product_id=? AND (to_location_id=? OR from_location_id=?)`,
+    [locationId,locationId,locationId,locationId,productId,locationId,locationId]);
+  return {qty:Number(rows[0]?.qty||0),value:Number(rows[0]?.value||0)};
+};
+const refreshProductAverageCost = async (conn:PoolConnection,productId:number):Promise<void> => {
+  const [rows]=await conn.execute<RowDataPacket[]>(`SELECT
+    COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity ELSE 0 END),0) qty,
+    COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0) value
+    FROM stock_movements WHERE product_id=?`,[productId]);
+  const qty=Number(rows[0]?.qty||0),value=Number(rows[0]?.value||0);
+  await conn.execute(`UPDATE products SET average_cost=? WHERE id=?`,[qty>0?money2(value/qty):0,productId]);
 };
 const assertAccountingPeriodOpen = async (conn:PoolConnection,date:string):Promise<void> => {
   const [guard]=await conn.execute<RowDataPacket[]>("SELECT id FROM accounting_period_guard WHERE id=1 FOR UPDATE");
@@ -672,13 +688,15 @@ app.post("/api/retail/sales", async (req,res) => {
       if(!products.length||Number(products[0].is_active)!==1) throw new Error("Produk tidak ditemukan atau sudah nonaktif.");
       const [stocks]=await conn.execute<RowDataPacket[]>(
         `SELECT COALESCE(SUM(CASE WHEN to_location_id=? THEN quantity ELSE 0 END),0)-
-          COALESCE(SUM(CASE WHEN from_location_id=? THEN quantity ELSE 0 END),0) AS stock_qty
+          COALESCE(SUM(CASE WHEN from_location_id=? THEN quantity ELSE 0 END),0) AS stock_qty,
+          COALESCE(SUM(CASE WHEN to_location_id=? THEN quantity*unit_cost ELSE 0 END),0)-
+          COALESCE(SUM(CASE WHEN from_location_id=? THEN quantity*unit_cost ELSE 0 END),0) AS stock_value
          FROM stock_movements WHERE product_id=? AND (to_location_id=? OR from_location_id=?)`,
-        [warehouseId,warehouseId,item.productId,warehouseId,warehouseId]
+        [warehouseId,warehouseId,warehouseId,warehouseId,item.productId,warehouseId,warehouseId]
       );
       const available=Number(stocks[0]?.stock_qty||0);
       if((totalQty.get(item.productId)||0)>available) throw new Error(`Stok gudang ${products[0].product_name} tidak cukup. Tersedia ${available} ${products[0].unit||"pcs"}.`);
-      const averageCost=Number(products[0].average_cost||0),purchaseCost=Number(products[0].purchase_cost||0);const unitCost=averageCost>0?averageCost:purchaseCost;const retailPriceSnapshot=Number(products[0].retail_price||0);if(!retailMasterPriceConfigured(retailPriceSnapshot))throw new Error(`Harga retail master ${products[0].product_name} belum ditetapkan. Isi harga retail produk sebelum transaksi.`);const overrideReason=String((rawItems.find((raw:any)=>Number(raw.product_id)===item.productId)?.price_override_reason)||'').trim();if(needsRetailPriceOverride(retailPriceSnapshot,item.unitPrice)&&!validRetailOverrideReason(overrideReason))throw new Error(`Harga retail ${products[0].product_name} di bawah harga master ${retailPriceSnapshot}; alasan override minimal 10 karakter wajib dicatat.`);if(overrideReason.length>500)throw new Error('Alasan override maksimal 500 karakter.');
+      const unitCost=locationAverageUnitCost(available,Number(stocks[0]?.stock_value||0));const retailPriceSnapshot=Number(products[0].retail_price||0);if(!retailMasterPriceConfigured(retailPriceSnapshot))throw new Error(`Harga retail master ${products[0].product_name} belum ditetapkan. Isi harga retail produk sebelum transaksi.`);const overrideReason=String((rawItems.find((raw:any)=>Number(raw.product_id)===item.productId)?.price_override_reason)||'').trim();if(needsRetailPriceOverride(retailPriceSnapshot,item.unitPrice)&&!validRetailOverrideReason(overrideReason))throw new Error(`Harga retail ${products[0].product_name} di bawah harga master ${retailPriceSnapshot}; alasan override minimal 10 karakter wajib dicatat.`);if(overrideReason.length>500)throw new Error('Alasan override maksimal 500 karakter.');
       if(!validUnitCost(unitCost)) throw new Error(`HPP ${products[0].product_name} belum valid/positif. Periksa harga beli atau HPP rata-rata sebelum transaksi.`);
       const lineTotal=Math.round(item.quantity*item.unitPrice*100)/100;
       const lineCost=Math.round(item.quantity*unitCost*100)/100;
@@ -707,6 +725,7 @@ app.post("/api/retail/sales", async (req,res) => {
         [`${saleCode}-${n+1}`,item.productId,warehouseId,item.quantity,item.unitCost,sale.insertId,`Penjualan retail ${saleCode}`,(req as any).identity?.id || null]
       );
     }
+    for(const productId of prepared.map((item:any)=>Number(item.productId))) await refreshProductAverageCost(conn,productId);
     const journalCode=`JRN-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
     const [journal]=await conn.execute<ResultSetHeader>(
       `INSERT INTO journal_entries (journal_code,journal_date,source_type,source_id,description,status,created_by_user_id)
@@ -973,20 +992,13 @@ app.get("/api/dashboard/summary", async (_req,res) => {
       COALESCE((SELECT SUM(a.allocated_amount) FROM distributor_payment_allocations a JOIN distributor_payment_submissions p ON p.id=a.payment_submission_id WHERE p.status='VERIFIED'),0),0) total`);
     const [expenses]=await pool.query<RowDataPacket[]>(`SELECT COALESCE(SUM(amount),0) total FROM expenses WHERE DATE_FORMAT(expense_date,'%Y-%m')=DATE_FORMAT(CURRENT_DATE(),'%Y-%m')`);
     const [inventory]=await pool.query<RowDataPacket[]>(`
-      SELECT sl.location_type,
-        COALESCE(SUM(stock.qty*COALESCE(NULLIF(p.average_cost,0),p.purchase_cost,0)),0) inventory_value
-      FROM (
-        SELECT sm.product_id,loc.id location_id,loc.location_type,
-          SUM(CASE WHEN sm.to_location_id=loc.id THEN sm.quantity ELSE 0 END)-
-          SUM(CASE WHEN sm.from_location_id=loc.id THEN sm.quantity ELSE 0 END) qty
-        FROM stock_locations loc
-        JOIN stock_movements sm ON sm.to_location_id=loc.id OR sm.from_location_id=loc.id
-        WHERE loc.is_active=1 AND loc.location_type IN ('WAREHOUSE','DISTRIBUTOR','DAMAGED')
-        GROUP BY sm.product_id,loc.id,loc.location_type
-      ) stock
-      JOIN stock_locations sl ON sl.id=stock.location_id
-      JOIN products p ON p.id=stock.product_id
-      GROUP BY sl.location_type`);
+      SELECT loc.location_type,
+        COALESCE(SUM(CASE WHEN sm.to_location_id=loc.id THEN sm.quantity*sm.unit_cost ELSE 0 END),0)-
+        COALESCE(SUM(CASE WHEN sm.from_location_id=loc.id THEN sm.quantity*sm.unit_cost ELSE 0 END),0) inventory_value
+      FROM stock_locations loc
+      JOIN stock_movements sm ON sm.to_location_id=loc.id OR sm.from_location_id=loc.id
+      WHERE loc.is_active=1 AND loc.location_type IN ('WAREHOUSE','DISTRIBUTOR','DAMAGED')
+      GROUP BY loc.location_type`);
     const warehouseInventory=Number(inventory.find((x:any)=>x.location_type==='WAREHOUSE')?.inventory_value||0);
     const consignmentInventory=Number(inventory.find((x:any)=>x.location_type==='DISTRIBUTOR')?.inventory_value||0);
     const damagedInventory=Number(inventory.find((x:any)=>x.location_type==='DAMAGED')?.inventory_value||0);
@@ -1301,10 +1313,7 @@ app.get("/api/setup/validate-date", (req, res) => {
 // Production: serve the Vite build from the same origin as the API.
 const currentDir = dirname(fileURLToPath(import.meta.url));
 // Inventory adjustment / stock opname / damaged and lost stock workflow (owner only; global API auth middleware).
-const inventoryStockQty = async (conn:PoolConnection,productId:number,locationId:number):Promise<number> => {
-  const [rows]=await conn.execute<RowDataPacket[]>(`SELECT COALESCE(SUM(CASE WHEN to_location_id=? THEN quantity ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id=? THEN quantity ELSE 0 END),0) qty FROM stock_movements WHERE product_id=? AND (to_location_id=? OR from_location_id=?)`,[locationId,locationId,productId,locationId,locationId]);
-  return Number(rows[0]?.qty||0);
-};
+const inventoryStockQty = async (conn:PoolConnection,productId:number,locationId:number):Promise<number> => (await stockBalanceAtLocation(conn,productId,locationId)).qty;
 
 app.get("/api/inventory-adjustments/options",async(_req,res)=>{
   try{const [locations]=await pool.execute<RowDataPacket[]>(`SELECT id,location_code,location_name,location_type,distributor_id FROM stock_locations WHERE is_active=1 ORDER BY location_type,location_name`);const [products]=await pool.execute<RowDataPacket[]>(`SELECT id,sku,product_name,unit,average_cost,purchase_cost,is_active FROM products WHERE is_active=1 ORDER BY product_name`);const [stock]=await pool.execute<RowDataPacket[]>(`SELECT product_id,from_location_id location_id, SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity ELSE 0 END) stock_out FROM stock_movements WHERE from_location_id IS NOT NULL GROUP BY product_id,from_location_id`);const [stockIn]=await pool.execute<RowDataPacket[]>(`SELECT product_id,to_location_id location_id,SUM(quantity) stock_in FROM stock_movements WHERE to_location_id IS NOT NULL GROUP BY product_id,to_location_id`);return res.json({ok:true,locations,products,stock:stockIn.map((x:any)=>({...x,stock_qty:Number(x.stock_in||0)-Number(stock.find((y:any)=>Number(y.product_id)===Number(x.product_id)&&Number(y.location_id)===Number(x.location_id))?.stock_out||0)}))});}catch{return res.status(500).json({ok:false,message:'Gagal memuat opsi penyesuaian stok.'});}
@@ -1323,7 +1332,7 @@ app.post("/api/inventory-adjustments",async(req,res)=>{
   const conn=await pool.getConnection();try{await conn.beginTransaction();const [loc]=await conn.execute<RowDataPacket[]>(`SELECT id,location_type FROM stock_locations WHERE id=? AND is_active=1 FOR UPDATE`,[locationId]);if(!loc.length)throw new Error('Lokasi stok tidak aktif atau tidak ditemukan.');if(type==='DAMAGE'&&loc[0].location_type==='DAMAGED')throw new Error('Barang rusak harus dipindahkan dari lokasi stok layak jual.');if(type==='OPENING'&&loc[0].location_type!=='WAREHOUSE')throw new Error('Opening stock hanya boleh dicatat pada gudang utama.');if(type==='WRITE_OFF'&&loc[0].location_type!=='DAMAGED')throw new Error('Write-off harus dilakukan dari lokasi barang rusak.');
     const [damaged]=await conn.execute<RowDataPacket[]>(`SELECT id FROM stock_locations WHERE location_type='DAMAGED' AND is_active=1 ORDER BY id LIMIT 1 FOR UPDATE`);if(type==='DAMAGE'&&!damaged.length)throw new Error('Lokasi barang rusak belum tersedia; jalankan migration 008.');
     const code=`ADJ-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;const [head]=await conn.execute<ResultSetHeader>(`INSERT INTO inventory_adjustments (adjustment_code,adjustment_type,adjustment_date,location_id,damaged_location_id,reason,status,created_by_user_id) VALUES (?,?,?,?,?,?,'DRAFT',?)`,[code,type,adjustment_date,locationId,type==='DAMAGE'?Number(damaged[0].id):null,String(reason).trim(),(req as any).identity?.id||null]);
-    for(const x of normalized){const [p]=await conn.execute<RowDataPacket[]>(`SELECT id,average_cost,purchase_cost FROM products WHERE id=? AND is_active=1`,[x.productId]);if(!p.length)throw new Error('Produk tidak aktif atau tidak ditemukan.');const systemQty=await inventoryStockQty(conn,x.productId,locationId);const cost=Number(p[0].average_cost||p[0].purchase_cost||0);const qty=type==='OPNAME'?Math.abs(Number(x.countedQty)-systemQty):Number(x.quantity);const total=money2(qty*cost);await conn.execute(`INSERT INTO inventory_adjustment_items (adjustment_id,product_id,system_qty,counted_qty,quantity,unit_cost,line_total) VALUES (?,?,?,?,?,?,?)`,[head.insertId,x.productId,systemQty,x.countedQty,qty,cost,total]);}
+    for(const x of normalized){const [p]=await conn.execute<RowDataPacket[]>(`SELECT id,average_cost,purchase_cost FROM products WHERE id=? AND is_active=1`,[x.productId]);if(!p.length)throw new Error('Produk tidak aktif atau tidak ditemukan.');const stockBalance=await stockBalanceAtLocation(conn,x.productId,locationId);const systemQty=stockBalance.qty;const cost=locationAverageUnitCost(systemQty,stockBalance.value,Number(p[0].average_cost||p[0].purchase_cost||0));const qty=type==='OPNAME'?Math.abs(Number(x.countedQty)-systemQty):Number(x.quantity);const total=money2(qty*cost);await conn.execute(`INSERT INTO inventory_adjustment_items (adjustment_id,product_id,system_qty,counted_qty,quantity,unit_cost,line_total) VALUES (?,?,?,?,?,?,?)`,[head.insertId,x.productId,systemQty,x.countedQty,qty,cost,total]);}
     await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'CREATE','INVENTORY_ADJUSTMENT',?,?)`,[(req as any).identity?.id||null,head.insertId,`Draft ${type} ${code}; ${String(reason).trim()}`]);await conn.commit();return res.status(201).json({ok:true,message:'Draft penyesuaian stok dibuat; saldo belum berubah.',adjustment:{id:head.insertId,adjustment_code:code,status:'DRAFT'}});
   }catch(e){await conn.rollback();return res.status(400).json({ok:false,message:safeOperationalMessage(e,'Gagal membuat draft penyesuaian.')});}finally{conn.release();}
 });
@@ -1334,11 +1343,12 @@ app.post("/api/inventory-adjustments/:id/post",async(req,res)=>{
   const id=Number(req.params.id);if(!Number.isInteger(id)||id<=0)return res.status(400).json({ok:false,message:'ID penyesuaian tidak valid.'});const conn=await pool.getConnection();
   try{await conn.beginTransaction();const [heads]=await conn.execute<RowDataPacket[]>(`SELECT * FROM inventory_adjustments WHERE id=? AND status='DRAFT' FOR UPDATE`,[id]);if(!heads.length)throw new Error('Draft tidak ditemukan atau sudah diproses.');const head=heads[0];await assertAccountingPeriodOpen(conn,String(head.adjustment_date).slice(0,10));const [loc]=await conn.execute<RowDataPacket[]>(`SELECT id,location_type FROM stock_locations WHERE id=? AND is_active=1 FOR UPDATE`,[head.location_id]);if(!loc.length)throw new Error('Lokasi sumber tidak aktif.');const [items]=await conn.execute<RowDataPacket[]>(`SELECT i.*,p.average_cost,p.purchase_cost,p.product_name FROM inventory_adjustment_items i JOIN products p ON p.id=i.product_id WHERE i.adjustment_id=? ORDER BY i.product_id FOR UPDATE`,[id]);if(!items.length)throw new Error('Draft tidak memiliki rincian barang.');
     const [damageLoc]=await conn.execute<RowDataPacket[]>(`SELECT id FROM stock_locations WHERE id=? AND location_type='DAMAGED' AND is_active=1 FOR UPDATE`,[head.damaged_location_id||0]);if(head.adjustment_type==='DAMAGE'&&!damageLoc.length)throw new Error('Lokasi barang rusak tidak tersedia.');
-    let totalLoss=0,totalGain=0;for(const item of items){const productId=Number(item.product_id),current=await inventoryStockQty(conn,productId,Number(head.location_id)),cost=Number(item.average_cost||item.purchase_cost||0);let delta=0,fromId:number|null=null,toId:number|null=null;
+    let totalLoss=0,totalGain=0;for(const item of items){const productId=Number(item.product_id),stockBalance=await stockBalanceAtLocation(conn,productId,Number(head.location_id)),current=stockBalance.qty,cost=locationAverageUnitCost(current,stockBalance.value,Number(item.average_cost||item.purchase_cost||0));let delta=0,fromId:number|null=null,toId:number|null=null;
       if(head.adjustment_type==='OPNAME'||head.adjustment_type==='OPENING'){const counted=Number(item.counted_qty);if(head.adjustment_type==='OPENING'&&Math.abs(current)>0.0005)throw new Error(`Opening stock hanya boleh pada lokasi/produk dengan saldo nol: ${item.product_name}.`);delta=Math.round((counted-current)*1000)/1000;if(delta<0)fromId=Number(head.location_id);else if(delta>0)toId=Number(head.location_id);}
       else{const qty=Number(item.quantity);if(qty>current+0.0005)throw new Error(`Qty ${item.product_name} melebihi stok tersedia ${current}.`);delta=-qty;fromId=Number(head.location_id);if(head.adjustment_type==='DAMAGE')toId=Number(head.damaged_location_id);}
       const qty=Math.abs(delta);if(qty>0&&!validUnitCost(cost))throw new Error(`HPP ${item.product_name} harus positif, maksimal dua desimal, sebelum penyesuaian stok.`);const value=money2(qty*cost);if(delta<0&&head.adjustment_type!=='DAMAGE')totalLoss=money2(totalLoss+value);if(delta>0)totalGain=money2(totalGain+value);
       await conn.execute(`UPDATE inventory_adjustment_items SET system_qty=?,quantity=?,unit_cost=?,line_total=? WHERE id=?`,[current,qty,cost,value,item.id]);if(qty>0){const movementCode=`${head.adjustment_code}-${productId}`;const movementType=head.adjustment_type==='DAMAGE'?'DAMAGE':head.adjustment_type==='WRITE_OFF'?'WRITE_OFF':head.adjustment_type==='LOSS'?'LOSS':'OPNAME';await conn.execute(`INSERT INTO stock_movements (movement_code,product_id,movement_type,quantity,from_location_id,to_location_id,unit_cost,reference_type,reference_id,note,created_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,[movementCode,productId,movementType,qty,fromId,toId,cost,'INVENTORY_ADJUSTMENT',id,String(head.reason),(req as any).identity?.id||null]);}}
+    for(const item of items) await refreshProductAverageCost(conn,Number(item.product_id));
     let journalId:number|null=null;if(totalLoss>0||totalGain>0){const [accounts]=await conn.execute<RowDataPacket[]>(`SELECT id,account_code FROM accounts WHERE account_code IN ('1300','3100','4900','6500') AND is_active=1`);const map=new Map(accounts.map((a:any)=>[String(a.account_code),Number(a.id)]));if(!map.get('1300')||(totalLoss>0&&!map.get('6500'))||(totalGain>0&&head.adjustment_type==='OPENING'&&!map.get('3100'))||(totalGain>0&&head.adjustment_type!=='OPENING'&&!map.get('4900')))throw new Error('Akun persediaan, modal, gain/loss belum tersedia; jalankan migration 008.');const code=`JRN-ADJ-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;const [j]=await conn.execute<ResultSetHeader>(`INSERT INTO journal_entries (journal_code,journal_date,source_type,source_id,description,status,created_by_user_id) VALUES (?,?,?,?,?,'POSTED',?)`,[code,head.adjustment_date,'INVENTORY_ADJUSTMENT',id,`Penyesuaian ${head.adjustment_code}: ${head.reason}`,(req as any).identity?.id||null]);journalId=Number(j.insertId);const lines:any[]=[];if(totalLoss>0)lines.push([map.get('6500'),totalLoss,0,'Loss/stock write-off']);if(totalGain>0)lines.push([map.get('1300'),totalGain,0,'Inventory adjustment gain debit']);if(totalLoss>0)lines.push([map.get('1300'),0,totalLoss,'Inventory reduction']);if(totalGain>0)lines.push([map.get(head.adjustment_type==='OPENING'?'3100':'4900'),0,totalGain,head.adjustment_type==='OPENING'?'Modal awal persediaan':'Inventory adjustment gain']);for(const l of lines)await conn.execute(`INSERT INTO journal_lines (journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,?,?)`,[journalId,l[0],l[1],l[2],l[3]]);}
     await conn.execute(`UPDATE inventory_adjustments SET status='POSTED',approved_by_user_id=?,posted_at=CURRENT_TIMESTAMP WHERE id=?`,[(req as any).identity?.id||null,id]);await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'POST','INVENTORY_ADJUSTMENT',?,?)`,[(req as any).identity?.id||null,id,`Penyesuaian ${head.adjustment_code} posted; loss ${totalLoss}; gain ${totalGain}; journal ${journalId||'none'}`]);await conn.commit();return res.json({ok:true,message:'Penyesuaian stok berhasil diposting.',journal_entry_id:journalId,loss_value:totalLoss,gain_value:totalGain});
   }catch(e){await conn.rollback();return res.status(400).json({ok:false,message:safeOperationalMessage(e,'Gagal memposting penyesuaian stok.')});}finally{conn.release();}
