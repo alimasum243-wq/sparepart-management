@@ -26,7 +26,7 @@ Environment: user chose online application testing rather than local setup. Beca
 - [x] User reported migration 026 applied successfully and confirmed `opening_balance_batches`, three added `opening_balances` reference columns, and account 3900 Ekuitas Saldo Awal on 2026-11-29.
 - [ ] Record the pre-existing Rp40,000,000 cash in KAS-UTAMA through the Saldo Awal Kas/Bank form. Expected journal: Dr 1100 Kas Rp40,000,000 / Cr 3900 Ekuitas Saldo Awal Rp40,000,000. Do not also record the same amount as Setoran Modal 3100.
 - [ ] Record the two agreed cash purchases separately through Pembelian after the opening balance; verify cash remaining Rp2,665,000 after Rp22,310,000 and Rp15,025,000 purchases, assuming no other cash movements.
-- [ ] Enter opening inventory by product/location only through the stock opening adjustment workflow, not a manual journal to account 1300. Opening stock gains are being corrected to credit 3900 Ekuitas Saldo Awal rather than 3100 Modal Pemilik (PR #32 pending CI).
+- [ ] Enter opening inventory by product/location only through the stock opening adjustment workflow, not a manual journal to account 1300. Opening stock gains now credit 3900 Ekuitas Saldo Awal rather than 3100 Modal Pemilik (PR #32 merged; CI passed).
 - [ ] Confirm no opening AR/AP balances are required; a dedicated opening AR/AP wizard is not implemented.
 - [ ] Trial balance debit equals credit.
 - [ ] Inventory opening quantities, costs, locations, and inventory GL reconcile exactly.
