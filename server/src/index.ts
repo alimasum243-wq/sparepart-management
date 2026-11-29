@@ -790,7 +790,7 @@ app.get("/api/supplier-payments/outstanding", async (_req,res) => {
       LEFT JOIN (SELECT p2.id purchase_id,SUM(pr.total) returned_total FROM purchase_returns pr JOIN purchases p2 ON p2.id=pr.purchase_id WHERE pr.status='POSTED' GROUP BY p2.id) pr ON pr.purchase_id=p.id
       LEFT JOIN (SELECT purchase_id,SUM(amount) applied_total FROM supplier_credit_settlements WHERE settlement_type='APPLY_TO_PURCHASE' AND status='POSTED' GROUP BY purchase_id) sc ON sc.purchase_id=p.id
       WHERE p.status='POSTED'
-        AND p.grand_total>COALESCE(a.allocated_total,0)+COALESCE(pr.returned_total,0)
+        AND p.grand_total>COALESCE(a.allocated_total,0)+COALESCE(pr.returned_total,0)+COALESCE(sc.applied_total,0)
       ORDER BY p.purchase_date,p.id
     `);
     res.json({ok:true,purchases:rows});
@@ -829,7 +829,7 @@ app.post("/api/supplier-payments", async (req,res) => {
     );
     if(!supplier.length) throw new Error("Pemasok tidak ditemukan atau tidak aktif.");
     const [cash]=await conn.execute<RowDataPacket[]>(
-      `SELECT ca.id,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.is_active=1 WHERE ca.id=? AND ca.is_active=1 FOR UPDATE`,[cashAccountId]
+      `SELECT ca.id,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id,COALESCE(mapped.account_code,fallback.account_code) ledger_code FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.is_active=1 WHERE ca.id=? AND ca.is_active=1 FOR UPDATE`,[cashAccountId]
     );
     if(!cash.length) throw new Error("Akun kas/bank tidak aktif atau tidak ditemukan.");
     const accountCode=String(cash[0].account_type).toUpperCase()==="BANK"?"1110":"1100";
@@ -912,7 +912,7 @@ app.post("/api/supplier-credits/:id/settle",async(req,res)=>{
   let debitAccount=0,description='';
   if(type==='REFUND'){
    const [cash]=await conn.execute<RowDataPacket[]>(`SELECT ca.id,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.is_active=1 WHERE ca.id=? AND ca.is_active=1 FOR UPDATE`,[cashId]);
-   if(!cash.length||!cash[0].ledger_id)throw new Error('Akun kas/bank tidak aktif atau tidak terhubung ke ledger.');
+   if(!cash.length||!cash[0].ledger_id||!validCashLedgerAccount(String(cash[0].account_type),String(cash[0].ledger_code)))throw new Error('Akun kas/bank tidak aktif atau ledger-nya tidak sesuai kelompok kode kas/bank.');
    debitAccount=Number(cash[0].ledger_id);description='Pengembalian dana kredit retur pemasok';
   }else{
    const [purchase]=await conn.execute<RowDataPacket[]>(`SELECT p.id,p.supplier_id,p.grand_total,COALESCE((SELECT SUM(a.allocated_amount) FROM supplier_payment_allocations a JOIN supplier_payments sp ON sp.id=a.supplier_payment_id WHERE a.purchase_id=p.id AND sp.posted_at IS NOT NULL),0) paid_total,COALESCE((SELECT SUM(r.total) FROM purchase_returns r WHERE r.purchase_id=p.id AND r.status='POSTED'),0) returned_total,COALESCE((SELECT SUM(s.amount) FROM supplier_credit_settlements s WHERE s.purchase_id=p.id AND s.settlement_type='APPLY_TO_PURCHASE' AND s.status='POSTED'),0) applied_total FROM purchases p WHERE p.id=? AND p.status='POSTED' FOR UPDATE`,[purchaseId]);
