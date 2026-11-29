@@ -507,7 +507,7 @@ function Purchases({token}:{token:string}) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [supplierId, setSupplierId] = useState('')
-  const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0, 10))
+  const [purchaseDate, setPurchaseDate] = useState(today())
   const [invoice, setInvoice] = useState('')
   const [notes, setNotes] = useState('')
   const [paymentMethod, setPaymentMethod] = useState<'CASH'|'BANK'>('CASH')
