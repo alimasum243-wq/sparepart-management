@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS bank_statement_imports (
 CREATE TABLE IF NOT EXISTS bank_statement_rows (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,
   import_id BIGINT NOT NULL,
-  row_number INT NOT NULL,
+  `row_number` INT NOT NULL,
   transaction_date DATE NOT NULL,
   external_reference VARCHAR(190) NULL,
   description VARCHAR(1000) NOT NULL,
@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS bank_statement_rows (
   match_note VARCHAR(1000) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_bank_statement_row_fingerprint (import_id,row_fingerprint),
-  UNIQUE KEY uq_bank_statement_row_number (import_id,row_number),
+  UNIQUE KEY uq_bank_statement_row_number (import_id,`row_number`),
   KEY idx_bank_statement_rows_status_date (import_id,match_status,transaction_date),
   KEY idx_bank_statement_rows_source (matched_source_type,matched_source_id),
   UNIQUE KEY uq_bank_statement_journal_match (matched_journal_entry_id)
