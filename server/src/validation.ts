@@ -76,7 +76,7 @@ export const locationAverageUnitCost = (quantity:number,stockValue:number,fallba
   return quantity>0?money2(stockValue/quantity):money2(fallback);
 };
 
-export const manualJournalAccountAllowed = (accountCode:string):boolean => {const code=String(accountCode||'').trim();return !(/^(?:110|111)\\d$/.test(code)||['1200','1300','2100','2200'].includes(code));};
+export const manualJournalAccountAllowed = (accountCode:string):boolean => {const code=String(accountCode||'').trim();return !(/^(?:110|111)\d$/.test(code)||['1200','1300','2100','2200'].includes(code));};
 
 export const validOpeningBalanceAmount = (amount:number):boolean => Number.isFinite(amount)&&amount>0&&amount<=1000000000000&&hasAtMost2Decimals(amount);
 
