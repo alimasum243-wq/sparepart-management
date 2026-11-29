@@ -36,8 +36,14 @@ The SQL files are manual migration scripts. **Do not run them until preflight is
 
 This is a **provisional dependency order only**, not approval to execute. Each statement must be conditionally reconciled to the live schema before the user runs SQL.
 
-## Status update (2026-11-29)\n\n- User confirmed migration 025 was executed; `distributor_shortage_claims`, `distributor_shortage_claim_items`, `bank_statement_imports`, and `bank_statement_rows` were verified present by the user. Treat 025 as applied, not missing.\n- Migration 026 was reported successfully applied on 2026-11-29; user confirmed `opening_balance_batches`, the opening-balance reference columns, and account 3900 Ekuitas Saldo Awal. Treat 026 as applied unless a later schema check shows otherwise.
-- Migration 027 is available in main but not confirmed applied. It is required before any purchase return or supplier credit settlement; the current purchase-return endpoint always writes its added columns.\n- No migration ledger exists; the exact live schema still needs read-only preflight.\n\n## Prefix collisions, legacy file, and migration tracking
+## Status update (2026-11-29)
+
+- User confirmed migration 025 was executed; `distributor_shortage_claims`, `distributor_shortage_claim_items`, `bank_statement_imports`, and `bank_statement_rows` were verified present by the user. Treat 025 as applied, not missing.
+- Migration 026 was reported successfully applied on 2026-11-29; user confirmed `opening_balance_batches`, the opening-balance reference columns, and account 3900 Ekuitas Saldo Awal. Treat 026 as applied unless a later schema check shows otherwise.
+- Migration 027 is available in main but not confirmed applied. It is required before any purchase return or supplier credit settlement; the current purchase-return endpoint always writes its added columns.
+- No migration ledger exists; the exact live schema still needs read-only preflight.
+
+## Prefix collisions, legacy file, and migration tracking
 
 - Prefix 004 has two files; prefix 005 has two files. Do not rely on lexicographic ordering; use the explicit dependency list above. Both files under each duplicate prefix are separate migrations and must be assessed/applied individually; do not skip one merely because its numeric prefix is already present.
 - **Server migration 002 is absent.** A separate file `database/migrations/002_distributor_accounting_foundation.sql` exists but is a legacy/alternate migration: it is not in the active `server/migrations` set, includes non-idempotent `ALTER TABLE` statements, and creates older table shapes/names (including `consignment_dispatches`) that differ from the current implementation. **Do not run it as a missing migration 002 and do not combine it with the active migration series.** Its objects/changes must only be considered after explicit comparison with actual schema.
