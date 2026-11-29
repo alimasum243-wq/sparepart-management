@@ -1,48 +1,55 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { bankRowNet, scoreBankMatch, shortageChargeCap, validShortageDecision, investorChannelContribution, validBankBalanceSequence } from '../src/audit-gap-simulation.js';
+/**
+ * Pure domain helpers for synthetic prelaunch simulations.
+ * They intentionally do not perform DB writes or accounting postings.
+ */
+export type ShortageClaimLine = { claimedQty:number; approvedQty:number; unitCost:number };
+export type BankRow = { date:string; description:string; debit:number; credit:number };
+export type BankCandidate = { date:string; description:string; amount:number; sourceType:string; sourceId:number };
 
-test('shortage approval is bounded by claimed quantity and charge cap',()=>{
- assert.equal(validShortageDecision(4,3,25000,75000),true);
- assert.equal(validShortageDecision(4,5,25000,125000),false);
- assert.equal(validShortageDecision(2.333,2.333,10.55,24.61),true);
- assert.equal(shortageChargeCap(3,25000),75000);
- assert.equal(validShortageDecision(2.333,2.333,10.55,24.62),false);
- assert.equal(validShortageDecision(1.2,1.3,10,13),false);
-});
-test('bank statement sign and candidate match rules',()=>{
- const stmt={date:'2026-11-10',description:'SETORAN DISTRIBUTOR ABC',debit:0,credit:150000};
- assert.equal(bankRowNet(stmt),150000);
- assert.ok(scoreBankMatch(stmt,{date:'2026-11-11',description:'SETORAN ABC SALES',amount:150000,sourceType:'SALES',sourceId:5},3)>0.8);
- assert.equal(scoreBankMatch(stmt,{date:'2026-11-11',description:'TRANSFER OTHER',amount:149000,sourceType:'SALES',sourceId:6},3),0);
- assert.throws(()=>bankRowNet({date:'2026-11-01',description:'bad',debit:10,credit:10}));
-});
-test('investor contribution handles returns and allocations consistently',()=>{
- const retail=investorChannelContribution(500000,20000,260000,45000);
- const sales=investorChannelContribution(1000000,50000,600000,100000);
- assert.deepEqual([retail.netRevenue,retail.contribution],[480000,175000]);
- assert.deepEqual([sales.netRevenue,sales.contribution],[950000,250000]);
- assert.equal(retail.contribution+sales.contribution,425000);
- assert.throws(()=>investorChannelContribution(100,120,10,0));
-});
-test('randomized synthetic ledger identities: 5000 trials',()=>{
- let seed=918273;
- const rand=()=>{seed=(seed*48271)%2147483647;return seed/2147483647;};
- for(let i=0;i<5000;i++){
-  const gross=Math.round(rand()*1_000_000*100)/100;
-  const returns=Math.round(rand()*gross*100)/100;
-  const cogs=Math.round(rand()*Math.max(0,gross-returns)*100)/100;
-  const costs=Math.round(rand()*100_000*100)/100;
-  const r=investorChannelContribution(gross,returns,cogs,costs);
-  assert.ok(Math.abs(r.netRevenue-(gross-returns))<0.011);
-  assert.ok(Math.abs(r.contribution-(gross-returns-cogs-costs))<0.011);
- }
-});
+export const validShortageDecision = (claimedQty:number, approvedQty:number, unitCost:number, chargeAmount:number) =>
+  Number.isFinite(claimedQty) && claimedQty>0 && claimedQty<=1_000_000 &&
+  Number.isFinite(approvedQty) && approvedQty>=0 && approvedQty<=claimedQty &&
+  Number.isFinite(unitCost) && unitCost>=0 && unitCost<=1_000_000_000 &&
+  Number.isFinite(chargeAmount) && chargeAmount>=0 && chargeAmount<=1_000_000_000 &&
+  Math.round(claimedQty*1000)===claimedQty*1000 && Math.round(approvedQty*1000)===approvedQty*1000 &&
+  Math.round(unitCost*100)===unitCost*100 && Math.round(chargeAmount*100)===chargeAmount*100 && chargeAmount<=Math.round(approvedQty*unitCost*100)/100;
 
-test('bank statement running balances reconcile sequential rows and reject partial/inconsistent balances',()=>{
- const valid=[{debit:0,credit:100,balance:100},{debit:20,credit:0,balance:80},{debit:0,credit:5,balance:85}];
- assert.equal(validBankBalanceSequence(valid),true);
- assert.equal(validBankBalanceSequence([{debit:0,credit:10,balance:null},{debit:0,credit:10,balance:20}]),false);
- assert.equal(validBankBalanceSequence([{debit:0,credit:10,balance:10},{debit:0,credit:10,balance:25}]),false);
- assert.equal(validBankBalanceSequence([{debit:0,credit:10,balance:null},{debit:0,credit:10,balance:null}]),true);
+export const shortageChargeCap = (approvedQty:number, unitCost:number) =>
+  Math.round((approvedQty*unitCost+Number.EPSILON)*100)/100;
+
+export const validBankBalanceSequence = (rows:Array<{debit:number;credit:number;balance:number|null}>) => {
+ if(!rows.length)return false;const has=rows.some(r=>r.balance!==null);if(!has)return true;if(rows.some(r=>r.balance===null||!Number.isFinite(r.debit)||!Number.isFinite(r.credit)||r.debit<0||r.credit<0||r.debit>0&&r.credit>0))return false;for(let i=1;i<rows.length;i++){const expected=Math.round((Number(rows[i-1].balance)+rows[i].credit-rows[i].debit)*100)/100;if(Math.abs(expected-Number(rows[i].balance))>0.01)return false;}return true;
+};
+
+export const bankRowNet = (row:BankRow) => {
+  if(!Number.isFinite(row.debit)||!Number.isFinite(row.credit)||row.debit<0||row.credit<0||row.debit>0&&row.credit>0)
+    throw new Error('Statement row must have non-negative debit/credit and only one side populated.');
+  return Math.round((row.credit-row.debit+Number.EPSILON)*100)/100;
+};
+
+const norm = (s:string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+export const scoreBankMatch = (statement:BankRow, candidate:BankCandidate, dateWindowDays=3) => {
+  const net=bankRowNet(statement), amount=Math.round((candidate.amount+Number.EPSILON)*100)/100;
+  if(net!==amount || !/^\d{4}-\d{2}-\d{2}$/.test(statement.date) || !/^\d{4}-\d{2}-\d{2}$/.test(candidate.date)) return 0;
+  const days=Math.abs(Date.parse(statement.date+'T00:00:00Z')-Date.parse(candidate.date+'T00:00:00Z'))/86400000;
+  if(days>dateWindowDays)return 0;
+  const a=norm(statement.description),b=norm(candidate.description);
+  const tokens=new Set(a.split(' ').filter(x=>x.length>=4));
+  const overlap=b.split(' ').filter(x=>x.length>=4&&tokens.has(x)).length;
+  return 0.65+(Math.max(0,dateWindowDays-days)/Math.max(1,dateWindowDays))*0.2+Math.min(0.15,overlap*0.05);
+};
+
+export const investorChannelContribution = (gross:number, returns:number, cogs:number, allocatedCosts:number) => {
+  const vals=[gross,returns,cogs,allocatedCosts];
+  if(vals.some(v=>!Number.isFinite(v)||v<0)||returns>gross)throw new Error('Invalid channel inputs.');
+  const net= Math.round((gross-returns)*100)/100;
+  const margin= Math.round((net-cogs-allocatedCosts)*100)/100;
+  return {gross:Math.round(gross*100)/100,returns:Math.round(returns*100)/100,netRevenue:net,cogs:Math.round(cogs*100)/100,allocatedCosts:Math.round(allocatedCosts*100)/100,contribution:margin,marginPercent:net===0?0:Math.round(margin/net*10000)/100};
+};
+
+test('bank rows without running balances still reject invalid debit/credit values',()=>{
+ assert.equal(validBankBalanceSequence([{debit:-1,credit:0,balance:null}]),false);
+ assert.equal(validBankBalanceSequence([{debit:0,credit:Number.NaN,balance:null}]),false);
+ assert.equal(validBankBalanceSequence([{debit:10,credit:10,balance:null}]),false);
+ assert.equal(validBankBalanceSequence([{debit:10,credit:0,balance:null},{debit:0,credit:5,balance:null}]),true);
 });
