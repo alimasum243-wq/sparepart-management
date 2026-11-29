@@ -50,6 +50,13 @@ const assertAccountingPeriodOpen = async (conn:PoolConnection,date:string):Promi
   const [periods]=await conn.execute<RowDataPacket[]>("SELECT id,status FROM accounting_periods WHERE period_start<=? AND period_end>=? FOR UPDATE",[date,date]);
   if(periods.some(p=>p.status==='CLOSED'))throw new Error('Periode akuntansi tanggal ini sudah ditutup. Posting transaksi tidak diperbolehkan.');
 };
+const purchaseReturnMigrationStatus = (row:any):{ready:boolean;missing:string[]} => {
+  const missing:string[]=[];
+  if(Number(row?.purchase_return_columns||0)!==2)missing.push('kolom payable_offset_amount dan supplier_credit_amount pada purchase_returns');
+  if(Number(row?.required_tables||0)!==3)missing.push('tabel supplier_credit_notes dan supplier_credit_settlements');
+  if(Number(row?.supplier_credit_account||0)!==1)missing.push('akun 1210 Piutang Retur Pemasok bertipe ASSET');
+  return {ready:missing.length===0,missing};
+};
 const assertCashBalance = async (conn:PoolConnection, ledgerAccountId:number, amount:number, label:string):Promise<void> => {
   const [ledger]=await conn.execute<RowDataPacket[]>(`SELECT id,account_type FROM accounts WHERE id=? AND is_active=1 FOR UPDATE`,[ledgerAccountId]);
   if(!ledger.length)throw new Error(`Akun ledger kas/bank untuk ${label} tidak tersedia.`);
@@ -252,6 +259,15 @@ app.get("/api/purchases/options", async (_req, res) => {
     );
 
     const [cashAccounts] = await pool.query<RowDataPacket[]>(`SELECT id,account_name,account_type FROM cash_accounts WHERE is_active=1 ORDER BY account_type,account_name`);
+    const [purchaseSchemaColumns] = await pool.query<RowDataPacket[]>(`
+      SELECT TABLE_NAME,COLUMN_NAME
+      FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA=DATABASE()
+        AND ((TABLE_NAME='purchases' AND COLUMN_NAME='cash_account_id')
+          OR (TABLE_NAME='supplier_payments' AND COLUMN_NAME='cash_account_id'))
+    `);
+    const presentPurchaseColumns = new Set(purchaseSchemaColumns.map((x:any)=>`${String(x.TABLE_NAME).toLowerCase()}.${String(x.COLUMN_NAME).toLowerCase()}`));
+    const purchaseSchemaMissing = ['purchases.cash_account_id','supplier_payments.cash_account_id'].filter(x=>!presentPurchaseColumns.has(x));
     const [locations] = await pool.query<RowDataPacket[]>(
       `SELECT id, location_code, location_name, location_type
        FROM stock_locations
@@ -264,7 +280,8 @@ app.get("/api/purchases/options", async (_req, res) => {
       suppliers,
       products,
       locations,
-      cash_accounts: cashAccounts
+      cash_accounts: cashAccounts,
+      purchase_schema_missing: purchaseSchemaMissing
     });
   } catch (error) {
     console.error("Gagal mengambil opsi pembelian:", error);
@@ -1094,6 +1111,13 @@ app.get("/api/dashboard/summary", async (_req,res) => {
 /* RETUR PEMBELIAN DAN RETAIL: seluruh perubahan stok dan jurnal atomik. */
 app.get("/api/returns/options",async (_req,res)=>{
  try{
+  const [migrationState]=await pool.query<RowDataPacket[]>(`
+   SELECT
+    (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='purchase_returns' AND COLUMN_NAME IN ('payable_offset_amount','supplier_credit_amount')) purchase_return_columns,
+    (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('purchase_returns','supplier_credit_notes','supplier_credit_settlements')) required_tables,
+    (SELECT COUNT(*) FROM accounts WHERE account_code='1210' AND account_type='ASSET' AND is_active=1) supplier_credit_account
+  `);
+  const migration=purchaseReturnMigrationStatus(migrationState[0]);
   const [purchases]=await pool.query<RowDataPacket[]>(`
    SELECT p.id,p.purchase_code,p.purchase_date,p.supplier_id,s.supplier_name,
      pi.id purchase_item_id,pi.product_id,pi.product_name_snapshot,pi.quantity,pi.unit_cost,
@@ -1123,7 +1147,7 @@ app.get("/api/returns/options",async (_req,res)=>{
    WHERE r.status='APPROVED' AND i.quantity_sold>COALESCE(x.returned_qty,0)
    ORDER BY r.report_date DESC,r.id DESC
   `);
-  res.json({ok:true,purchase_items:purchases,sale_items:sales,distributor_sale_items:distributorSales});
+  res.json({ok:true,purchase_items:purchases,sale_items:sales,distributor_sale_items:distributorSales,purchase_returns_ready:migration.ready,purchase_returns_missing:migration.missing});
  }catch(error){console.error("Gagal memuat opsi retur:",error);res.status(500).json({ok:false,message:"Gagal memuat data faktur dan penjualan untuk retur. Pastikan migrasi 006 sudah dijalankan."});}
 });
 
