@@ -11,7 +11,7 @@ import type { RowDataPacket, ResultSetHeader } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 import { pool } from "./db.js";
 import distributorRouter, { authMiddleware, ownerMiddleware } from "./distributor.js";
-import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, needsRetailPriceOverride, validRetailOverrideReason, salesQuantityMeetsMoq, validUnitCost, cashSessionExpectedClosing, cashSessionVariance, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage, locationAverageUnitCost, manualJournalAccountAllowed, validOpeningBalanceAmount, validCashLedgerAccount, supplierReturnAllocation } from "./validation.js";
+import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, needsRetailPriceOverride, validRetailOverrideReason, salesQuantityMeetsMoq, validUnitCost, cashSessionExpectedClosing, cashSessionVariance, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage, locationAverageUnitCost, manualJournalAccountAllowed, validOpeningBalanceAmount, validCashLedgerAccount } from "./validation.js";
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
@@ -838,96 +838,9 @@ app.get("/api/supplier-payments/outstanding", async (_req,res) => {
   }
 });
 
-app.post("/api/supplier-payments", async (req,res) => {
-  const date=String(req.body?.payment_date||"");
-  const supplierId=Number(req.body?.supplier_id);
-  const cashAccountId=Number(req.body?.cash_account_id);
-  const method=String(req.body?.payment_method||"CASH").toUpperCase();
-  const allocations=req.body?.allocations;
-  if(!isDateOnly(date) ||
-     !Number.isInteger(supplierId)||supplierId<1 ||
-     !Number.isInteger(cashAccountId)||cashAccountId<1 ||
-     !["CASH","BANK"].includes(method) ||
-     !Array.isArray(allocations)||allocations.length<1||allocations.length>100) {
-    return res.status(400).json({ok:false,message:"Tanggal, pemasok, akun kas/bank, dan alokasi faktur wajib diisi dengan benar."});
-  }
-  const normalized=allocations.map((x:any)=>({purchaseId:Number(x.purchase_id),amount:Number(x.amount)}));
-  if(normalized.some((x:any)=>!Number.isInteger(x.purchaseId)||x.purchaseId<1||!Number.isFinite(x.amount)||x.amount<=0||x.amount>1000000000000||!hasAtMost2Decimals(x.amount)) ||
-     new Set(normalized.map((x:any)=>x.purchaseId)).size!==normalized.length) {
-    return res.status(400).json({ok:false,message:"Rincian alokasi tidak valid atau faktur tercantum lebih dari sekali."});
-  }
-  const total=Math.round(normalized.reduce((sum:number,x:any)=>sum+x.amount,0)*100)/100;
-  if(total>9999999999999.99)return res.status(400).json({ok:false,message:'Total pembayaran melebihi batas nominal sistem.'});
-  const conn=await pool.getConnection();
-  try {
-    await conn.beginTransaction();
-    await assertAccountingPeriodOpen(conn,date);
-    const [supplier]=await conn.execute<RowDataPacket[]>(
-      `SELECT id FROM suppliers WHERE id=? AND is_active=1 FOR UPDATE`,[supplierId]
-    );
-    if(!supplier.length) throw new Error("Pemasok tidak ditemukan atau tidak aktif.");
-    const [cash]=await conn.execute<RowDataPacket[]>(
-      `SELECT ca.id,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id,COALESCE(mapped.account_code,fallback.account_code) ledger_code FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.is_active=1 WHERE ca.id=? AND ca.is_active=1 FOR UPDATE`,[cashAccountId]
-    );
-    if(!cash.length||!cash[0].ledger_id||!validCashLedgerAccount(String(cash[0].account_type),String(cash[0].ledger_code))) throw new Error("Akun kas/bank tidak aktif atau ledger-nya tidak sesuai kelompok akun.");
-    const accountCode=String(cash[0].account_type).toUpperCase()==="BANK"?"1110":"1100";
-    if(method!==(accountCode==="1110"?"BANK":"CASH")) throw new Error("Metode pembayaran tidak sesuai dengan akun kas/bank yang dipilih.");
-    const [payable]=await conn.execute<RowDataPacket[]>(
-      `SELECT id FROM accounts WHERE account_code='2100' AND is_active=1 LIMIT 1`
-    );
-    const cashLedger=[{id:Number(cash[0].ledger_id)}];
-    if(!payable.length||!cashLedger.length) throw new Error("Akun utang pemasok atau kas/bank belum tersedia.");
-    await assertCashBalance(conn,Number(cashLedger[0].id),total,'kas/bank untuk pembayaran utang');
-    let lockedTotal=0;
-    for(const item of normalized) {
-      const [purchase]=await conn.execute<RowDataPacket[]>(
-        `SELECT p.id,p.supplier_id,p.grand_total,p.purchase_code,
-          COALESCE((SELECT SUM(a.allocated_amount) FROM supplier_payment_allocations a
-            JOIN supplier_payments sp ON sp.id=a.supplier_payment_id WHERE a.purchase_id=p.id AND sp.posted_at IS NOT NULL),0) AS paid_total,
-          COALESCE((SELECT SUM(pr.total) FROM purchase_returns pr WHERE pr.purchase_id=p.id AND pr.status='POSTED'),0) AS returned_total,
-          COALESCE((SELECT SUM(cs.amount) FROM supplier_credit_settlements cs WHERE cs.purchase_id=p.id AND cs.settlement_type='APPLY_TO_PURCHASE' AND cs.status='POSTED'),0) AS applied_credit_total
-         FROM purchases p WHERE p.id=? AND p.status='POSTED' FOR UPDATE`,[item.purchaseId]
-      );
-      if(!purchase.length) throw new Error(`Faktur pembelian ID ${item.purchaseId} tidak ditemukan atau belum diposting.`);
-      const bill=purchase[0];
-      if(Number(bill.supplier_id)!==supplierId) throw new Error("Alokasi hanya boleh untuk faktur pemasok yang dipilih.");
-      const outstanding=Math.round((Number(bill.grand_total)-Number(bill.paid_total)-Number(bill.returned_total)-Number(bill.applied_credit_total))*100)/100;
-      if(item.amount>outstanding+0.009) throw new Error(`Alokasi faktur ${bill.purchase_code} melebihi sisa utang Rp${outstanding.toLocaleString("id-ID")}.`);
-      lockedTotal+=item.amount;
-    }
-    if(Math.abs(Math.round(lockedTotal*100)/100-total)>0.009) throw new Error("Total alokasi tidak cocok.");
-    const paymentCode=`BAY-${new Date().toISOString().replace(/[-:.TZ]/g,'').slice(0,14)}-${randomUUID().slice(0,6).toUpperCase()}`;
-    const [payment]=await conn.execute<ResultSetHeader>(
-      `INSERT INTO supplier_payments (payment_code,supplier_id,payment_date,payment_method,cash_account_id,amount,notes,posted_at)
-       VALUES (?,?,?,?,?,?,?,CURRENT_TIMESTAMP)`,
-      [paymentCode,supplierId,date,method,cashAccountId,total,String(req.body?.notes||"").slice(0,1000)||null]
-    );
-    for(const item of normalized) {
-      await conn.execute(
-        `INSERT INTO supplier_payment_allocations (supplier_payment_id,purchase_id,allocated_amount) VALUES (?,?,?)`,
-        [payment.insertId,item.purchaseId,item.amount]
-      );
-    }
-    const journalCode=`JU-${new Date().toISOString().replace(/[-:.TZ]/g,'').slice(0,14)}-${randomUUID().slice(0,6).toUpperCase()}`;
-    const [journal]=await conn.execute<ResultSetHeader>(
-      `INSERT INTO journal_entries (journal_code,journal_date,source_type,source_id,description,status,created_by_user_id)
-       VALUES (?,?,'SUPPLIER_PAYMENT',?,?,'POSTED',?)`,
-      [journalCode,date,payment.insertId,`Pembayaran utang pemasok ${paymentCode}`,(req as any).identity?.id || null]
-    );
-    await conn.execute(
-      `INSERT INTO journal_lines (journal_entry_id,account_id,debit,credit,description)
-       VALUES (?,?,?,0,'Pelunasan utang pemasok'),(?,?,0,?,'Pembayaran melalui kas/bank')`,
-      [journal.insertId,payable[0].id,total,journal.insertId,cashLedger[0].id,total]
-    );
-    await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'POST','SUPPLIER_PAYMENT',?,?)`,[(req as any).identity?.id||null,payment.insertId,`Pembayaran utang ${paymentCode}; jumlah ${total}`]);
-  await conn.commit();
-    return res.status(201).json({ok:true,message:"Pembayaran utang pemasok berhasil dicatat dan dialokasikan ke faktur.",payment:{id:payment.insertId,payment_code:paymentCode,amount:total,journal_id:journal.insertId}});
-  } catch(error) {
-    await conn.rollback();
-    return res.status(400).json({ok:false,message:safeOperationalMessage(error,"Gagal mencatat pembayaran utang pemasok.")});
-  } finally { conn.release(); }
+app.post("/api/supplier-payments", async (_req,res) => {
+  return res.status(409).json({ok:false,message:"Pembelian wajib dibayar lunas melalui kas/bank saat transaksi. Pembayaran utang pemasok terpisah tidak digunakan."});
 });
-
 app.get("/api/supplier-credits",async(_req,res)=>{
  try{
   const [rows]=await pool.execute<RowDataPacket[]>(`SELECT n.id,n.credit_code,n.supplier_id,s.supplier_name,n.purchase_return_id,n.original_amount,n.remaining_amount,n.status,n.created_at,p.purchase_code,pr.return_code FROM supplier_credit_notes n JOIN suppliers s ON s.id=n.supplier_id JOIN purchase_returns pr ON pr.id=n.purchase_return_id JOIN purchases p ON p.id=pr.purchase_id ORDER BY n.created_at DESC,n.id DESC LIMIT 500`);
@@ -936,7 +849,7 @@ app.get("/api/supplier-credits",async(_req,res)=>{
 });
 app.post("/api/supplier-credits/:id/settle",async(req,res)=>{
  const id=Number(req.params.id),date=String(req.body?.settlement_date||''),type=String(req.body?.settlement_type||'').toUpperCase(),amount=Number(req.body?.amount),purchaseId=Number(req.body?.purchase_id||0),cashId=Number(req.body?.cash_account_id||0);
- if(!Number.isInteger(id)||id<=0||!isDateOnly(date)||!['REFUND','APPLY_TO_PURCHASE'].includes(type)||!Number.isFinite(amount)||amount<=0||amount>1000000000000||!hasAtMost2Decimals(amount)||(type==='REFUND'&&(!Number.isInteger(cashId)||cashId<=0))||(type==='APPLY_TO_PURCHASE'&&(!Number.isInteger(purchaseId)||purchaseId<=0)))return res.status(400).json({ok:false,message:'Tanggal, jenis penyelesaian, nominal, dan akun/faktur wajib valid.'});
+ if(!Number.isInteger(id)||id<=0||!isDateOnly(date)||type!=='REFUND'||!Number.isFinite(amount)||amount<=0||amount>1000000000000||!hasAtMost2Decimals(amount)||(type==='REFUND'&&(!Number.isInteger(cashId)||cashId<=0))||(type==='APPLY_TO_PURCHASE'&&(!Number.isInteger(purchaseId)||purchaseId<=0)))return res.status(400).json({ok:false,message:'Tanggal, jenis penyelesaian, nominal, dan akun/faktur wajib valid.'});
  const conn=await pool.getConnection();
  try{
   await conn.beginTransaction();await assertAccountingPeriodOpen(conn,date);
@@ -947,20 +860,10 @@ app.post("/api/supplier-credits/:id/settle",async(req,res)=>{
   if(!supplierLock.length)throw new Error('Pemasok kredit tidak aktif atau tidak ditemukan.');
   if(amount>remaining+0.009)throw new Error('Nominal penyelesaian melebihi sisa kredit pemasok.');
   const [creditAccount]=await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE account_code='1210' AND account_type='ASSET' AND is_active=1 FOR UPDATE`);
-  const [payable]=await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE account_code='2100' AND is_active=1 FOR UPDATE`);
-  if(!creditAccount.length||!payable.length)throw new Error('Akun Piutang Retur Pemasok 1210 atau Utang Usaha 2100 belum tersedia.');
-  let debitAccount=0,description='';
-  if(type==='REFUND'){
-   const [cash]=await conn.execute<RowDataPacket[]>(`SELECT ca.id,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id,COALESCE(mapped.account_code,fallback.account_code) ledger_code FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.is_active=1 WHERE ca.id=? AND ca.is_active=1 FOR UPDATE`,[cashId]);
-   if(!cash.length||!cash[0].ledger_id||!validCashLedgerAccount(String(cash[0].account_type),String(cash[0].ledger_code)))throw new Error('Akun kas/bank tidak aktif atau ledger-nya tidak sesuai kelompok kode kas/bank.');
-   debitAccount=Number(cash[0].ledger_id);description='Pengembalian dana kredit retur pemasok';
-  }else{
-   const [purchase]=await conn.execute<RowDataPacket[]>(`SELECT p.id,p.supplier_id,p.grand_total,COALESCE((SELECT SUM(a.allocated_amount) FROM supplier_payment_allocations a JOIN supplier_payments sp ON sp.id=a.supplier_payment_id WHERE a.purchase_id=p.id AND sp.posted_at IS NOT NULL),0) paid_total,COALESCE((SELECT SUM(r.total) FROM purchase_returns r WHERE r.purchase_id=p.id AND r.status='POSTED'),0) returned_total,COALESCE((SELECT SUM(s.amount) FROM supplier_credit_settlements s WHERE s.purchase_id=p.id AND s.settlement_type='APPLY_TO_PURCHASE' AND s.status='POSTED'),0) applied_total FROM purchases p WHERE p.id=? AND p.status='POSTED' FOR UPDATE`,[purchaseId]);
-   if(!purchase.length||Number(purchase[0].supplier_id)!==Number(note.supplier_id))throw new Error('Faktur tujuan tidak ditemukan atau pemasoknya berbeda.');
-   const outstanding=Math.max(0,Math.round((Number(purchase[0].grand_total)-Number(purchase[0].paid_total)-Number(purchase[0].returned_total)-Number(purchase[0].applied_total))*100)/100);
-   if(amount>outstanding+0.009)throw new Error('Nominal kredit melebihi sisa utang faktur tujuan.');
-   debitAccount=Number(payable[0].id);description='Pemakaian kredit retur pemasok untuk faktur berikutnya';
-  }
+  if(!creditAccount.length)throw new Error('Akun Piutang Retur Pemasok 1210 belum tersedia.');
+  const [cash]=await conn.execute<RowDataPacket[]>(`SELECT ca.id,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id,COALESCE(mapped.account_code,fallback.account_code) ledger_code FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.is_active=1 WHERE ca.id=? AND ca.is_active=1 FOR UPDATE`,[cashId]);
+  if(!cash.length||!cash[0].ledger_id||!validCashLedgerAccount(String(cash[0].account_type),String(cash[0].ledger_code)))throw new Error('Akun kas/bank tidak aktif atau ledger-nya tidak sesuai kelompok kode kas/bank.');
+  const debitAccount=Number(cash[0].ledger_id),description='Pengembalian dana kredit retur pemasok';
   const settlementCode=`KST-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
   const [ins]=await conn.execute<ResultSetHeader>(`INSERT INTO supplier_credit_settlements (settlement_code,credit_note_id,supplier_id,settlement_type,purchase_id,cash_account_id,settlement_date,amount,status,created_by_user_id) VALUES (?,?,?,?,?,?,?,?,'POSTED',?)`,[settlementCode,id,note.supplier_id,type,type==='APPLY_TO_PURCHASE'?purchaseId:null,type==='REFUND'?cashId:null,date,amount,(req as any).identity?.id||null]);
   const journalCode=`JRN-${settlementCode}`;
@@ -1066,15 +969,10 @@ app.get("/api/dashboard/summary", async (_req,res) => {
     const today=todayJakarta(),monthStart=`${today.slice(0,7)}-01`;
     const [retail]=await pool.query<RowDataPacket[]>(`SELECT COALESCE(SUM(total),0) total FROM retail_sales WHERE status='POSTED' AND sale_date=?`,[today]);
     const [purchases]=await pool.query<RowDataPacket[]>(`SELECT COALESCE(SUM(grand_total),0) total FROM purchases WHERE status='POSTED' AND purchase_date>=? AND purchase_date<DATE_ADD(?,INTERVAL 1 MONTH)`,[monthStart,monthStart]);
-    const [supplierDebt]=await pool.query<RowDataPacket[]>(`
-      SELECT COALESCE(SUM(GREATEST(p.grand_total-COALESCE(a.paid,0)-COALESCE(r.returned,0)-COALESCE(sc.applied,0),0)),0) total
-      FROM purchases p LEFT JOIN (
-        SELECT spa.purchase_id,SUM(spa.allocated_amount) paid FROM supplier_payment_allocations spa JOIN supplier_payments sp ON sp.id=spa.supplier_payment_id WHERE sp.posted_at IS NOT NULL GROUP BY spa.purchase_id
-      ) a ON a.purchase_id=p.id LEFT JOIN (
-        SELECT purchase_id,SUM(total) returned FROM purchase_returns WHERE status='POSTED' GROUP BY purchase_id
-      ) r ON r.purchase_id=p.id LEFT JOIN (
-        SELECT purchase_id,SUM(amount) applied FROM supplier_credit_settlements WHERE settlement_type='APPLY_TO_PURCHASE' AND status='POSTED' GROUP BY purchase_id
-      ) sc ON sc.purchase_id=p.id WHERE p.status='POSTED'`);
+    const [supplierCredits]=await pool.query<RowDataPacket[]>(`
+      SELECT COALESCE(SUM(remaining_amount),0) total
+      FROM supplier_credit_notes WHERE status='OPEN' AND remaining_amount>0
+    `);
     const [receivable]=await pool.query<RowDataPacket[]>(`
       SELECT GREATEST(COALESCE((SELECT SUM(i.line_total) FROM distributor_sales_reports r JOIN distributor_sales_report_items i ON i.report_id=r.id WHERE r.status='APPROVED'),0)-
       COALESCE((SELECT SUM(total) FROM distributor_sales_returns WHERE status='POSTED'),0)-
@@ -1100,7 +998,7 @@ app.get("/api/dashboard/summary", async (_req,res) => {
       WHERE je.status='POSTED' AND je.journal_date>=?
         AND je.journal_date<DATE_ADD(?,INTERVAL 1 MONTH)`,[monthStart,monthStart]);
 
-    res.json({ok:true,as_of:today,retail_sales_today:Number(retail[0].total),purchases_month:Number(purchases[0].total),supplier_payables:Number(supplierDebt[0].total),distributor_receivables:Number(receivable[0].total),expenses_month:Number(expenses[0].total),net_profit_month:Number(profit[0]?.net_profit||0),warehouse_inventory_value:warehouseInventory,consignment_inventory_value:consignmentInventory,damaged_inventory_value:damagedInventory,inventory_value:inventoryValue});
+    res.json({ok:true,as_of:today,retail_sales_today:Number(retail[0].total),purchases_month:Number(purchases[0].total),supplier_credit_receivables:Number(supplierCredits[0].total),distributor_receivables:Number(receivable[0].total),expenses_month:Number(expenses[0].total),net_profit_month:Number(profit[0]?.net_profit||0),warehouse_inventory_value:warehouseInventory,consignment_inventory_value:consignmentInventory,damaged_inventory_value:damagedInventory,inventory_value:inventoryValue});
   } catch(error) {
     console.error("Gagal memuat ringkasan dashboard:",error);
     res.status(500).json({ok:false,message:"Gagal memuat ringkasan dashboard."});
@@ -1166,8 +1064,8 @@ app.post("/api/returns/purchase",async(req,res)=>{
   const [purchases]=await conn.execute<RowDataPacket[]>(`SELECT id,purchase_code,supplier_id FROM purchases WHERE id=? AND status='POSTED' FOR UPDATE`,[purchaseId]);
   if(!purchases.length)throw new Error("Faktur pembelian tidak ditemukan atau belum diposting.");
   const [inventory]=await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE account_code='1300' AND is_active=1 LIMIT 1`);
-  const [payable]=await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE account_code='2100' AND is_active=1 LIMIT 1`);
-  if(!inventory.length||!payable.length)throw new Error("Akun persediaan atau utang pemasok belum tersedia.");
+  const [supplierCreditAccount]=await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE account_code='1210' AND account_type='ASSET' AND is_active=1 LIMIT 1 FOR UPDATE`);
+  if(!inventory.length||!supplierCreditAccount.length)throw new Error("Akun persediaan 1300 atau Piutang Retur Pemasok 1210 belum tersedia.");
   let total=0;const prepared:any[]=[];
   for(const item of normalized){
    const [rows]=await conn.execute<RowDataPacket[]>(`
@@ -1187,18 +1085,8 @@ app.post("/api/returns/purchase",async(req,res)=>{
    total=Math.round((total+amount)*100)/100;prepared.push({...item,line,amount});
   }
   if(!Number.isFinite(total)||total>9000000000000000)throw new Error('Total retur pembelian melebihi batas nominal sistem.');
-  // A return first offsets this invoice's open payable. Any excess becomes an auditable supplier credit note.
-  const [payableBalance]=await conn.execute<RowDataPacket[]>(`
-   SELECT p.grand_total-COALESCE(a.paid_total,0)-COALESCE(r.returned_total,0)-COALESCE(sc.applied_total,0) outstanding
-   FROM purchases p
-   LEFT JOIN (SELECT spa.purchase_id,SUM(spa.allocated_amount) paid_total FROM supplier_payment_allocations spa JOIN supplier_payments sp ON sp.id=spa.supplier_payment_id WHERE sp.posted_at IS NOT NULL GROUP BY spa.purchase_id) a ON a.purchase_id=p.id
-   LEFT JOIN (SELECT purchase_id,SUM(total) returned_total FROM purchase_returns WHERE status='POSTED' GROUP BY purchase_id) r ON r.purchase_id=p.id
-   LEFT JOIN (SELECT purchase_id,SUM(amount) applied_total FROM supplier_credit_settlements WHERE settlement_type='APPLY_TO_PURCHASE' AND status='POSTED' GROUP BY purchase_id) sc ON sc.purchase_id=p.id
-   WHERE p.id=? FOR UPDATE`,[purchaseId]);
-  const openPayable=Math.max(0,Math.round(Number(payableBalance[0]?.outstanding||0)*100)/100);
-  const split=supplierReturnAllocation(total,openPayable),payableOffset=split.payableOffset,creditAmount=split.creditAmount;
-  let supplierCreditAccount:RowDataPacket[]=[];
-  if(creditAmount>0){const [creditRows]=await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE account_code='1210' AND account_type='ASSET' AND is_active=1 LIMIT 1 FOR UPDATE`);supplierCreditAccount=creditRows;if(!supplierCreditAccount.length)throw new Error('Akun Piutang Retur Pemasok 1210 belum tersedia. Jalankan migration 027.');}
+  // All purchases are settled in full at entry. A return always becomes supplier receivable 1210.
+  const payableOffset=0,creditAmount=total;
   const code=`RB-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
   const [ret]=await conn.execute<ResultSetHeader>(`INSERT INTO purchase_returns (return_code,purchase_id,return_date,total,status,notes,payable_offset_amount,supplier_credit_amount) VALUES (?,?,?,?,'POSTED',?,?,?)`,[code,purchaseId,date,total,String(req.body?.notes||"").slice(0,500)||null,payableOffset,creditAmount]);
   for(let i=0;i<prepared.length;i++){
@@ -1213,13 +1101,13 @@ app.post("/api/returns/purchase",async(req,res)=>{
   }
   const journalCode=`JU-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
   const [j]=await conn.execute<ResultSetHeader>(`INSERT INTO journal_entries (journal_code,journal_date,source_type,source_id,description,status,created_by_user_id) VALUES (?,?, 'PURCHASE_RETURN', ?, ?, 'POSTED', ?)`,[journalCode,date,ret.insertId,`Retur pembelian ${purchases[0].purchase_code}`,(req as any).identity?.id || null]);
-  if(payableOffset>0)await conn.execute(`INSERT INTO journal_lines (journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,0,'Pengurangan utang pemasok karena retur')`,[j.insertId,payable[0].id,payableOffset]);
-  if(creditAmount>0)await conn.execute(`INSERT INTO journal_lines (journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,0,'Piutang retur pemasok / kredit nota')`,[j.insertId,supplierCreditAccount[0].id,creditAmount]);
+  await conn.execute(`INSERT INTO journal_lines (journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,0,'Piutang retur pemasok / kredit nota')`,[j.insertId,supplierCreditAccount[0].id,creditAmount]);
   await conn.execute(`INSERT INTO journal_lines (journal_entry_id,account_id,debit,credit,description) VALUES (?,?,0,?,'Pengurangan persediaan karena retur')`,[j.insertId,inventory[0].id,total]);
   let supplierCreditCode:string|null=null;
-  if(creditAmount>0){supplierCreditCode=`KRD-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;await conn.execute(`INSERT INTO supplier_credit_notes (credit_code,supplier_id,purchase_return_id,original_amount,remaining_amount,status) VALUES (?,?,?,?,?,'OPEN')`,[supplierCreditCode,purchases[0].supplier_id,ret.insertId,creditAmount,creditAmount]);}
+  supplierCreditCode=`KRD-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
+  await conn.execute(`INSERT INTO supplier_credit_notes (credit_code,supplier_id,purchase_return_id,original_amount,remaining_amount,status) VALUES (?,?,?,?,?,'OPEN')`,[supplierCreditCode,purchases[0].supplier_id,ret.insertId,creditAmount,creditAmount]);
   await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'POST','PURCHASE_RETURN',?,?)`,[(req as any).identity?.id||null,ret.insertId,`Retur pembelian ${code}; total ${total}`]);
-  await conn.commit();res.status(201).json({ok:true,message:creditAmount>0?"Retur diposting. Sisa nilai retur menjadi kredit pemasok yang dapat diminta kembali atau dipakai untuk faktur berikutnya.":"Retur pembelian berhasil dicatat dan mengurangi utang pemasok.",return:{id:ret.insertId,return_code:code,total,payable_offset:payableOffset,supplier_credit:creditAmount,supplier_credit_code:supplierCreditCode}});
+  await conn.commit();res.status(201).json({ok:true,message:"Retur diposting sebagai piutang retur pemasok. Dana pengembalian dicatat saat pemasok benar-benar membayar.",return:{id:ret.insertId,return_code:code,total,payable_offset:0,supplier_credit:creditAmount,supplier_credit_code:supplierCreditCode}});
  }catch(error){await conn.rollback();res.status(400).json({ok:false,message:safeOperationalMessage(error,"Retur pembelian gagal.")});}finally{conn.release();}
 });
 
