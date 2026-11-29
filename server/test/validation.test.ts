@@ -180,7 +180,7 @@ test('shortage claims cannot cumulatively exceed delivered quantity for the same
 test('location weighted average cost uses stock value at the selected location and falls back only when empty',()=>{assert.equal(locationAverageUnitCost(10,100),10);assert.equal(locationAverageUnitCost(10,200),20);assert.equal(locationAverageUnitCost(0,0,13.5),13.5);assert.equal(locationAverageUnitCost(0,0),0);assert.equal(locationAverageUnitCost(10,-1,13.5),0);assert.equal(locationAverageUnitCost(NaN,100),0);});
 
 
-test('manual journals cannot bypass cash, inventory, receivable, payable or unapplied-payment subledgers',()=>{for(const code of ['1100','1110','1200','1300','2100','2200'])assert.equal(manualJournalAccountAllowed(code),false);for(const code of ['3100','3200','4100','4200','4900','5100','6100','6500'])assert.equal(manualJournalAccountAllowed(code),true);});
+test('manual journals cannot bypass cash, inventory, receivable, payable or unapplied-payment subledgers',()=>{for(const code of ['1100','1101','1109','1110','1111','1119','1200','1300','2100','2200'])assert.equal(manualJournalAccountAllowed(code),false);for(const code of ['3100','3200','4100','4200','4900','5100','6100','6500'])assert.equal(manualJournalAccountAllowed(code),true);});
 
 
 test('opening balance amount must be positive, finite and at most two decimals',()=>{assert.equal(validOpeningBalanceAmount(40000000),true);assert.equal(validOpeningBalanceAmount(0.01),true);assert.equal(validOpeningBalanceAmount(0),false);assert.equal(validOpeningBalanceAmount(-1),false);assert.equal(validOpeningBalanceAmount(1.001),false);assert.equal(validOpeningBalanceAmount(Infinity),false);assert.equal(validOpeningBalanceAmount(1000000000001),false);});
