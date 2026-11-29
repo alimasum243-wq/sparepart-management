@@ -492,7 +492,7 @@ function Purchases({token}:{token:string}) {
   const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0, 10))
   const [invoice, setInvoice] = useState('')
   const [notes, setNotes] = useState('')
-  const [paymentMethod, setPaymentMethod] = useState<'CASH'|'BANK'|'CREDIT'>('CASH')
+  const [paymentMethod, setPaymentMethod] = useState<'CASH'|'BANK'|'CREDIT'>('CREDIT')
   const [cashAccountId,setCashAccountId]=useState('')
   const [supplierModalOpen, setSupplierModalOpen] = useState(false)
   const [supplierName, setSupplierName] = useState('')
@@ -651,7 +651,7 @@ function Purchases({token}:{token:string}) {
             </select>
           </label>
           {paymentMethod!=='CREDIT'&&<label className="field">Akun kas/bank *<select value={cashAccountId} onChange={e=>setCashAccountId(e.target.value)} required>{options.cash_accounts.filter(a=>a.account_type===paymentMethod).map(a=><option key={a.id} value={a.id}>{a.account_name}</option>)}</select></label>}
-          {paymentMethod!=='CREDIT' && <div className="cash-note"><CheckCircle2 size={17}/><div><strong>Pembayaran langsung dicatat</strong><small>Saldo akun {paymentMethod==='BANK'?'bank':'kas'} berkurang dan transaksi pembelian tercatat lunas.</small></div></div>}
+          {paymentMethod==='CREDIT' ? <div className="cash-note"><CheckCircle2 size={17}/><div><strong>Pembelian kredit / tempo</strong><small>Stok tetap masuk gudang, utang pemasok terbentuk, dan saldo kas/bank tidak perlu tersedia saat pembelian dicatat.</small></div></div> : <div className="cash-note"><CheckCircle2 size={17}/><div><strong>Pembayaran langsung dicatat</strong><small>Saldo akun {paymentMethod==='BANK'?'bank':'kas'} berkurang dan transaksi pembelian tercatat lunas.</small></div></div>}
         </div>
 
         <div className="panel purchase-panel items-panel">
