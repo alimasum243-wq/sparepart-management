@@ -1414,7 +1414,7 @@ app.post("/api/cash-accounts",async(req,res)=>{
     const prefix=type==='BANK'?'111':'110',base=type==='BANK'?1110:1100;
     const [codes]=await conn.execute<RowDataPacket[]>(`SELECT account_code FROM accounts WHERE account_code LIKE ? AND account_code REGEXP '^[0-9]+$' ORDER BY account_code FOR UPDATE`,[`${prefix}%`]);
     let code=base;for(const r of codes){const n=Number(r.account_code);if(n>=code)code=n+1;}
-    if(code>9999)throw new Error('Kode akun kas/bank telah penuh.');
+    if(!validCashLedgerAccount(type,String(code)))throw new Error('Kelompok kode akun kas/bank sudah penuh. Buat akun hanya dalam kelompok 110x untuk kas atau 111x untuk bank.');
     const accountName=`${type==='BANK'?'Bank':'Kas'} - ${name}`;
     await conn.execute(`INSERT INTO accounts (account_code,account_name,account_type,is_active) VALUES (?,?, 'ASSET',1)`,[String(code),accountName]);
     const [a]=await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE account_code=?`,[String(code)]);
