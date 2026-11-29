@@ -11,7 +11,7 @@ import type { RowDataPacket, ResultSetHeader } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 import { pool } from "./db.js";
 import distributorRouter, { authMiddleware, ownerMiddleware } from "./distributor.js";
-import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, needsRetailPriceOverride, validRetailOverrideReason, salesQuantityMeetsMoq, retailMasterPriceConfigured, validUnitCost, cashSessionExpectedClosing, cashSessionVariance, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage, locationAverageUnitCost, manualJournalAccountAllowed, validOpeningBalanceAmount, validCashLedgerAccount, supplierReturnAllocation } from "./validation.js";
+import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, needsRetailPriceOverride, validRetailOverrideReason, salesQuantityMeetsMoq, validUnitCost, cashSessionExpectedClosing, cashSessionVariance, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage, locationAverageUnitCost, manualJournalAccountAllowed, validOpeningBalanceAmount, validCashLedgerAccount, supplierReturnAllocation } from "./validation.js";
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
@@ -712,7 +712,7 @@ app.post("/api/retail/sales", async (req,res) => {
       );
       const available=Number(stocks[0]?.stock_qty||0);
       if((totalQty.get(item.productId)||0)>available) throw new Error(`Stok gudang ${products[0].product_name} tidak cukup. Tersedia ${available} ${products[0].unit||"pcs"}.`);
-      const unitCost=locationAverageUnitCost(available,Number(stocks[0]?.stock_value||0));const retailPriceSnapshot=Number(products[0].retail_price||0);if(!retailMasterPriceConfigured(retailPriceSnapshot))throw new Error(`Harga retail master ${products[0].product_name} belum ditetapkan. Isi harga retail produk sebelum transaksi.`);const overrideReason=String((rawItems.find((raw:any)=>Number(raw.product_id)===item.productId)?.price_override_reason)||'').trim();if(needsRetailPriceOverride(retailPriceSnapshot,item.unitPrice)&&!validRetailOverrideReason(overrideReason))throw new Error(`Harga retail ${products[0].product_name} di bawah harga master ${retailPriceSnapshot}; alasan override minimal 10 karakter wajib dicatat.`);if(overrideReason.length>500)throw new Error('Alasan override maksimal 500 karakter.');
+      const unitCost=locationAverageUnitCost(available,Number(stocks[0]?.stock_value||0));const retailPriceSnapshot=Number(products[0].retail_price||0);const overrideReason=String((rawItems.find((raw:any)=>Number(raw.product_id)===item.productId)?.price_override_reason)||'').trim();if(needsRetailPriceOverride(retailPriceSnapshot,item.unitPrice)&&!validRetailOverrideReason(overrideReason))throw new Error(`Harga retail ${products[0].product_name} di bawah harga master ${retailPriceSnapshot}; alasan override minimal 10 karakter wajib dicatat.`);if(overrideReason.length>500)throw new Error('Alasan override maksimal 500 karakter.');
       if(!validUnitCost(unitCost)) throw new Error(`HPP ${products[0].product_name} belum valid/positif. Periksa harga beli atau HPP rata-rata sebelum transaksi.`);
       const lineTotal=Math.round(item.quantity*item.unitPrice*100)/100;
       const lineCost=Math.round(item.quantity*unitCost*100)/100;
