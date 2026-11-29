@@ -1,7 +1,7 @@
 -- READ-ONLY transaction integrity audit for Sparepart Management System.
 -- Run only after confirming the required tables/columns exist in sparepart_db.
 -- This script contains SELECT statements only. It does not change business data.
--- Run after migration 025 and migration 026 have been applied.
+-- Run after migrations 025, 026 and 027 have been applied.
 
 SELECT DATABASE() AS database_name, VERSION() AS tidb_version, NOW() AS checked_at;
 
@@ -121,6 +121,7 @@ SELECT
 SELECT
   COALESCE((SELECT SUM(p.grand_total) FROM purchases p WHERE p.status='POSTED' AND UPPER(p.payment_method)='CREDIT'),0) credit_purchases,
   COALESCE((SELECT SUM(r.total) FROM purchase_returns r WHERE r.status='POSTED'),0) posted_purchase_returns,
+  COALESCE((SELECT SUM(s.amount) FROM supplier_credit_settlements s WHERE s.settlement_type='APPLY_TO_PURCHASE' AND s.status='POSTED'),0) applied_supplier_credits,
   COALESCE((SELECT SUM(a.allocated_amount)
             FROM supplier_payment_allocations a
             JOIN supplier_payments sp ON sp.id=a.supplier_payment_id
@@ -134,6 +135,7 @@ SELECT
   ROUND(
     COALESCE((SELECT SUM(p.grand_total) FROM purchases p WHERE p.status='POSTED' AND UPPER(p.payment_method)='CREDIT'),0)
     -COALESCE((SELECT SUM(r.total) FROM purchase_returns r WHERE r.status='POSTED'),0)
+    -COALESCE((SELECT SUM(s.amount) FROM supplier_credit_settlements s WHERE s.settlement_type='APPLY_TO_PURCHASE' AND s.status='POSTED'),0)
     -COALESCE((SELECT SUM(a.allocated_amount) FROM supplier_payment_allocations a JOIN supplier_payments sp ON sp.id=a.supplier_payment_id JOIN purchases p ON p.id=a.purchase_id WHERE sp.posted_at IS NOT NULL AND p.payment_method='CREDIT'),0)
     -COALESCE((SELECT SUM(jl.credit-jl.debit) FROM journal_entries je JOIN journal_lines jl ON jl.journal_entry_id=je.id JOIN accounts a ON a.id=jl.account_id WHERE je.status='POSTED' AND a.account_code='2100'),0),2
   ) ap_difference;
@@ -242,3 +244,39 @@ JOIN journal_lines jl ON jl.journal_entry_id=b.journal_entry_id
 JOIN accounts a ON a.id=jl.account_id
 GROUP BY b.id,b.batch_code,b.amount
 HAVING ABS(opening_equity_credit-b.amount)>0.01 OR ABS(owner_capital_credit)>0.01;
+
+-- 18. Supplier credit-note subledger versus GL account 1210.
+-- Expected 1210 = original credit notes less posted refunds and applications to future invoices.
+SELECT
+  COALESCE((SELECT SUM(original_amount) FROM supplier_credit_notes),0) credit_notes_created,
+  COALESCE((SELECT SUM(amount) FROM supplier_credit_settlements WHERE status='POSTED'),0) credit_notes_settled,
+  COALESCE((SELECT SUM(remaining_amount) FROM supplier_credit_notes WHERE status='OPEN'),0) credit_notes_open,
+  COALESCE((SELECT SUM(jl.debit-jl.credit)
+            FROM journal_entries je JOIN journal_lines jl ON jl.journal_entry_id=je.id
+            JOIN accounts a ON a.id=jl.account_id
+            WHERE je.status='POSTED' AND a.account_code='1210'),0) supplier_credit_gl_balance,
+  ROUND(
+    COALESCE((SELECT SUM(original_amount) FROM supplier_credit_notes),0)
+    -COALESCE((SELECT SUM(amount) FROM supplier_credit_settlements WHERE status='POSTED'),0)
+    -COALESCE((SELECT SUM(jl.debit-jl.credit) FROM journal_entries je JOIN journal_lines jl ON jl.journal_entry_id=je.id JOIN accounts a ON a.id=jl.account_id WHERE je.status='POSTED' AND a.account_code='1210'),0),2
+  ) supplier_credit_difference;
+
+-- 19. Supplier credit-note balances must match original amounts less settlements.
+SELECT n.id,n.credit_code,n.original_amount,n.remaining_amount,
+       COALESCE(s.settled_amount,0) settled_amount,
+       ROUND(n.original_amount-COALESCE(s.settled_amount,0),2) expected_remaining
+FROM supplier_credit_notes n
+LEFT JOIN (SELECT credit_note_id,SUM(amount) settled_amount FROM supplier_credit_settlements WHERE status='POSTED' GROUP BY credit_note_id) s ON s.credit_note_id=n.id
+WHERE ABS(n.remaining_amount-(n.original_amount-COALESCE(s.settled_amount,0)))>0.01
+   OR (n.status='SETTLED' AND n.remaining_amount>0.01)
+   OR (n.status='OPEN' AND n.remaining_amount<=0.01);
+
+-- 20. Supplier credit settlements must have a posted, balanced journal and valid destination.
+SELECT s.id,s.settlement_code,s.settlement_type,s.amount,s.status,s.journal_entry_id,
+       je.status journal_status,COALESCE(SUM(jl.debit),0) debit_total,COALESCE(SUM(jl.credit),0) credit_total
+FROM supplier_credit_settlements s
+LEFT JOIN journal_entries je ON je.id=s.journal_entry_id
+LEFT JOIN journal_lines jl ON jl.journal_entry_id=je.id
+GROUP BY s.id,s.settlement_code,s.settlement_type,s.amount,s.status,s.journal_entry_id,je.status
+HAVING s.status<>'POSTED' OR je.id IS NULL OR je.status<>'POSTED'
+   OR ABS(COALESCE(SUM(jl.debit),0)-COALESCE(SUM(jl.credit),0))>0.01;
