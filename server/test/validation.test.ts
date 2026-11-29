@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, outstandingAmount, netChannelAuditMetrics, auditPercentageChange, possibleCannibalizationSignal, detectLappingRiskFlags, needsRetailPriceOverride, validRetailOverrideReason, channelNetContribution, channelCostAllocationWithinSource, salesQuantityMeetsMoq, retailMasterPriceConfigured, validUnitCost, expectedPhysicalStockAfterPendingReports, stockOpnameVariance, salesPriceFromStockSnapshots, rapidPrintWithinThreshold, validConsignmentReturnLine, consignmentReturnQtyWithinAvailable, cashSessionExpectedClosing, cashSessionVariance, isSqlDateTime, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage, validShortageClaimQty, locationAverageUnitCost } from '../src/validation.js';
+import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, outstandingAmount, netChannelAuditMetrics, auditPercentageChange, possibleCannibalizationSignal, detectLappingRiskFlags, needsRetailPriceOverride, validRetailOverrideReason, channelNetContribution, channelCostAllocationWithinSource, salesQuantityMeetsMoq, retailMasterPriceConfigured, validUnitCost, expectedPhysicalStockAfterPendingReports, stockOpnameVariance, salesPriceFromStockSnapshots, rapidPrintWithinThreshold, validConsignmentReturnLine, consignmentReturnQtyWithinAvailable, cashSessionExpectedClosing, cashSessionVariance, isSqlDateTime, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage, validShortageClaimQty, locationAverageUnitCost, manualJournalAccountAllowed } from '../src/validation.js';
 
 test('date validation accepts real ISO dates and rejects malformed dates',()=>{
   assert.equal(isDateOnly('2026-11-28'),true);
@@ -178,3 +178,6 @@ test('shortage claims cannot cumulatively exceed delivered quantity for the same
 
 
 test('location weighted average cost uses stock value at the selected location and falls back only when empty',()=>{assert.equal(locationAverageUnitCost(10,100),10);assert.equal(locationAverageUnitCost(10,200),20);assert.equal(locationAverageUnitCost(0,0,13.5),13.5);assert.equal(locationAverageUnitCost(0,0),0);assert.equal(locationAverageUnitCost(10,-1,13.5),0);assert.equal(locationAverageUnitCost(NaN,100),0);});
+
+
+test('manual journals cannot bypass cash, inventory, receivable, payable or unapplied-payment subledgers',()=>{for(const code of ['1100','1110','1200','1300','2100','2200'])assert.equal(manualJournalAccountAllowed(code),false);for(const code of ['3100','3200','4100','4200','4900','5100','6100','6500'])assert.equal(manualJournalAccountAllowed(code),true);});
