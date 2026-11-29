@@ -79,3 +79,5 @@ export const locationAverageUnitCost = (quantity:number,stockValue:number,fallba
 export const manualJournalAccountAllowed = (accountCode:string):boolean => !['1100','1110','1200','1300','2100','2200'].includes(String(accountCode||'').trim());
 
 export const validOpeningBalanceAmount = (amount:number):boolean => Number.isFinite(amount)&&amount>0&&amount<=1000000000000&&hasAtMost2Decimals(amount);
+
+export const cashAccountSourceAllows = (source:string,channel:string):boolean => {const normalized=String(source||'GENERAL').toUpperCase();const target=String(channel||'').toUpperCase();return normalized==='GENERAL'||normalized===target;};
