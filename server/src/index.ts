@@ -905,6 +905,8 @@ app.post("/api/supplier-credits/:id/settle",async(req,res)=>{
   const [notes]=await conn.execute<RowDataPacket[]>(`SELECT * FROM supplier_credit_notes WHERE id=? AND status='OPEN' FOR UPDATE`,[id]);
   if(!notes.length)throw new Error('Kredit pemasok tidak ditemukan atau sudah lunas.');
   const note=notes[0],remaining=Math.round(Number(note.remaining_amount)*100)/100;
+  const [supplierLock]=await conn.execute<RowDataPacket[]>(`SELECT id FROM suppliers WHERE id=? AND is_active=1 FOR UPDATE`,[note.supplier_id]);
+  if(!supplierLock.length)throw new Error('Pemasok kredit tidak aktif atau tidak ditemukan.');
   if(amount>remaining+0.009)throw new Error('Nominal penyelesaian melebihi sisa kredit pemasok.');
   const [creditAccount]=await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE account_code='1210' AND account_type='ASSET' AND is_active=1 FOR UPDATE`);
   const [payable]=await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE account_code='2100' AND is_active=1 FOR UPDATE`);
