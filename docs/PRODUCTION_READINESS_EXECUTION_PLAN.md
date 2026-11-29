@@ -1,13 +1,15 @@
 # Production Readiness Execution Plan
 
 **Current gate:** BLOCKED — not approved for real transactions.
-**Branch:** `prelaunch/hardening-and-audit`
-**Scope:** Execute remaining prelaunch checks in evidence-based order. No merge or deployment is performed by this audit. User chose to skip a manual backup for initial testing and reports the target `sparepart_db` has no real business transactions; test entries, if later performed online, must be clearly synthetic and the risk is accepted by the user. Backup/restore evidence remains a production-readiness blocker.
+**Branch:** `main`
+**Scope:** Code hardening PRs have been merged; this plan tracks remaining TiDB runtime, reconciliation, deployment, backup and UAT evidence. Enzonic deployment has not been verified. User chose to skip a manual backup for initial testing and reports the target `sparepart_db` has no real business transactions; test entries, if later performed online, must be clearly synthetic and the risk is accepted by the user. Backup/restore evidence remains a production-readiness blocker.
 
 ## Verified baseline (reported/observed)
-- User reports TiDB database and migrations 019–024 are complete (user-confirmed; no direct database connection or independent verification by this document).
-- Latest branch CI/build/typecheck reported successful in the audit conversation. Re-check against exact head before final gate.
-- Critical code audit and listed hardening changes are reviewed; this is code review, not proof of runtime transaction correctness.
+- User reports migrations 001–025 are applied; four migration-025 tables were confirmed present by the user. This remains user-reported, not an independent database connection.
+- Migration 026 is now in main for opening cash/bank balances and account 3900 Ekuitas Saldo Awal; TiDB application is pending user execution/verification.
+- PRs #14–#18, #20 and #22 are merged. PR #15 aligns HPP to location-weighted average cost; PR #16 requires shortage claims to reference a delivery; PR #17 protects control accounts from manual journals; PR #18/#22 add the opening cash workflow and credit 3900 rather than 3100; PR #20 allows GENERAL cash accounts to be shared across channels.
+- CI passed on those PR heads before merge. Re-check the exact latest main SHA and main-branch workflows before deployment.
+- Code review is not proof of runtime transaction correctness; the read-only SQL checks are in `docs/TIDB_TRANSACTION_INTEGRITY_AUDIT.sql`.
 
 ## Test environment rules
 1. Preferred: use an isolated TiDB test database/instance or sanitized clone. User has chosen to test the currently unused online target `sparepart_db` instead and skip manual backup; this is an explicit risk choice, not a safe general recommendation. Do not enter real business transactions during test. Synthetic test records must be labeled and their cleanup/retention plan documented; do not run destructive cleanup scripts.
@@ -21,9 +23,11 @@
 Environment: user chose online application testing rather than local setup. Because the assistant cannot access deployment controls or the database directly, online runtime acceptance requires the user to open the deployed app and provide observed results. The reported empty database status is not independently verified.
 
 ### A1. Opening balances and trial balance
-- [ ] Set a documented opening date and source evidence.
-- [ ] Enter synthetic opening cash/bank, inventory by location, receivables, payables, and other opening assets/liabilities.
-- [ ] Ensure capital is derived only after source balances are verified.
+- [ ] Apply migration 026 and confirm `opening_balance_batches`, added `opening_balances` reference columns, and account 3900 Ekuitas Saldo Awal.
+- [ ] Record the pre-existing Rp40,000,000 cash in KAS-UTAMA through the Saldo Awal Kas/Bank form. Expected journal: Dr 1100 Kas Rp40,000,000 / Cr 3900 Ekuitas Saldo Awal Rp40,000,000. Do not also record the same amount as Setoran Modal 3100.
+- [ ] Record the two agreed cash purchases separately through Pembelian after the opening balance; verify cash remaining Rp2,665,000 after Rp22,310,000 and Rp15,025,000 purchases, assuming no other cash movements.
+- [ ] Enter opening inventory by product/location only through the stock opening adjustment workflow, not a manual journal to account 1300.
+- [ ] Confirm no opening AR/AP balances are required; a dedicated opening AR/AP wizard is not implemented.
 - [ ] Trial balance debit equals credit.
 - [ ] Inventory opening quantities, costs, locations, and inventory GL reconcile exactly.
 - [ ] Duplicate opening entry is prevented/detected.
@@ -53,7 +57,8 @@ Use simultaneous requests from separate sessions and compare ledger snapshots:
 - [ ] Cash/bank payments, expenses, refunds, and supplier payments cannot create unintended negative balances.
 - [ ] Return requests cannot return already-sold or already-returned stock.
 - [ ] Duplicate submission, retry, timeout-after-commit, rejection, cancellation, and partial payment/unapplied receipt behavior are explicit and safe.
-- [ ] Moving-average cost, return cost, rounding, and price snapshots verified with hand-calculated cases.
+- [ ] Location-weighted-average HPP for warehouse retail sales, consignment dispatch, distributor stock returns and inventory adjustments verified with hand-calculated cases.
+- [ ] Purchase returns are reviewed for invoice-cost versus current-location-average differences; no FIFO lot allocation exists yet.
 
 ## Stage C — Access control and security
 - [ ] Test unauthenticated, owner, admin (if configured), and distributor permissions on each route.
@@ -66,11 +71,11 @@ Use simultaneous requests from separate sessions and compare ledger snapshots:
 - [ ] Audit trail for create/edit/approve/reject/post/void/adjust/export is protected and complete.
 
 ## Stage D — Reconciliation and reporting
-- [ ] Cash/bank opening and closing, receipts, refunds, expenses, purchases, supplier payments, transfers, and distributor remittances reconcile by account/date/source.
+- [ ] Cash/bank opening and closing, receipts, refunds, expenses, purchases, supplier payments, transfers, and distributor remittances reconcile by account/date/source. GENERAL is a shared account type; RETAIL and SALES remain channel-specific.
 - [ ] Transfers are balanced and do not become income/expense or double count movements.
 - [ ] Distributor receipts = allocations + unapplied advances; AR balances reconcile to ledger.
 - [ ] Supplier AP/payments, retail receipts/refunds, expenses, capital/draw reconcile.
-- [ ] Stock cards, warehouse/consignment/damaged quantities and inventory value reconcile to inventory GL.
+- [ ] Stock cards, warehouse/consignment/damaged quantities and location-weighted inventory value reconcile to inventory GL 1300.
 - [ ] Dashboard, channel comparison, P&L, balance sheet, trial balance, AR/AP, stock reports and audit reports use correct posted/pending/voided status.
 - [ ] Ecer vs Sales reports use historical price/HPP snapshots and allocated operating cost; no consignment delivery is counted as sales.
 - [ ] CSV/PDF totals equal on-screen reports and source transactions; filters/date boundaries/timezone, pagination, and large exports tested.
@@ -99,13 +104,15 @@ Distributor flows:
 - [ ] UAT evidence and owner sign-off recorded.
 
 ## Remaining feature gaps (not equivalent to test failures)
-- External bank-statement matching/reconciliation workflow.
-- Dedicated opening-balance wizard/guards for all account classes.
-- Complete standard PDF/print slips for all transaction types and audited reprints.
-- Unified investor report and drill-down across all modules.
-- Margin-control enhancements: optional nominal channel floors, approvals/alerts and repeated small-order patterns.
-- Cashier/physical drawer/shift attribution and edge-case reconciliation.
-- Return evidence/inspection/source delivery traceability.
+- Bank statement import/matching exists, but matching is informational only; no automatic posting or bank reconciliation journal workflow.
+- Opening balance workflow currently covers cash/bank only; opening AR/AP is not implemented. Opening inventory is handled through stock opening adjustment.
+- Self-service password change and forgot-password OTP via phone/email/WhatsApp are not implemented.
+- Standard cash flow statement is not implemented; P&L and balance sheet are available.
+- Complete standard PDF/print slips for all transaction types and audited reprints still need UAT.
+- Unified investor report and drill-down across all modules still need end-to-end verification.
+- Multi-bank-account subledger mapping is limited; more than one cash account mapped to the same GL account can make per-account balances ambiguous.
+- Purchase returns use the original purchase invoice unit cost; no FIFO lot allocation tracks whether that exact purchase lot remains on hand. Review valuation differences when purchase prices vary.
+- Transaction API idempotency keys for timeout-after-commit retries are not implemented across all posting endpoints.
 - Verify deployment configuration, monitoring, backup, TLS, domain/CORS/cookies, rollback.
 
 ## Evidence template
