@@ -120,10 +120,16 @@ FROM (
  SELECT 'distributor_shortage_claims','claim_code' UNION ALL
  SELECT 'distributor_shortage_claims','delivery_id' UNION ALL
  SELECT 'distributor_shortage_claims','settlement_status' UNION ALL
+ SELECT 'distributor_shortage_claims','approved_charge_amount' UNION ALL
  SELECT 'distributor_shortage_claim_items','quantity_claimed' UNION ALL
  SELECT 'distributor_shortage_claim_items','quantity_approved' UNION ALL
+ SELECT 'bank_statement_imports','import_code' UNION ALL
+ SELECT 'bank_statement_imports','cash_account_id' UNION ALL
  SELECT 'bank_statement_imports','file_fingerprint' UNION ALL
+ SELECT 'bank_statement_imports','status' UNION ALL
+ SELECT 'bank_statement_rows','import_id' UNION ALL
  SELECT 'bank_statement_rows','row_number' UNION ALL
+ SELECT 'bank_statement_rows','match_status' UNION ALL
  SELECT 'bank_statement_rows','matched_journal_entry_id' UNION ALL
  SELECT 'opening_balance_batches','batch_code' UNION ALL
  SELECT 'opening_balance_batches','cash_account_id' UNION ALL
@@ -131,6 +137,8 @@ FROM (
  SELECT 'opening_balance_batches','balance_date' UNION ALL
  SELECT 'opening_balance_batches','amount' UNION ALL
  SELECT 'opening_balance_batches','journal_entry_id' UNION ALL
+ SELECT 'opening_balance_batches','status' UNION ALL
+ SELECT 'opening_balance_batches','created_by_user_id' UNION ALL
  SELECT 'opening_balances','batch_id' UNION ALL
  SELECT 'opening_balances','journal_entry_id' UNION ALL
  SELECT 'opening_balances','created_by_user_id'
@@ -159,7 +167,7 @@ WHERE TABLE_SCHEMA=DATABASE()
  )
 ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX;
 
--- Expected indexes for migrations 007 and 024 (read-only check).
+-- Expected indexes for migrations 007, 024, 025 and 026 (read-only check).
 SELECT expected.table_name,expected.index_name,
        CASE WHEN actual.INDEX_NAME IS NULL THEN 'MISSING' ELSE 'PRESENT' END status,
        actual.NON_UNIQUE
