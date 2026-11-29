@@ -7,7 +7,7 @@
 ## Verified baseline (reported/observed)
 - User reports migrations 001–025 are applied; four migration-025 tables were confirmed present by the user. This remains user-reported, not an independent database connection.
 - Migration 026 is now in main for opening cash/bank balances and account 3900 Ekuitas Saldo Awal; TiDB application is pending user execution/verification.
-- PRs #14–#18, #20 and #22 are merged. PR #15 aligns HPP to location-weighted average cost; PR #16 requires shortage claims to reference a delivery; PR #17 protects control accounts from manual journals; PR #18/#22 add the opening cash workflow and credit 3900 rather than 3100; PR #20 allows GENERAL cash accounts to be shared across channels.
+- PRs #13–#18, #20–#26 are merged. PR #15 aligns HPP to location-weighted average cost; PR #16 requires shortage claims to reference a delivery; PR #17 protects control accounts from manual journals; PR #18/#21/#22 add the opening cash workflow, batch status and credit 3900 rather than 3100; PR #20 allows GENERAL cash accounts to be shared across channels; PR #23 supports 110x/111x subaccounts; PR #24 blocks all 110x/111x from manual journals; PR #25 prevents account-code overflow; PR #26 adds read-only TiDB integrity checks.
 - CI passed on those PR heads before merge. Re-check the exact latest main SHA and main-branch workflows before deployment.
 - Code review is not proof of runtime transaction correctness; the read-only SQL checks are in `docs/TIDB_TRANSACTION_INTEGRITY_AUDIT.sql`.
 
@@ -110,7 +110,7 @@ Distributor flows:
 - Standard cash flow statement is not implemented; P&L and balance sheet are available.
 - Complete standard PDF/print slips for all transaction types and audited reprints still need UAT.
 - Unified investor report and drill-down across all modules still need end-to-end verification.
-- Multi-bank-account subledger mapping is limited; more than one cash account mapped to the same GL account can make per-account balances ambiguous.
+- Legacy cash_accounts rows that share one ledger_account_id still need to be checked; new accounts are assigned unique 110x/111x ledger subaccounts and code generation is capped to those families.
 - Purchase returns use the original purchase invoice unit cost; no FIFO lot allocation tracks whether that exact purchase lot remains on hand. Review valuation differences when purchase prices vary.
 - Transaction API idempotency keys for timeout-after-commit retries are not implemented across all posting endpoints.
 - Verify deployment configuration, monitoring, backup, TLS, domain/CORS/cookies, rollback.
