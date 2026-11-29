@@ -75,3 +75,5 @@ export const locationAverageUnitCost = (quantity:number,stockValue:number,fallba
   if(!Number.isFinite(quantity)||!Number.isFinite(stockValue)||!Number.isFinite(fallback)||quantity<0||stockValue<0||fallback<0)return 0;
   return quantity>0?money2(stockValue/quantity):money2(fallback);
 };
+
+export const manualJournalAccountAllowed = (accountCode:string):boolean => !['1100','1110','1200','1300','2100','2200'].includes(String(accountCode||'').trim());
