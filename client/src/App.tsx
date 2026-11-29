@@ -11,7 +11,7 @@ type Supplier = { id:number; supplier_code?:string; supplier_name:string }
 type Product = { id:number; sku:string; product_name:string; purchase_cost:string|number; distributor_price?:string|number; retail_price?:string|number; unit?:string; stock_qty?:string|number; is_active?:number; min_stock?:string|number; sales_moq?:string|number }
 type Location = { id:number; location_code:string; location_name:string; location_type:string }
 type Item = { product_id:string; quantity:string; unit_cost:string }
-type Options = { suppliers:Supplier[]; products:Product[]; locations:Location[]; cash_accounts:any[] }
+type Options = { suppliers:Supplier[]; products:Product[]; locations:Location[]; cash_accounts:any[]; purchase_schema_missing?:string[] }
 const navGroups = [
   {label:'Barang & Stok',items:[{label:'Produk & Persediaan',icon:Package},{label:'Kartu Stok',icon:ClipboardList},{label:'Histori Harga',icon:History},{label:'Stock Opname & Adjustment',icon:ClipboardList}]},
   {label:'Pembelian',items:[{label:'Pembelian',icon:ShoppingCart},{label:'Retur Barang',icon:RotateCcw}]},
@@ -252,7 +252,7 @@ function RetailSales({token}:{token:string}){
 function Expenses({token}:{token:string}){const [date,setDate]=useState(today());const [category,setCategory]=useState('Operasional');const [description,setDescription]=useState('');const [amount,setAmount]=useState('');const [method,setMethod]=useState('CASH');const [cashId,setCashId]=useState('');const [cashAccounts,setCashAccounts]=useState<any[]>([]);const [message,setMessage]=useState('');const [error,setError]=useState('');const [busy,setBusy]=useState(false);useEffect(()=>{request('/api/cash-management',token).then(d=>{setCashAccounts(d.accounts||[]);if(!cashId&&d.accounts?.length){const preferred=d.accounts.find((a:any)=>a.account_type==='CASH')||d.accounts.find((a:any)=>a.account_type==='BANK');if(preferred){setCashId(String(preferred.id));setMethod(preferred.account_type)}}}).catch(e=>setError(e instanceof Error?e.message:'Gagal memuat akun kas/bank'))},[]);async function submit(e:FormEvent){e.preventDefault();setBusy(true);setError('');setMessage('');try{const d=await request('/api/expenses',token,{method:'POST',body:JSON.stringify({expense_date:date,category,description,amount:Number(amount),payment_method:method,cash_account_id:Number(cashId)})});setMessage(`${d.message} Nomor: ${d.expense_code}`);setAmount('');setDescription('')}catch(e){setError(e instanceof Error?e.message:'Gagal mencatat pengeluaran')}finally{setBusy(false)}}return <section className="panel purchase-panel"><div className="form-section-title"><span>01</span><div><h3>Catat pengeluaran usaha</h3><p>Transaksi akan membentuk jurnal beban dan mengurangi kas/bank</p></div></div>{error&&<div className="form-alert error-alert">{error}</div>}{message&&<div className="form-alert success-alert">{message}</div>}<form onSubmit={submit} className="form-grid"><label className="field">Tanggal *<input type="date" value={date} onChange={e=>setDate(e.target.value)} required/></label><label className="field">Kategori *<input value={category} onChange={e=>setCategory(e.target.value)} required/></label><label className="field">Nominal *<input type="number" min="1" step="1" value={amount} onChange={e=>setAmount(e.target.value)} required/></label><label className="field">Sumber pembayaran<select value={method} onChange={e=>{const next=e.target.value;setMethod(next);const match=cashAccounts.find(a=>a.account_type===next);setCashId(match?String(match.id):'')}}><option value="CASH">Kas</option><option value="BANK">Bank</option></select></label><label className="field">Akun kas/bank<select value={cashId} onChange={e=>setCashId(e.target.value)} required>{cashAccounts.filter(a=>a.account_type===method).map(a=><option key={a.id} value={a.id}>{a.account_name}</option>)}</select></label><label className="field full-field">Keterangan<input value={description} onChange={e=>setDescription(e.target.value)}/></label><button className="primary-button" disabled={busy||!cashId}>{busy?'Menyimpan...':'Simpan pengeluaran'}</button></form></section>}
 
 function Returns({token}:{token:string}){
- const [data,setData]=useState<any>({purchase_items:[],sale_items:[],distributor_sale_items:[]});
+ const [data,setData]=useState<any>({purchase_items:[],sale_items:[],distributor_sale_items:[],purchase_returns_ready:false,purchase_returns_missing:[]});
  const [mode,setMode]=useState<'PURCHASE'|'SALE'|'DISTRIBUTOR'>('PURCHASE');
  const [sourceId,setSourceId]=useState('');const [lines,setLines]=useState([{item_id:'',quantity:'1'}]);
  const [date,setDate]=useState(today());const [notes,setNotes]=useState('');
@@ -265,7 +265,7 @@ function Returns({token}:{token:string}){
  const getItemId=(r:any)=>String(mode==='PURCHASE'?r.purchase_item_id:mode==='SALE'?r.sale_item_id:r.report_item_id);
  const lineDetails=lines.map(line=>({line,chosen:selected.find((r:any)=>getItemId(r)===line.item_id)}));
  const total=lineDetails.reduce((sum,x)=>sum+(Number(x.line.quantity)||0)*Number((mode==='PURCHASE'?x.chosen?.unit_cost:x.chosen?.unit_price)||0),0);
- async function submit(e:FormEvent){e.preventDefault();const valid=lineDetails.filter(x=>x.chosen&&Number(x.line.quantity)>0);if(!valid.length||valid.length!==lines.length)return;setBusy(true);setError('');setMessage('');try{
+ async function submit(e:FormEvent){e.preventDefault();if(mode==='PURCHASE'&&!data.purchase_returns_ready){setError('Retur pembelian belum aktif. Pastikan migration 027 sudah diterapkan pada TiDB.');return}const valid=lineDetails.filter(x=>x.chosen&&Number(x.line.quantity)>0);if(!valid.length||valid.length!==lines.length)return;setBusy(true);setError('');setMessage('');try{
   const path=mode==='PURCHASE'?'/api/returns/purchase':mode==='SALE'?'/api/returns/retail-sale':'/api/returns/distributor-sale';
   const items=valid.map(x=>mode==='PURCHASE'?{purchase_item_id:Number(x.line.item_id),quantity:Number(x.line.quantity)}:mode==='SALE'?{retail_sale_item_id:Number(x.line.item_id),quantity:Number(x.line.quantity)}:{sales_report_item_id:Number(x.line.item_id),quantity:Number(x.line.quantity)});
   const payload=mode==='PURCHASE'?{purchase_id:Number(sourceId),return_date:date,notes,items}:mode==='SALE'?{sale_id:Number(sourceId),return_date:date,notes,items}:{sales_report_id:Number(sourceId),return_date:date,notes,items};
@@ -287,7 +287,7 @@ function Returns({token}:{token:string}){
  <button type="button" className="add-item-button" onClick={()=>setLines(a=>[...a,{item_id:'',quantity:'1'}])}><Plus size={15}/> Tambah barang</button>
  <label className="field">Catatan<input value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Alasan/kondisi barang"/></label>
  <div className="review-row"><strong>Total nilai retur</strong><strong>{money(total)}</strong></div>
- <button className="primary-button" disabled={busy||!sourceId||!lineDetails.every(x=>x.chosen&&Number(x.line.quantity)>0&&Number(x.line.quantity)<=Number(x.chosen.remaining_qty))||total<=0}>{busy?'Menyimpan retur...':'Simpan retur'}</button></form></section>
+ <button className="primary-button" disabled={busy||(mode==='PURCHASE'&&!data.purchase_returns_ready)||!sourceId||!lineDetails.every(x=>x.chosen&&Number(x.line.quantity)>0&&Number(x.line.quantity)<=Number(x.chosen.remaining_qty))||total<=0}>{busy?'Menyimpan retur...':'Simpan retur'}</button></form></section>
 }
 
 function TransactionHistory({token}:{token:string}){
@@ -524,7 +524,7 @@ function Purchases({token}:{token:string}) {
       const response = await fetch(`${API}/api/purchases/options`, { credentials:'include', headers: { ...(token&&token!=='cookie'?{Authorization:`Bearer ${token}`}:{}) } })
       const data = await response.json()
       if (!response.ok || !data.ok) throw new Error(data.message || 'Gagal mengambil data pemasok dan produk.')
-      setOptions({ suppliers: data.suppliers || [], products: data.products || [], locations: data.locations || [], cash_accounts: data.cash_accounts || [] }); if(!cashAccountId&&data.cash_accounts?.length){const preferred=data.cash_accounts.find((a:any)=>a.account_type==='CASH')||data.cash_accounts.find((a:any)=>a.account_type==='BANK');if(preferred){setCashAccountId(String(preferred.id));setPaymentMethod(preferred.account_type)}}
+      setOptions({ suppliers: data.suppliers || [], products: data.products || [], locations: data.locations || [], cash_accounts: data.cash_accounts || [], purchase_schema_missing: data.purchase_schema_missing || [] }); if(!cashAccountId&&data.cash_accounts?.length){const preferred=data.cash_accounts.find((a:any)=>a.account_type==='CASH')||data.cash_accounts.find((a:any)=>a.account_type==='BANK');if(preferred){setCashAccountId(String(preferred.id));setPaymentMethod(preferred.account_type)}}
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Tidak dapat terhubung ke server.')
     } finally { setLoading(false) }
@@ -592,6 +592,7 @@ function Purchases({token}:{token:string}) {
 
   async function submit(event: FormEvent) {
     event.preventDefault(); setError(''); setSuccess('')
+    if ((options.purchase_schema_missing||[]).length) { setError('Pembelian belum dapat disimpan karena skema database belum lengkap: '+options.purchase_schema_missing.join(', ')+'.'); return }
     if (!supplierId) { setError('Pilih pemasok terlebih dahulu.'); return }
     const validItems = items.filter(i => i.product_id && Number(i.quantity) > 0 && Number(i.unit_cost) >= 0)
     if (!validItems.length) { setError('Tambahkan minimal satu barang dengan jumlah dan harga yang benar.'); return }
@@ -626,6 +627,7 @@ function Purchases({token}:{token:string}) {
 
     {error && <div className="form-alert error-alert"><AlertCircle size={18}/><span>{error}</span></div>}
     {success && <div className="form-alert success-alert"><CheckCircle2 size={18}/><span>{success}</span></div>}
+    {(options.purchase_schema_missing||[]).length>0 && <div className="form-alert error-alert"><AlertCircle size={18}/><span>Form pembelian dinonaktifkan sampai kolom database tersedia: {options.purchase_schema_missing.join(', ')}. Setelah perubahan skema TiDB dilakukan, tekan Muat ulang.</span></div>}
 
     {loading ? <div className="panel loading-panel">Memuat data pemasok dan produk...</div> :
     options.suppliers.length === 0 || options.products.length === 0 ?
@@ -700,7 +702,7 @@ function Purchases({token}:{token:string}) {
           <button type="button" className="add-item-button" onClick={addItem}><Plus size={16}/> Tambah barang</button>
           <div className="purchase-total"><span>Total pembelian</span><strong>{money(total)}</strong></div>
         </div>
-        <div className="submit-row"><span>Periksa kembali jumlah dan harga sebelum menyimpan.</span><button className="primary-button" type="submit" disabled={saving || !supplierId || !cashAccountId || !options.products.length}><Save size={17}/>{saving ? 'Menyimpan...' : 'Simpan pembelian'}</button></div>
+        <div className="submit-row"><span>Periksa kembali jumlah dan harga sebelum menyimpan.</span><button className="primary-button" type="submit" disabled={saving || !supplierId || !cashAccountId || !options.products.length || (options.purchase_schema_missing||[]).length>0}><Save size={17}/>{saving ? 'Menyimpan...' : 'Simpan pembelian'}</button></div>
       </form>}
   </section>
 }
