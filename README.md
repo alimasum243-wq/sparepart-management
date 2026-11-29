@@ -14,7 +14,7 @@ Perubahan yang sudah digabung ke main:
 - HPP dihitung dari rata-rata biaya stok pada lokasi asal untuk penjualan eceran, pengiriman titipan, retur titipan dan penyesuaian stok.
 - Nilai persediaan dashboard berasal dari nilai pergerakan stok per lokasi, termasuk stok rusak.
 - Jurnal manual tidak dapat mengubah akun kontrol kas/bank (seluruh 110x/111x), persediaan, piutang (1200/1210), dan utang (2100) secara langsung. Akun kas/bank tambahan memakai subledger unik 1100–1109 dan 1110–1119.
-- Retur pembelian mengurangi sisa utang faktur terlebih dahulu; kelebihan nilai retur menjadi kredit pemasok (1210) yang dapat dikembalikan ke kas/bank atau dialokasikan ke faktur berikutnya.
+- Retur pembelian selalu menjadi piutang retur pemasok pada akun 1210 sebesar nilai retur penuh. `payable_offset_amount=0`; retur tidak mengurangi utang usaha 2100. Penerimaan refund dicatat hanya ketika dana benar-benar masuk ke kas/bank.
 - Akun kas bertipe GENERAL dapat dipakai sebagai akun bersama untuk transaksi umum, penjualan eceran dan setoran Sales.
 - Form Saldo Awal Kas/Bank yang terhubung ke jurnal dan histori; offset menggunakan akun 3900 Ekuitas Saldo Awal, bukan 3100 Modal Pemilik.
 - Navigasi admin yang dikelompokkan, logo resmi PNG, dan kontrol tampil/sembunyikan password login.
@@ -27,8 +27,8 @@ Pull request utama: [#37](https://github.com/alimasum243-wq/sparepart-management
 - **CI:** PR terkait lulus pemeriksaan unit test, pemeriksaan statis, TypeScript, dan build sebelum merge. Periksa ulang workflow pada commit main terbaru sebelum deployment.
 - **Database:** pengguna melaporkan migrasi 001–025 sudah dijalankan dan empat tabel migrasi 025 sudah dikonfirmasi ada. Tidak ada akses langsung untuk memverifikasi seluruh schema/data saat ini.
 - **Migration 026:** pengguna melaporkan berhasil dijalankan pada 2026-11-29; tabel batch, tiga kolom referensi saldo awal, dan akun 3900 Ekuitas Saldo Awal telah dikonfirmasi oleh pengguna.
-- **Migration 027:** PR #37 sudah digabung. File `server/migrations/027_supplier_return_credit_notes.sql` kini tersedia di main; pengguna masih harus menjalankannya di TiDB sebelum menggunakan retur pembelian apa pun atau penyelesaian kredit pemasok. Endpoint retur selalu menulis kolom yang ditambahkan migration 027.
-- **Integritas runtime:** rekonsiliasi jurnal, stok, persediaan GL, piutang/utang, dan saldo kas terhadap data aktual TiDB belum dibuktikan. Gunakan docs/TIDB_TRANSACTION_INTEGRITY_AUDIT.sql setelah migration 026 dan 027.
+- **Migration 027:** pengguna melaporkan struktur telah diterapkan dan diverifikasi di TiDB pada 2026-11-29: akun 1210, kolom `payable_offset_amount`/`supplier_credit_amount`, serta tabel `supplier_credit_notes` dan `supplier_credit_settlements`. Nilai kebijakan: `payable_offset_amount=0` dan `supplier_credit_amount=total`. Jangan jalankan ulang migration pada database yang sudah menerapkannya.
+- **Integritas runtime:** rekonsiliasi jurnal, stok, persediaan GL, piutang/utang, dan saldo kas terhadap data aktual TiDB belum dibuktikan. Gunakan `docs/TIDB_TRANSACTION_INTEGRITY_AUDIT.sql`, terutama pemeriksaan 8 dan 18.
 - **Keamanan:** pemeriksaan kode dan role checks sudah diperkuat; uji IDOR lintas distributor, rate limit pada deployment, dan cookie/TLS/CORS runtime tetap perlu.
 - **Fitur yang masih kurang:** OTP lupa password/self-service ganti password, laporan arus kas, saldo awal khusus piutang/utang, serta integrasi test transaksi penuh terhadap TiDB.
 - **Backup dan pemulihan:** backup terjadwal dan uji restore ke database terisolasi belum dibuktikan.
