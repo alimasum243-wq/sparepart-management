@@ -11,7 +11,7 @@ import type { RowDataPacket, ResultSetHeader } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 import { pool } from "./db.js";
 import distributorRouter, { authMiddleware, ownerMiddleware } from "./distributor.js";
-import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, needsRetailPriceOverride, validRetailOverrideReason, salesQuantityMeetsMoq, retailMasterPriceConfigured, validUnitCost, cashSessionExpectedClosing, cashSessionVariance, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage, locationAverageUnitCost, manualJournalAccountAllowed, validOpeningBalanceAmount } from "./validation.js";
+import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, needsRetailPriceOverride, validRetailOverrideReason, salesQuantityMeetsMoq, retailMasterPriceConfigured, validUnitCost, cashSessionExpectedClosing, cashSessionVariance, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage, locationAverageUnitCost, manualJournalAccountAllowed, validOpeningBalanceAmount, validCashLedgerAccount } from "./validation.js";
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
@@ -1377,7 +1377,7 @@ app.post("/api/opening-balances",async(req,res)=>{
     if(!cash.length)throw new Error('Akun kas/bank tidak aktif atau tidak ditemukan.');
     const ledgerId=Number(cash[0].ledger_id||0);
     const [ledger]=await conn.execute<RowDataPacket[]>(`SELECT id,account_code,account_type FROM accounts WHERE id=? AND is_active=1 FOR UPDATE`,[ledgerId]);
-    if(!ledger.length||ledger[0].account_type!=='ASSET'||!['1100','1110'].includes(String(ledger[0].account_code)))throw new Error('Akun ledger kas/bank harus terhubung ke akun 1100 Kas atau 1110 Bank yang aktif.');
+    if(!ledger.length||ledger[0].account_type!=='ASSET'||!validCashLedgerAccount(String(cash[0].account_type),String(ledger[0].account_code)))throw new Error('Akun ledger harus sesuai jenis akun kas/bank (kelompok kode 110x untuk kas atau 111x untuk bank).');
     const [openingEquity]=await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE account_code='3900' AND account_type='EQUITY' AND is_active=1 FOR UPDATE`);
     if(!openingEquity.length)throw new Error('Akun 3900 Ekuitas Saldo Awal belum tersedia. Jalankan migration 026.');
     const [existing]=await conn.execute<RowDataPacket[]>(`SELECT id FROM opening_balance_batches WHERE cash_account_id=? OR ledger_account_id=? FOR UPDATE`,[cashAccountId,ledgerId]);
