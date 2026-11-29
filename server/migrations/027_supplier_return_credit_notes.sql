@@ -7,6 +7,12 @@ WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE account_code='1210');
 ALTER TABLE purchase_returns ADD COLUMN IF NOT EXISTS payable_offset_amount DECIMAL(18,2) NOT NULL DEFAULT 0;
 ALTER TABLE purchase_returns ADD COLUMN IF NOT EXISTS supplier_credit_amount DECIMAL(18,2) NOT NULL DEFAULT 0;
 
+-- Historical purchase returns were allowed only up to the open payable and always debited AP.
+-- Backfill their subledger split so AP reconciliation remains accurate after this migration.
+UPDATE purchase_returns
+SET payable_offset_amount=total
+WHERE payable_offset_amount=0 AND supplier_credit_amount=0;
+
 CREATE TABLE IF NOT EXISTS supplier_credit_notes (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,
   credit_code VARCHAR(60) NOT NULL,
