@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS opening_balance_batches (
   amount DECIMAL(18,2) NOT NULL,
   notes VARCHAR(500) NULL,
   journal_entry_id BIGINT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'POSTED',
   created_by_user_id BIGINT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_opening_balance_batch_code (batch_code),
