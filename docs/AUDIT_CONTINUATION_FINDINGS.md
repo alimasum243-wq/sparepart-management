@@ -1,52 +1,76 @@
-# Audit Lanjutan — Status Temuan dan Gap
+# Audit Lanjutan — Status Main dan Sisa Pekerjaan
 
-Tanggal audit: 2026-11-28
-Branch: `prelaunch/hardening-and-audit`
-Database: `sparepart_db` (tidak diakses oleh auditor; status migrasi mengikuti konfirmasi pemilik)
-Status gate: **BLOCKED — belum layak transaksi riil**
+Tanggal pembaruan: 2026-11-29  
+Branch: `main`  
+Status: **BLOCKED untuk transaksi riil; kode operasional sudah luas, penerimaan runtime belum selesai.**
 
-## Bukti dan batas pemeriksaan
-- Pemeriksaan dilakukan secara statis terhadap source pada branch kerja; bukan runtime/deployment.
-- File backend yang ditinjau: `server/src/index.ts`, `server/src/distributor.ts`, `server/src/db.ts`, `server/src/validation.ts`, dan test unit validation.
-- Build/CI terdahulu dilaporkan lulus; status CI pada HEAD audit ini harus diperiksa ulang.
-- Tidak ada transaksi online, rollback database, concurrency, atau akses lintas akun yang dijalankan. Tidak boleh dicatat sebagai PASS.
-- Pemilik memilih melewati backup manual untuk tahap tes awal; restore tetap wajib sebelum produksi.
+## Perubahan yang sudah ada di main
 
-## Kontrol yang terlihat di source (static review)
-- Parameter SQL untuk sebagian besar query memakai placeholder.
-- Owner bootstrap dilindungi secret, rate limit dan guard transaksi database; akun hanya dibuat jika belum ada akun ber-password.
-- Login memiliki rate limit, sesi database, cookie HttpOnly/SameSite, HMAC token, logout revoke, dan pemeriksaan ulang role/status akun.
-- Distributor route memiliki pemeriksaan role dan banyak query dibatasi berdasarkan distributor ID dari identitas sesi.
-- Operasi transaksi memakai transaksi SQL dan lock pada beberapa alur; kontrol ini belum membuktikan hasil benar di runtime/concurrency.
+- PR #1, #3, #4, #5, #6, #7, dan #8 telah digabung.
+- Alur utama yang tersedia pada kode: pembelian dan utang supplier, persediaan per lokasi, pengiriman konsinyasi ke Sales, laporan penjualan Sales dan approval, penjualan retail, pembayaran, alokasi pembayaran, retur, pengeluaran, kas/modal/prive/transfer, jurnal, histori dan laporan.
+- Hardening autentikasi/sesi, kontrol akses, audit log, rekonsiliasi kas fisik, dan pembatasan periode akuntansi tersedia di source.
+- Klaim kekurangan Sales, impor statement bank CSV dan pencocokan jurnal, serta analisis kontribusi investor tersedia pada source dan UI.
+- Navigasi telah dikelompokkan; logo resmi PNG digunakan; ikon tampil/sembunyikan password login sudah digabung.
+- Pemeriksaan CI PR #8 berhasil. Build dan type-check untuk commit dokumentasi terakhir juga berhasil; pemeriksaan CI unit-test/lint/type-check telah lulus dan langkah build sedang/baru saja dijalankan. Selalu cek status run untuk SHA yang tepat sebelum rilis.
 
-## Gap fitur yang diketahui — belum dianggap selesai
-1. **Rekonsiliasi bank eksternal:** belum ditemukan endpoint/workflow dedicated untuk import statement, matching, unmatched items, dan selisih bank.
-2. **Klaim kekurangan stok distributor:** belum ditemukan workflow formal klaim/inspeksi kekurangan, bukti, keputusan owner, serta posting penyesuaian yang traceable.
-3. **Drill-down investor:** laporan kontribusi channel/analitik tersedia sebagian; belum terbukti ada satu laporan investor yang drill-down dari angka agregat ke transaksi, biaya alokasi, HPP historis, dan jurnal.
-4. **Opening balance:** perlu runtime test untuk memastikan guard duplikasi, tanggal/sumber, pengelompokan per lokasi, dan rekonsiliasi ke neraca saldo.
-5. **Print/PDF dan reprint:** sebagian history/print audit tersedia; perlu audit coverage seluruh tipe nota, tata letak mobile/desktop, total, status, dan audit reprint.
-6. **Cash drawer/shift:** sesi kas ada di source; perlu tes penutupan, hitung fisik, variance, cancellation, dan sumber transaksi.
-7. **Security runtime:** IDOR, role matrix, CSRF/cookie behavior, rate limit lintas instance, dan akses data distributor lain belum diuji.
-8. **Transaction integrity:** atomicity, duplicate approvals, retry, concurrency, moving-average cost, return cost, dan rounding belum diuji dengan database.
-9. **Backup/recovery:** backup dan restore isolated belum dibuktikan.
+## Batasan yang ditemukan pada fitur baru
 
-## Next steps
-- Re-check CI/build/typecheck/test on exact branch head.
-- Close code gaps 1–3 by designing migrations/API/UI and tests; do not invent DB schema or claim SQL is ready before schema review.
-- Conduct runtime tests only with clearly synthetic records, owner approval, and read-only reconciliation. No destructive cleanup.
-- Any code changes must remain in the audit branch and PR; no merge/deploy without explicit approval.
+### 1. Klaim kekurangan Sales
 
-## Evidence ledger (current)
+- Sales dapat mengajukan klaim; owner dapat menyetujui atau menolak.
+- Persetujuan menghitung batas biaya maksimal berdasarkan HPP snapshot × jumlah yang disetujui.
+- **Persetujuan saat ini hanya menyimpan nilai klaim dan status.** Endpoint secara eksplisit menyatakan belum membuat jurnal/tagihan otomatis.
+- Settlement hanya memperbarui akumulasi nominal/status klaim dan audit log; belum mengurangi piutang Sales atau mencatat penerimaan kas/bank.
+- Sebelum melengkapi posting, pemilik harus menyetujui kebijakan akuntansi: apakah nilai klaim menjadi piutang Sales, bagaimana akun lawannya, dan apakah pembayaran dipotong dari setoran atau diterima terpisah.
+
+### 2. Rekonsiliasi mutasi bank
+
+- UI CSV, preview, import, pencegahan fingerprint duplikat, saran matching, dan konfirmasi manual tersedia.
+- Matching mencocokkan akun bank, nilai, status jurnal POSTED, dan tanggal dalam rentang ±3 hari.
+- **Matching hanya menandai baris statement sebagai MATCHED dan mencatat audit.** Tidak membuat atau mengubah jurnal. Ini tepat untuk proses verifikasi, tetapi belum merupakan rekonsiliasi saldo penuh dengan daftar unmatched/selisih dan saldo akhir bank.
+- Migration 025 diperlukan. Parser CSV perlu diuji dengan variasi format bank Indonesia/luar negeri, delimiter, tanda negatif, tanggal, desimal, saldo berjalan, file besar, dan baris rusak.
+
+### 3. Laporan kontribusi investor
+
+- UI/API menyajikan Retail vs Sales, omzet, retur, HPP snapshot, biaya yang dialokasikan, kontribusi, serta drill-down transaksi/item.
+- Laporan sendiri menyatakan belum mencakup biaya yang belum dialokasikan, pembelian/utang supplier, modal, pajak, dan penarikan investor.
+- Karena itu laporan ini **bukan laporan laba bersih final, neraca pemodal, atau laporan pajak**. Harus direkonsiliasi dengan GL dan dilengkapi sebelum dijadikan laporan final pemodal.
+
+## Database dan migrasi
+
+- Pemilik sebelumnya melaporkan migration 019–024 sudah dijalankan. Tidak ada akses langsung untuk verifikasi schema/data.
+- Migration 025 ada di `server/migrations/025_shortage_claims_bank_statement_reconciliation.sql`. Belum ada bukti bahwa migration 025 sudah diterapkan pada TiDB.
+- Jangan menjalankan migration 025 atau migration lain pada database live sebelum backup, pemeriksaan schema aktual, review kompatibilitas TiDB, dan uji pada database terisolasi.
+- Tidak ada SQL atau transaksi live yang dijalankan dalam audit ini.
+
+## Pengujian dan bukti
+
 | Area | Status |
 |---|---|
-| Static review of auth/session patterns | REVIEWED; runtime NOT RUN |
-| SQL parameterization | REVIEWED PARTIALLY; not full route-by-route certification |
-| Distributor isolation | REVIEWED PARTIALLY; IDOR runtime NOT RUN |
-| Transaction rollback | NOT RUN |
-| Duplicate posting/idempotency | NOT RUN |
-| Concurrency/oversell | NOT RUN |
-| Bank reconciliation | GAP |
-| Shortage claim/inspection workflow | GAP |
-| Investor report drill-down | GAP |
-| Backup restore | NOT RUN (user elected skip for initial testing) |
-| Production approval | BLOCKED |
+| Build/typecheck pada PR #8 | PASS |
+| Unit test helper simulasi klaim/bank/kontribusi | Ada di repo; bukan tes database |
+| Static review autentikasi dan sesi | REVIEWED; runtime belum dibuktikan |
+| Isolasi data antar Sales / IDOR | Runtime NOT RUN |
+| Posting transaksi, rollback, retry, idempotensi | NOT RUN pada TiDB |
+| Concurrency dan overselling | NOT RUN pada TiDB |
+| Rekonsiliasi stok, subledger, jurnal, GL, neraca dan laporan | NOT RUN end-to-end |
+| Parser/import bank dan matching | UI/API ada; acceptance test NOT RUN |
+| Klaim kekurangan dan settlement | UI/API ada; integrasi akuntansi belum lengkap |
+| Backup dan restore | NOT RUN |
+| UAT HP/desktop dan cetak/PDF | NOT RUN menyeluruh |
+| Deployment Enzonic live | Belum diverifikasi |
+
+## Urutan penyelesaian
+
+1. Selesaikan keputusan akuntansi klaim kekurangan Sales sebelum menambahkan posting piutang/jurnal.
+2. Uji migration 025 dan seluruh migrasi yang belum terverifikasi pada TiDB terisolasi.
+3. Tambahkan tes integrasi untuk pembelian, transfer stok ke Sales, laporan/approval, retur, pembayaran, kas/bank, pengeluaran, dan jurnal; sertakan rollback, duplicate/retry, dan concurrency.
+4. Uji isolasi role/IDOR dengan minimal dua akun Sales.
+5. Rekonsiliasi stok per lokasi, piutang/utang, kas/bank, subledger, jurnal, neraca saldo, laporan, dan ekspor.
+6. Lengkapi laporan pemodal dan slip transaksi yang masih kurang; pastikan angka berasal dari transaksi posted dan jelaskan biaya belum dialokasikan.
+7. Buktikan backup/restore pada database terisolasi.
+8. UAT pemilik dan Sales dari HP serta desktop, termasuk print/PDF dan reprint.
+9. Verifikasi environment, build dan deployment Enzonic; smoke test tanpa memasukkan transaksi riil.
+10. Pemilik menyetujui bukti akhir sebelum aplikasi dipakai untuk operasional.
+
+**Aturan status:** kode yang tersedia tidak otomatis berarti fitur diterima. Jangan menandai fitur sebagai selesai sebelum ada hasil uji yang dapat diulang dan bukti rekonsiliasi.
