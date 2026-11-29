@@ -214,6 +214,7 @@ ORDER BY table_name;
 
 -- CONDITIONAL POSTFLIGHT: run only after migration 026 created opening_balance_batches.
 SELECT 'opening_balance_batches' table_name,COUNT(*) row_count FROM opening_balance_batches;
+SELECT account_code,account_name,account_type,is_active FROM accounts WHERE account_code='3900';
 
 -- CONDITIONAL POSTFLIGHT: run only after migration 007 created owner_setup_guard.
 SELECT id,COUNT(*) guard_rows FROM owner_setup_guard WHERE id=1 GROUP BY id;
