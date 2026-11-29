@@ -53,6 +53,7 @@ Run each test with before/after ledger and stock snapshots:
 Use simultaneous requests from separate sessions and compare ledger snapshots:
 - [ ] Retail requests competing for same SKU cannot oversell.
 - [ ] Distributor reports cannot claim the same available consignment stock twice.
+- [ ] Do not use shortage claims as posted stock/financial transactions yet: current approval/settlement records review metadata only and does not adjust distributor stock, create a distributor receivable, receive cash, or post a journal. Keep this workflow out of live operations until its accounting treatment is agreed and implemented.
 - [ ] Duplicate/replayed approval cannot post twice.
 - [ ] Simultaneous payment submit/verify cannot over-allocate or duplicate cash/AR.
 - [ ] Cash/bank payments, expenses, refunds, and supplier payments cannot create unintended negative balances.
