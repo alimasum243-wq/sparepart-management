@@ -70,3 +70,8 @@ export const safeOperationalMessage = (error:unknown,fallback:string):string => 
 };
 
 export const validShortageClaimQty = (delivered:number,previouslyClaimed:number,requested:number):boolean => Number.isFinite(delivered)&&Number.isFinite(previouslyClaimed)&&Number.isFinite(requested)&&delivered>=0&&previouslyClaimed>=0&&requested>0&&hasAtMost3Decimals(previouslyClaimed)&&hasAtMost3Decimals(requested)&&previouslyClaimed+requested<=delivered+0.0000001;
+
+export const locationAverageUnitCost = (quantity:number,stockValue:number,fallback=0):number => {
+  if(!Number.isFinite(quantity)||!Number.isFinite(stockValue)||!Number.isFinite(fallback)||quantity<0||stockValue<0||fallback<0)return 0;
+  return quantity>0?money2(stockValue/quantity):money2(fallback);
+};
