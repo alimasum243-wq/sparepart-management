@@ -39,7 +39,7 @@ Pull request utama: [#37](https://github.com/alimasum243-wq/sparepart-management
 
 ## Aturan bisnis yang menjadi acuan
 
-- Pembelian pabrik menambah stok dan utang supplier bila kredit; pembayaran dicatat terpisah.
+- Pembelian pabrik wajib dibayar lunas saat dicatat melalui kas atau bank; transaksi menambah stok, mengurangi kas/bank, dan tidak membentuk utang supplier.
 - Pengiriman ke Sales adalah perpindahan stok titipan, bukan penjualan.
 - Penjualan Sales baru diakui setelah laporan disetujui pemilik.
 - Pembayaran Sales dialokasikan ke piutang; setoran sebagian diperbolehkan dan sisa tetap menjadi piutang. Setoran melebihi piutang terbuka ditolak; uang muka distributor tidak digunakan.
