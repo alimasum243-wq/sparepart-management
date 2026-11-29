@@ -5,7 +5,7 @@
 - Build command: `npm run build`
 - Start command: `npm start`
 - Root directory: repository root
-- Node.js: 20 or newer
+- Node.js: 22 LTS (the deployment target agreed for this project)
 
 The root `package.json` installs and builds both `server` and `client`.
 The Express server serves `client/dist` and the API from the same origin.
@@ -28,3 +28,8 @@ Do not commit `.env`. Never paste database credentials into GitHub or chat.
 
 ## Database safety
 Do not run old migrations 002, 003, or 004 automatically. The existing TiDB database has already received parts of those schema changes. Back up first and inspect schema before applying any migration.
+
+Current reported database state: the user confirms migrations 001–025 have been applied, including the four tables from migration 025. Migration 026 adds the opening cash/bank balance workflow and account 3900 Ekuitas Saldo Awal; it still requires TiDB preflight and application. Use the latest file at server/migrations/026_opening_cash_balances.sql. Do not record the same opening cash balance again as a regular Setoran Modal transaction.
+
+## Deployment verification
+A GitHub merge does not prove Enzonic has deployed the commit. After Enzonic builds, verify the deployed commit/build log, open the public site, log in with an owner account, and run a controlled smoke test. Do not enter real transactions until the database integrity audit and UAT gates in docs/PRODUCTION_READINESS_EXECUTION_PLAN.md are complete. Deployment status has not yet been independently verified.
