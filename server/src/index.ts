@@ -1378,8 +1378,8 @@ app.post("/api/opening-balances",async(req,res)=>{
     const ledgerId=Number(cash[0].ledger_id||0);
     const [ledger]=await conn.execute<RowDataPacket[]>(`SELECT id,account_code,account_type FROM accounts WHERE id=? AND is_active=1 FOR UPDATE`,[ledgerId]);
     if(!ledger.length||ledger[0].account_type!=='ASSET'||!['1100','1110'].includes(String(ledger[0].account_code)))throw new Error('Akun ledger kas/bank harus terhubung ke akun 1100 Kas atau 1110 Bank yang aktif.');
-    const [capital]=await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE account_code='3100' AND account_type='EQUITY' AND is_active=1 FOR UPDATE`);
-    if(!capital.length)throw new Error('Akun 3100 Modal Pemilik belum tersedia.');
+    const [openingEquity]=await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE account_code='3900' AND account_type='EQUITY' AND is_active=1 FOR UPDATE`);
+    if(!openingEquity.length)throw new Error('Akun 3900 Ekuitas Saldo Awal belum tersedia. Jalankan migration 026.');
     const [existing]=await conn.execute<RowDataPacket[]>(`SELECT id FROM opening_balance_batches WHERE cash_account_id=? OR ledger_account_id=? FOR UPDATE`,[cashAccountId,ledgerId]);
     if(existing.length)throw new Error('Saldo awal untuk akun kas/bank atau ledger ini sudah pernah dicatat.');
     const [legacy]=await conn.execute<RowDataPacket[]>(`SELECT id FROM opening_balances WHERE account_id=? AND (debit>0 OR credit>0) LIMIT 1 FOR UPDATE`,[ledgerId]);
@@ -1393,10 +1393,10 @@ app.post("/api/opening-balances",async(req,res)=>{
     const journalCode=`JRN-${batchCode}`;
     const [journal]=await conn.execute<ResultSetHeader>(`INSERT INTO journal_entries (journal_code,journal_date,source_type,source_id,description,status,created_by_user_id) VALUES (?,?, 'OPENING_BALANCE', ?, ?, 'POSTED', ?)`,[journalCode,date,batch.insertId,`Saldo awal ${cash[0].account_name}`,(req as any).identity?.id||null]);
     const journalId=Number(journal.insertId);
-    await conn.execute(`INSERT INTO journal_lines (journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,0,?),(?,?,0,?,?)`,[journalId,ledgerId,amount,`Saldo awal ${cash[0].account_name}`,journalId,Number(capital[0].id),amount,'Modal awal usaha']);
+    await conn.execute(`INSERT INTO journal_lines (journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,0,?),(?,?,0,?,?)`,[journalId,ledgerId,amount,`Saldo awal ${cash[0].account_name}`,journalId,Number(openingEquity[0].id),amount,'Ekuitas saldo awal usaha']);
     await conn.execute(`UPDATE opening_balance_batches SET journal_entry_id=? WHERE id=?`,[journalId,batch.insertId]);
     await conn.execute(`INSERT INTO opening_balances (account_id,balance_date,debit,credit,notes,batch_id,journal_entry_id,created_by_user_id) VALUES (?,?,?,0,?,?,?,?)`,[ledgerId,date,amount,notes||batchCode,batch.insertId,journalId,(req as any).identity?.id||null]);
-    await conn.execute(`INSERT INTO opening_balances (account_id,balance_date,debit,credit,notes,batch_id,journal_entry_id,created_by_user_id) VALUES (?,?,0,?,?,?, ?,?)`,[Number(capital[0].id),date,amount,notes||batchCode,batch.insertId,journalId,(req as any).identity?.id||null]);
+    await conn.execute(`INSERT INTO opening_balances (account_id,balance_date,debit,credit,notes,batch_id,journal_entry_id,created_by_user_id) VALUES (?,?,0,?,?,?, ?,?)`,[Number(openingEquity[0].id),date,amount,notes||batchCode,batch.insertId,journalId,(req as any).identity?.id||null]);
     await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'POST','OPENING_BALANCE',?,?)`,[(req as any).identity?.id||null,batch.insertId,`Saldo awal ${cash[0].account_name}: ${amount}; jurnal ${journalCode}`]);
     await conn.commit();
     return res.status(201).json({ok:true,message:'Saldo awal kas/bank berhasil dicatat dan dijurnal.',batch_code:batchCode,journal_code:journalCode,journal_entry_id:journalId,amount});
