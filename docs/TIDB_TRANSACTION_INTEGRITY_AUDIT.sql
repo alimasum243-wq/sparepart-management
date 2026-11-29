@@ -167,15 +167,15 @@ FROM distributor_shortage_claims
 WHERE delivery_id IS NULL AND status IN ('PENDING','APPROVED');
 
 -- 12. Pending operational records must not already have posted journals.
-SELECT 'DISTRIBUTOR_SALES_REPORT' entity_type,id,report_code status_code,journal_entry_id
+SELECT 'DISTRIBUTOR_SALES_REPORT' entity_type,id,report_code status_code,CAST(journal_entry_id AS CHAR) posting_reference
 FROM distributor_sales_reports
 WHERE status='SUBMITTED' AND journal_entry_id IS NOT NULL
 UNION ALL
-SELECT 'DISTRIBUTOR_PAYMENT',id,submission_code,journal_entry_id
+SELECT 'DISTRIBUTOR_PAYMENT',id,submission_code,CAST(journal_entry_id AS CHAR)
 FROM distributor_payment_submissions
 WHERE status='PENDING' AND journal_entry_id IS NOT NULL
 UNION ALL
-SELECT 'CONSINGMENT_RETURN',id,request_code,posted_at
+SELECT 'CONSIGNMENT_RETURN',id,request_code,CAST(posted_at AS CHAR)
 FROM distributor_consignment_return_requests
 WHERE status='PENDING' AND posted_at IS NOT NULL;
 
@@ -208,18 +208,23 @@ WHERE p.status='VERIFIED' AND p.destination_cash_account_id IS NOT NULL
 
 -- 16. Opening balance batches must match their linked journal and the opening-balance detail rows.
 SELECT b.id,b.batch_code,b.balance_date,b.amount,
-       COALESCE(SUM(ob.debit),0) opening_debit,
-       COALESCE(SUM(ob.credit),0) opening_credit,
-       COALESCE(SUM(jl.debit),0) journal_debit,
-       COALESCE(SUM(jl.credit),0) journal_credit
+       COALESCE(ob.debit_total,0) opening_debit,
+       COALESCE(ob.credit_total,0) opening_credit,
+       COALESCE(jl.debit_total,0) journal_debit,
+       COALESCE(jl.credit_total,0) journal_credit
 FROM opening_balance_batches b
-LEFT JOIN opening_balances ob ON ob.batch_id=b.id
-LEFT JOIN journal_lines jl ON jl.journal_entry_id=b.journal_entry_id
-GROUP BY b.id,b.batch_code,b.balance_date,b.amount
-HAVING ABS(COALESCE(SUM(ob.debit),0)-b.amount)>0.01
-    OR ABS(COALESCE(SUM(ob.credit),0)-b.amount)>0.01
-    OR ABS(COALESCE(SUM(jl.debit),0)-b.amount)>0.01
-    OR ABS(COALESCE(SUM(jl.credit),0)-b.amount)>0.01;
+LEFT JOIN (
+  SELECT batch_id,SUM(debit) debit_total,SUM(credit) credit_total
+  FROM opening_balances GROUP BY batch_id
+) ob ON ob.batch_id=b.id
+LEFT JOIN (
+  SELECT journal_entry_id,SUM(debit) debit_total,SUM(credit) credit_total
+  FROM journal_lines GROUP BY journal_entry_id
+) jl ON jl.journal_entry_id=b.journal_entry_id
+WHERE ABS(COALESCE(ob.debit_total,0)-b.amount)>0.01
+   OR ABS(COALESCE(ob.credit_total,0)-b.amount)>0.01
+   OR ABS(COALESCE(jl.debit_total,0)-b.amount)>0.01
+   OR ABS(COALESCE(jl.credit_total,0)-b.amount)>0.01;
 
 -- 17. Opening balance equity should be credited to 3900, not owner capital 3100.
 SELECT b.batch_code,b.amount,
