@@ -911,7 +911,7 @@ app.post("/api/supplier-credits/:id/settle",async(req,res)=>{
   if(!creditAccount.length||!payable.length)throw new Error('Akun Piutang Retur Pemasok 1210 atau Utang Usaha 2100 belum tersedia.');
   let debitAccount=0,description='';
   if(type==='REFUND'){
-   const [cash]=await conn.execute<RowDataPacket[]>(`SELECT ca.id,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.is_active=1 WHERE ca.id=? AND ca.is_active=1 FOR UPDATE`,[cashId]);
+   const [cash]=await conn.execute<RowDataPacket[]>(`SELECT ca.id,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id,COALESCE(mapped.account_code,fallback.account_code) ledger_code FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.is_active=1 WHERE ca.id=? AND ca.is_active=1 FOR UPDATE`,[cashId]);
    if(!cash.length||!cash[0].ledger_id||!validCashLedgerAccount(String(cash[0].account_type),String(cash[0].ledger_code)))throw new Error('Akun kas/bank tidak aktif atau ledger-nya tidak sesuai kelompok kode kas/bank.');
    debitAccount=Number(cash[0].ledger_id);description='Pengembalian dana kredit retur pemasok';
   }else{
