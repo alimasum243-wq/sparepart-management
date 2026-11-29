@@ -123,3 +123,22 @@
 .sales-note-head{display:grid;justify-items:center;gap:4px;text-align:center}
 .sales-print-logo{display:block;width:min(240px,70%);height:auto;margin:0 auto 10px}
 @media print{.sales-note-print-actions{display:none}.sales-print-logo{width:200px}}
+
+/* Simplified grouped navigation */
+.sidebar nav.nav-groups{display:flex;flex-direction:column;gap:7px;overflow-y:auto;min-height:0;padding-right:2px}
+.nav-dashboard{width:100%;margin-bottom:3px}
+.nav-group{border:1px solid #e8edf3;border-radius:10px;background:#fff;overflow:hidden}
+.nav-group-toggle{width:100%;min-height:38px;padding:9px 11px;border:0;background:#f7f9fc;color:#52647b;display:flex;align-items:center;justify-content:space-between;text-align:left;font-size:11px;font-weight:800;letter-spacing:.35px;cursor:pointer}
+.nav-group-toggle:hover,.nav-group-toggle.group-active{background:#edf3f8;color:#153d60}
+.group-chevron{transition:transform .18s ease}
+.group-chevron.expanded{transform:rotate(180deg)}
+.nav-group-items{display:grid;gap:2px;padding:5px}
+.nav-group-items .nav-item{width:100%;padding:9px 10px;font-size:12px;gap:9px}
+.nav-group-items .nav-item.selected{background:#edf3f8;color:#153d60}
+@media(max-width:760px){
+ .sidebar{padding:18px 13px}
+ .sidebar nav.nav-groups{gap:6px}
+ .nav-group-toggle{min-height:40px}
+ .nav-group-items .nav-item{min-height:39px}
+ .sidebar .brand{padding-bottom:17px;min-height:66px}
+}
