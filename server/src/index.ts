@@ -1386,8 +1386,8 @@ app.post("/api/opening-balances",async(req,res)=>{
     if(legacy.length)throw new Error('Sudah ada saldo awal lama untuk akun ledger ini. Periksa histori sebelum menambah saldo awal baru.');
     const [capitalTx]=await conn.execute<RowDataPacket[]>(`SELECT id FROM cash_transactions WHERE transaction_type='CAPITAL' AND to_cash_account_id=? AND status='POSTED' LIMIT 1 FOR UPDATE`,[cashAccountId]);
     if(capitalTx.length)throw new Error('Akun ini sudah memiliki transaksi setoran modal. Jangan catat nominal yang sama lagi sebagai saldo awal.');
-    const [prior]=await conn.execute<RowDataPacket[]>(`SELECT je.id FROM journal_entries je JOIN journal_lines jl ON jl.journal_entry_id=je.id WHERE jl.account_id=? AND je.status='POSTED' AND je.journal_date<? LIMIT 1 FOR UPDATE`,[ledgerId,date]);
-    if(prior.length)throw new Error('Ada transaksi kas/bank bertanggal sebelum saldo awal. Gunakan tanggal mulai pembukuan yang benar atau rekonsiliasi transaksi terlebih dahulu.');
+    const [prior]=await conn.execute<RowDataPacket[]>(`SELECT je.id FROM journal_entries je JOIN journal_lines jl ON jl.journal_entry_id=je.id WHERE jl.account_id=? AND je.status='POSTED' AND je.journal_date<=? LIMIT 1 FOR UPDATE`,[ledgerId,date]);
+    if(prior.length)throw new Error('Sudah ada transaksi pada atau sebelum tanggal saldo awal. Catat saldo awal sebagai transaksi pertama pada akun ini atau periksa histori terlebih dahulu.');
     const batchCode=`OB-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
     const [batch]=await conn.execute<ResultSetHeader>(`INSERT INTO opening_balance_batches (batch_code,cash_account_id,ledger_account_id,balance_date,amount,notes,created_by_user_id,status) VALUES (?,?,?,?,?,?,?,'POSTED')`,[batchCode,cashAccountId,ledgerId,date,amount,notes||null,(req as any).identity?.id||null]);
     const journalCode=`JRN-${batchCode}`;
