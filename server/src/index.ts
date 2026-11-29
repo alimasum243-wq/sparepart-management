@@ -981,7 +981,7 @@ app.get("/api/dashboard/summary", async (_req,res) => {
           SUM(CASE WHEN sm.from_location_id=loc.id THEN sm.quantity ELSE 0 END) qty
         FROM stock_locations loc
         JOIN stock_movements sm ON sm.to_location_id=loc.id OR sm.from_location_id=loc.id
-        WHERE loc.is_active=1 AND loc.location_type IN ('WAREHOUSE','DISTRIBUTOR')
+        WHERE loc.is_active=1 AND loc.location_type IN ('WAREHOUSE','DISTRIBUTOR','DAMAGED')
         GROUP BY sm.product_id,loc.id,loc.location_type
       ) stock
       JOIN stock_locations sl ON sl.id=stock.location_id
@@ -989,7 +989,8 @@ app.get("/api/dashboard/summary", async (_req,res) => {
       GROUP BY sl.location_type`);
     const warehouseInventory=Number(inventory.find((x:any)=>x.location_type==='WAREHOUSE')?.inventory_value||0);
     const consignmentInventory=Number(inventory.find((x:any)=>x.location_type==='DISTRIBUTOR')?.inventory_value||0);
-    const inventoryValue=warehouseInventory+consignmentInventory;
+    const damagedInventory=Number(inventory.find((x:any)=>x.location_type==='DAMAGED')?.inventory_value||0);
+    const inventoryValue=warehouseInventory+consignmentInventory+damagedInventory;
     const [profit]=await pool.query<RowDataPacket[]>(`
       SELECT COALESCE(SUM(CASE WHEN a.account_type='REVENUE' THEN jl.credit-jl.debit
         WHEN a.account_type='EXPENSE' THEN jl.debit-jl.credit ELSE 0 END),0) net_profit
@@ -998,7 +999,7 @@ app.get("/api/dashboard/summary", async (_req,res) => {
       WHERE je.status='POSTED' AND je.journal_date>=DATE_FORMAT(CURRENT_DATE(),'%Y-%m-01')
         AND je.journal_date<DATE_ADD(DATE_FORMAT(CURRENT_DATE(),'%Y-%m-01'),INTERVAL 1 MONTH)`);
 
-    res.json({ok:true,as_of:new Date().toISOString().slice(0,10),retail_sales_today:Number(retail[0].total),purchases_month:Number(purchases[0].total),supplier_payables:Number(supplierDebt[0].total),distributor_receivables:Number(receivable[0].total),expenses_month:Number(expenses[0].total),net_profit_month:Number(profit[0]?.net_profit||0),warehouse_inventory_value:warehouseInventory,consignment_inventory_value:consignmentInventory,inventory_value:inventoryValue});
+    res.json({ok:true,as_of:new Date().toISOString().slice(0,10),retail_sales_today:Number(retail[0].total),purchases_month:Number(purchases[0].total),supplier_payables:Number(supplierDebt[0].total),distributor_receivables:Number(receivable[0].total),expenses_month:Number(expenses[0].total),net_profit_month:Number(profit[0]?.net_profit||0),warehouse_inventory_value:warehouseInventory,consignment_inventory_value:consignmentInventory,damaged_inventory_value:damagedInventory,inventory_value:inventoryValue});
   } catch(error) {
     console.error("Gagal memuat ringkasan dashboard:",error);
     res.status(500).json({ok:false,message:"Gagal memuat ringkasan dashboard."});
