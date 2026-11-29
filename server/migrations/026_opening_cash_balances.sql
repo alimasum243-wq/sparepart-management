@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS opening_balance_batches (
   KEY idx_opening_balance_batches_date (balance_date)
 );
 
+-- Repair databases that created the earlier 026 table revision before status was added.
+ALTER TABLE opening_balance_batches ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'POSTED';
 ALTER TABLE opening_balances ADD COLUMN IF NOT EXISTS batch_id BIGINT NULL;
 ALTER TABLE opening_balances ADD COLUMN IF NOT EXISTS journal_entry_id BIGINT NULL;
 ALTER TABLE opening_balances ADD COLUMN IF NOT EXISTS created_by_user_id BIGINT NULL;
