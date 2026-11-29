@@ -34,12 +34,12 @@ Environment: user chose online application testing rather than local setup. Beca
 
 ### A2. Transaction posting and rollback
 Run each test with before/after ledger and stock snapshots:
-- [ ] Purchase receipt increases stock and posts payable/cash, HPP, and journal as expected.
-- [ ] Supplier payment reduces payable and cash/bank exactly once.
+- [ ] Purchase receipt is paid in full through cash/bank, increases stock, and posts inventory/cash journal exactly once.
+- [ ] Supplier payment allocation is used only to settle verified legacy unpaid invoices; ordinary new purchases must already be paid.
 - [ ] Retail sale reduces warehouse stock, posts receipt, revenue, HPP and journal atomically.
 - [ ] Retail return restores stock/valuation and reverses the correct sale/HPP/receipt impact.
 - [ ] Apply migration 027 from `server/migrations/027_supplier_return_credit_notes.sql`; verify account 1210, two new purchase_returns columns, and both supplier-credit tables.
-- [ ] Purchase return reduces warehouse stock and open payable first; any excess becomes a supplier credit note (1210), then can be refunded to cash/bank or applied to a later invoice after migration 027 and the supplier-credit workflow are deployed.
+- [ ] Purchase return reduces warehouse stock. For a fully paid invoice, the return creates a supplier credit note (1210) that is tracked and refunded or otherwise settled under an explicitly approved supplier agreement; it must not create an ordinary supplier payable.
 - [ ] Distributor consignment delivery moves stock location only; no revenue or receivable until approved sell-through.
 - [ ] Distributor sell-through report submission remains pending and has no posted GL/stock effect until owner approval.
 - [ ] Approval posts stock/receivable/revenue/HPP/journal once.
@@ -75,7 +75,7 @@ Use simultaneous requests from separate sessions and compare ledger snapshots:
 - [ ] Cash/bank opening and closing, receipts, refunds, expenses, purchases, supplier payments, transfers, and distributor remittances reconcile by account/date/source. GENERAL is a shared account type; RETAIL and SALES remain channel-specific.
 - [ ] Transfers are balanced and do not become income/expense or double count movements.
 - [ ] Verified distributor receipts must equal allocations to approved outstanding invoices; amounts above outstanding receivables are rejected. AR balances reconcile to ledger.
-- [ ] Supplier AP/payments, supplier-credit notes and settlements (1210), retail receipts/refunds, expenses, capital/draw reconcile.
+- [ ] Legacy supplier AP/payments (if any), supplier-credit notes and settlements (1210), retail receipts/refunds, expenses, capital/draw reconcile.
 - [ ] Stock cards, warehouse/consignment/damaged quantities and location-weighted inventory value reconcile to inventory GL 1300.
 - [ ] Dashboard, channel comparison, P&L, balance sheet, trial balance, AR/AP, stock reports and audit reports use correct posted/pending/voided status.
 - [ ] Ecer vs Sales reports use historical price/HPP snapshots and allocated operating cost; no consignment delivery is counted as sales.

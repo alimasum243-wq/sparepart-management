@@ -7,7 +7,7 @@ Aplikasi manajemen usaha sparepart Hj. Umiyati. Stack: React + TypeScript + Vite
 **Kode utama sudah mengalami hardening dan fitur utama tersedia, tetapi aplikasi BELUM dinyatakan siap untuk transaksi riil.** CI hijau membuktikan pemeriksaan kode/build, bukan kebenaran data pada TiDB atau keberhasilan deployment Enzonic.
 
 Perubahan yang sudah digabung ke main:
-- Pembelian tunai/kredit, stok gudang, Gudang Sales/konsinyasi, penjualan eceran dan distributor, pembayaran/alokasi, retur, pengeluaran, jurnal dan laporan.
+- Pembelian wajib lunas melalui kas/bank, stok gudang, Gudang Sales/konsinyasi, penjualan eceran dan distributor, pembayaran/alokasi, retur, pengeluaran, jurnal dan laporan.
 - Hardening autentikasi/sesi, histori, rekonsiliasi kas fisik, audit dan pembatasan akses.
 - Klaim kekurangan barang yang wajib terkait nota titipan; jumlah klaim aktif dibatasi terhadap jumlah yang diserahkan.
 - Impor/matching mutasi bank CSV. Matching bersifat informasional dan tidak otomatis membuat jurnal.
@@ -39,7 +39,7 @@ Pull request utama: [#37](https://github.com/alimasum243-wq/sparepart-management
 
 ## Aturan bisnis yang menjadi acuan
 
-- Pembelian pabrik menambah stok dan utang supplier bila kredit; pembayaran dicatat terpisah.
+- Pembelian pabrik wajib dibayar lunas saat dicatat melalui kas atau bank; transaksi menambah stok, mengurangi kas/bank, dan tidak membentuk utang supplier.
 - Pengiriman ke Sales adalah perpindahan stok titipan, bukan penjualan.
 - Penjualan Sales baru diakui setelah laporan disetujui pemilik.
 - Pembayaran Sales dialokasikan ke piutang; setoran sebagian diperbolehkan dan sisa tetap menjadi piutang. Setoran melebihi piutang terbuka ditolak; uang muka distributor tidak digunakan.

@@ -117,26 +117,26 @@ SELECT
   ) ar_difference;
 
 -- 8. Supplier payable subledger versus GL account 2100.
--- Cash/bank purchases are excluded because they never create AP; their allocation rows are payment history only.
+-- New purchases are required to be fully paid at entry. This calculation also
+-- detects any legacy unpaid purchase balances without relying on a purchases.payment_method column.
 SELECT
-  COALESCE((SELECT SUM(p.grand_total) FROM purchases p WHERE p.status='POSTED' AND UPPER(p.payment_method)='CREDIT'),0) credit_purchases,
+  COALESCE((SELECT SUM(p.grand_total) FROM purchases p WHERE p.status='POSTED'),0) posted_purchase_total,
   COALESCE((SELECT SUM(r.payable_offset_amount) FROM purchase_returns r WHERE r.status='POSTED'),0) posted_purchase_returns_ap_offset,
   COALESCE((SELECT SUM(s.amount) FROM supplier_credit_settlements s WHERE s.settlement_type='APPLY_TO_PURCHASE' AND s.status='POSTED'),0) applied_supplier_credits,
   COALESCE((SELECT SUM(a.allocated_amount)
             FROM supplier_payment_allocations a
             JOIN supplier_payments sp ON sp.id=a.supplier_payment_id
-            JOIN purchases p ON p.id=a.purchase_id
-            WHERE sp.posted_at IS NOT NULL AND p.payment_method='CREDIT'),0) credit_purchase_payments,
+            WHERE sp.posted_at IS NOT NULL),0) supplier_payment_allocations_total,
   COALESCE((SELECT SUM(jl.credit-jl.debit)
             FROM journal_entries je
             JOIN journal_lines jl ON jl.journal_entry_id=je.id
             JOIN accounts a ON a.id=jl.account_id
             WHERE je.status='POSTED' AND a.account_code='2100'),0) ap_gl_balance,
   ROUND(
-    COALESCE((SELECT SUM(p.grand_total) FROM purchases p WHERE p.status='POSTED' AND UPPER(p.payment_method)='CREDIT'),0)
+    COALESCE((SELECT SUM(p.grand_total) FROM purchases p WHERE p.status='POSTED'),0)
     -COALESCE((SELECT SUM(r.payable_offset_amount) FROM purchase_returns r WHERE r.status='POSTED'),0)
     -COALESCE((SELECT SUM(s.amount) FROM supplier_credit_settlements s WHERE s.settlement_type='APPLY_TO_PURCHASE' AND s.status='POSTED'),0)
-    -COALESCE((SELECT SUM(a.allocated_amount) FROM supplier_payment_allocations a JOIN supplier_payments sp ON sp.id=a.supplier_payment_id JOIN purchases p ON p.id=a.purchase_id WHERE sp.posted_at IS NOT NULL AND p.payment_method='CREDIT'),0)
+    -COALESCE((SELECT SUM(a.allocated_amount) FROM supplier_payment_allocations a JOIN supplier_payments sp ON sp.id=a.supplier_payment_id WHERE sp.posted_at IS NOT NULL),0)
     -COALESCE((SELECT SUM(jl.credit-jl.debit) FROM journal_entries je JOIN journal_lines jl ON jl.journal_entry_id=je.id JOIN accounts a ON a.id=jl.account_id WHERE je.status='POSTED' AND a.account_code='2100'),0),2
   ) ap_difference;
 

@@ -510,7 +510,7 @@ function Purchases({token}:{token:string}) {
   const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0, 10))
   const [invoice, setInvoice] = useState('')
   const [notes, setNotes] = useState('')
-  const [paymentMethod, setPaymentMethod] = useState<'CASH'|'BANK'|'CREDIT'>('CREDIT')
+  const [paymentMethod, setPaymentMethod] = useState<'CASH'|'BANK'>('CASH')
   const [cashAccountId,setCashAccountId]=useState('')
   const [supplierModalOpen, setSupplierModalOpen] = useState(false)
   const [supplierName, setSupplierName] = useState('')
@@ -524,7 +524,7 @@ function Purchases({token}:{token:string}) {
       const response = await fetch(`${API}/api/purchases/options`, { credentials:'include', headers: { ...(token&&token!=='cookie'?{Authorization:`Bearer ${token}`}:{}) } })
       const data = await response.json()
       if (!response.ok || !data.ok) throw new Error(data.message || 'Gagal mengambil data pemasok dan produk.')
-      setOptions({ suppliers: data.suppliers || [], products: data.products || [], locations: data.locations || [], cash_accounts: data.cash_accounts || [] }); if(!cashAccountId&&data.cash_accounts?.length)setCashAccountId(String(data.cash_accounts[0].id))
+      setOptions({ suppliers: data.suppliers || [], products: data.products || [], locations: data.locations || [], cash_accounts: data.cash_accounts || [] }); if(!cashAccountId&&data.cash_accounts?.length){const preferred=data.cash_accounts.find((a:any)=>a.account_type==='CASH')||data.cash_accounts.find((a:any)=>a.account_type==='BANK');if(preferred){setCashAccountId(String(preferred.id));setPaymentMethod(preferred.account_type)}}
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Tidak dapat terhubung ke server.')
     } finally { setLoading(false) }
@@ -603,7 +603,7 @@ function Purchases({token}:{token:string}) {
           supplier_id: Number(supplierId), purchase_date: purchaseDate,
           supplier_invoice_no: invoice || undefined,
           notes: notes || undefined, payment_method: paymentMethod,
-          cash_account_id: paymentMethod!=='CREDIT'?Number(cashAccountId):undefined,
+          cash_account_id: Number(cashAccountId),
           items: validItems.map(i => ({ product_id: Number(i.product_id), quantity: Number(i.quantity), unit_cost: Number(i.unit_cost) }))
         })
       })
@@ -662,14 +662,13 @@ function Purchases({token}:{token:string}) {
             </label>
           </div>
           <div className="warehouse-note"><Database size={17}/><div><strong>Lokasi penerimaan: {warehouse?.location_name || 'Gudang Sukoanyar'}</strong><small>Stok pembelian otomatis masuk ke gudang utama.</small></div></div>
-          <label className="field" style={{marginTop:16}}>Status pembayaran *
-            <select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value as 'CASH'|'BANK'|'CREDIT')}>
+          <label className="field" style={{marginTop:16}}>Metode pembayaran *
+            <select value={paymentMethod} onChange={e=>{const next=e.target.value as 'CASH'|'BANK';setPaymentMethod(next);const match=options.cash_accounts.find(a=>a.account_type===next);setCashAccountId(match?String(match.id):'')}}>
               <option value="CASH">Lunas — kas</option><option value="BANK">Lunas — bank</option>
-              <option value="CREDIT">Belum lunas — utang pemasok</option>
             </select>
           </label>
-          {paymentMethod!=='CREDIT'&&<label className="field">Akun kas/bank *<select value={cashAccountId} onChange={e=>setCashAccountId(e.target.value)} required>{options.cash_accounts.filter(a=>a.account_type===paymentMethod).map(a=><option key={a.id} value={a.id}>{a.account_name}</option>)}</select></label>}
-          {paymentMethod==='CREDIT' ? <div className="cash-note"><CheckCircle2 size={17}/><div><strong>Pembelian kredit / tempo</strong><small>Stok tetap masuk gudang, utang pemasok terbentuk, dan saldo kas/bank tidak perlu tersedia saat pembelian dicatat.</small></div></div> : <div className="cash-note"><CheckCircle2 size={17}/><div><strong>Pembayaran langsung dicatat</strong><small>Saldo akun {paymentMethod==='BANK'?'bank':'kas'} berkurang dan transaksi pembelian tercatat lunas.</small></div></div>}
+          <label className="field">Akun kas/bank *<select value={cashAccountId} onChange={e=>setCashAccountId(e.target.value)} required>{options.cash_accounts.filter(a=>a.account_type===paymentMethod).map(a=><option key={a.id} value={a.id}>{a.account_name}</option>)}</select></label>
+          <div className="cash-note"><CheckCircle2 size={17}/><div><strong>Pembayaran langsung dicatat</strong><small>Pembelian wajib dilunasi saat dicatat. Saldo akun {paymentMethod==='BANK'?'bank':'kas'} berkurang dan stok langsung bertambah.</small></div></div>
         </div>
 
         <div className="panel purchase-panel items-panel">
@@ -701,7 +700,7 @@ function Purchases({token}:{token:string}) {
           <button type="button" className="add-item-button" onClick={addItem}><Plus size={16}/> Tambah barang</button>
           <div className="purchase-total"><span>Total pembelian</span><strong>{money(total)}</strong></div>
         </div>
-        <div className="submit-row"><span>Periksa kembali jumlah dan harga sebelum menyimpan.</span><button className="primary-button" type="submit" disabled={saving || !supplierId || !options.products.length}><Save size={17}/>{saving ? 'Menyimpan...' : 'Simpan pembelian'}</button></div>
+        <div className="submit-row"><span>Periksa kembali jumlah dan harga sebelum menyimpan.</span><button className="primary-button" type="submit" disabled={saving || !supplierId || !cashAccountId || !options.products.length}><Save size={17}/>{saving ? 'Menyimpan...' : 'Simpan pembelian'}</button></div>
       </form>}
   </section>
 }
