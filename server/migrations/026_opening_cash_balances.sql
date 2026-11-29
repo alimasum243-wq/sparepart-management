@@ -26,3 +26,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_opening_balance_batch_account
   ON opening_balances (batch_id, account_id);
 CREATE INDEX IF NOT EXISTS idx_opening_balances_journal
   ON opening_balances (journal_entry_id);
+
+-- Opening balance offset is kept separate from new owner capital contributions.
+INSERT INTO accounts (account_code,account_name,account_type,is_active)
+SELECT '3900','Ekuitas Saldo Awal','EQUITY',1
+WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE account_code='3900');
