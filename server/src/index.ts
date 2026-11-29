@@ -11,7 +11,7 @@ import type { RowDataPacket, ResultSetHeader } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 import { pool } from "./db.js";
 import distributorRouter, { authMiddleware, ownerMiddleware } from "./distributor.js";
-import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, needsRetailPriceOverride, validRetailOverrideReason, salesQuantityMeetsMoq, retailMasterPriceConfigured, validUnitCost, cashSessionExpectedClosing, cashSessionVariance, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage, locationAverageUnitCost } from "./validation.js";
+import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, needsRetailPriceOverride, validRetailOverrideReason, salesQuantityMeetsMoq, retailMasterPriceConfigured, validUnitCost, cashSessionExpectedClosing, cashSessionVariance, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage, locationAverageUnitCost, manualJournalAccountAllowed } from "./validation.js";
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
@@ -930,8 +930,8 @@ app.post("/api/manual-journals",async(req,res)=>{
     await conn.beginTransaction();
     await assertAccountingPeriodOpen(conn,date);
     const ids=[...new Set(lines.map(x=>x.accountId))].sort((a,b)=>a-b),ph=ids.map(()=>'?').join(',');
-    const [accounts]=await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE id IN (${ph}) AND is_active=1 ORDER BY id FOR UPDATE`,ids);
-    if(accounts.length!==ids.length)throw new Error('Akun jurnal tidak aktif atau tidak ditemukan.');
+    const [accounts]=await conn.execute<RowDataPacket[]>(`SELECT id,account_code FROM accounts WHERE id IN (${ph}) AND is_active=1 ORDER BY id FOR UPDATE`,ids);
+    if(accounts.length!==ids.length)throw new Error('Akun jurnal tidak aktif atau tidak ditemukan.');if(accounts.some((account:any)=>!manualJournalAccountAllowed(String(account.account_code))))throw new Error('Akun kontrol kas/bank, persediaan, piutang, utang, dan uang muka hanya boleh berubah melalui transaksi khusus agar subledger tetap seimbang.');
     const code=`JRN-MAN-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
     const [header]=await conn.execute<ResultSetHeader>(`INSERT INTO journal_entries (journal_code,journal_date,source_type,source_id,description,status,created_by_user_id) VALUES (?,?, 'MANUAL', 0, ?, 'POSTED', ?)`,[code,date,description,(req as any).identity?.id||null]);
     for(const line of lines)await conn.execute(`INSERT INTO journal_lines (journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,?,?)`,[header.insertId,line.accountId,line.debit,line.credit,line.description]);
