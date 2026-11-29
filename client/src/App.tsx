@@ -592,7 +592,7 @@ function Purchases({token}:{token:string}) {
 
   async function submit(event: FormEvent) {
     event.preventDefault(); setError(''); setSuccess('')
-    if ((options.purchase_schema_missing||[]).length) { setError('Pembelian belum dapat disimpan karena skema database belum lengkap: '+options.purchase_schema_missing.join(', ')+'.'); return }
+    if ((options.purchase_schema_missing||[]).length) { setError('Pembelian belum dapat disimpan karena skema database belum lengkap: '+(options.purchase_schema_missing||[]).join(', ')+'.'); return }
     if (!supplierId) { setError('Pilih pemasok terlebih dahulu.'); return }
     const validItems = items.filter(i => i.product_id && Number(i.quantity) > 0 && Number(i.unit_cost) >= 0)
     if (!validItems.length) { setError('Tambahkan minimal satu barang dengan jumlah dan harga yang benar.'); return }
@@ -627,7 +627,7 @@ function Purchases({token}:{token:string}) {
 
     {error && <div className="form-alert error-alert"><AlertCircle size={18}/><span>{error}</span></div>}
     {success && <div className="form-alert success-alert"><CheckCircle2 size={18}/><span>{success}</span></div>}
-    {(options.purchase_schema_missing||[]).length>0 && <div className="form-alert error-alert"><AlertCircle size={18}/><span>Form pembelian dinonaktifkan sampai kolom database tersedia: {options.purchase_schema_missing.join(', ')}. Setelah perubahan skema TiDB dilakukan, tekan Muat ulang.</span></div>}
+    {(options.purchase_schema_missing||[]).length>0 && <div className="form-alert error-alert"><AlertCircle size={18}/><span>Form pembelian dinonaktifkan sampai kolom database tersedia: {(options.purchase_schema_missing||[]).join(', ')}. Setelah perubahan skema TiDB dilakukan, tekan Muat ulang.</span></div>}
 
     {loading ? <div className="panel loading-panel">Memuat data pemasok dan produk...</div> :
     options.suppliers.length === 0 || options.products.length === 0 ?
