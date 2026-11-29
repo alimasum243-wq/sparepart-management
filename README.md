@@ -27,8 +27,8 @@ Pull request utama: [#37](https://github.com/alimasum243-wq/sparepart-management
 - **CI:** PR terkait lulus pemeriksaan unit test, pemeriksaan statis, TypeScript, dan build sebelum merge. Periksa ulang workflow pada commit main terbaru sebelum deployment.
 - **Database:** pengguna melaporkan migrasi 001–025 sudah dijalankan dan empat tabel migrasi 025 sudah dikonfirmasi ada. Tidak ada akses langsung untuk memverifikasi seluruh schema/data saat ini.
 - **Migration 026:** pengguna melaporkan berhasil dijalankan pada 2026-11-29; tabel batch, tiga kolom referensi saldo awal, dan akun 3900 Ekuitas Saldo Awal telah dikonfirmasi oleh pengguna.
-- **Migration 027:** PR #37 sudah digabung. File `server/migrations/027_supplier_return_credit_notes.sql` kini tersedia di main; pengguna masih harus menjalankannya di TiDB sebelum retur yang melebihi sisa utang atau penyelesaian kredit pemasok digunakan.
-- **Integritas runtime:** rekonsiliasi jurnal, stok, persediaan GL, piutang/utang, dan saldo kas terhadap data aktual TiDB belum dibuktikan. Gunakan docs/TIDB_TRANSACTION_INTEGRITY_AUDIT.sql setelah migration 026.
+- **Migration 027:** PR #37 sudah digabung. File `server/migrations/027_supplier_return_credit_notes.sql` kini tersedia di main; pengguna masih harus menjalankannya di TiDB sebelum menggunakan retur pembelian apa pun atau penyelesaian kredit pemasok. Endpoint retur selalu menulis kolom yang ditambahkan migration 027.
+- **Integritas runtime:** rekonsiliasi jurnal, stok, persediaan GL, piutang/utang, dan saldo kas terhadap data aktual TiDB belum dibuktikan. Gunakan docs/TIDB_TRANSACTION_INTEGRITY_AUDIT.sql setelah migration 026 dan 027.
 - **Keamanan:** pemeriksaan kode dan role checks sudah diperkuat; uji IDOR lintas distributor, rate limit pada deployment, dan cookie/TLS/CORS runtime tetap perlu.
 - **Fitur yang masih kurang:** OTP lupa password/self-service ganti password, laporan arus kas, saldo awal khusus piutang/utang, serta integrasi test transaksi penuh terhadap TiDB.
 - **Backup dan pemulihan:** backup terjadwal dan uji restore ke database terisolasi belum dibuktikan.

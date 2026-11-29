@@ -38,7 +38,7 @@ Run each test with before/after ledger and stock snapshots:
 - [ ] Supplier payment allocation is used only to settle verified legacy unpaid invoices; ordinary new purchases must already be paid.
 - [ ] Retail sale reduces warehouse stock, posts receipt, revenue, HPP and journal atomically.
 - [ ] Retail return restores stock/valuation and reverses the correct sale/HPP/receipt impact.
-- [ ] Apply migration 027 from `server/migrations/027_supplier_return_credit_notes.sql`; verify account 1210, two new purchase_returns columns, and both supplier-credit tables.
+- [ ] Apply migration 027 from `server/migrations/027_supplier_return_credit_notes.sql` before any purchase return; verify account 1210, two new purchase_returns columns, and both supplier-credit tables.
 - [ ] Purchase return reduces warehouse stock. For a fully paid invoice, the return creates a supplier credit note (1210) that is tracked and refunded or otherwise settled under an explicitly approved supplier agreement; it must not create an ordinary supplier payable.
 - [ ] Distributor consignment delivery moves stock location only; no revenue or receivable until approved sell-through.
 - [ ] Distributor sell-through report submission remains pending and has no posted GL/stock effect until owner approval.
@@ -53,6 +53,7 @@ Run each test with before/after ledger and stock snapshots:
 Use simultaneous requests from separate sessions and compare ledger snapshots:
 - [ ] Retail requests competing for same SKU cannot oversell.
 - [ ] Distributor reports cannot claim the same available consignment stock twice.
+- [ ] Do not use shortage claims as posted stock/financial transactions yet: current approval/settlement records review metadata only and does not adjust distributor stock, create a distributor receivable, receive cash, or post a journal. Keep this workflow out of live operations until its accounting treatment is agreed and implemented.
 - [ ] Duplicate/replayed approval cannot post twice.
 - [ ] Simultaneous payment submit/verify cannot over-allocate or duplicate cash/AR.
 - [ ] Cash/bank payments, expenses, refunds, and supplier payments cannot create unintended negative balances.
@@ -113,7 +114,7 @@ Distributor flows:
 - Unified investor report and drill-down across all modules still need end-to-end verification.
 - Legacy cash_accounts rows that share one ledger_account_id still need to be checked; new accounts are assigned unique 110x/111x ledger subaccounts and code generation is capped to those families.
 - Purchase returns use the original purchase invoice unit cost; no FIFO lot allocation tracks whether that exact purchase lot remains on hand. Review valuation differences when purchase prices vary.
-- Supplier credit-note workflow is merged in PR #37. Migration 027 must be applied and reconciled before using returns that exceed the open supplier payable.
+- Supplier credit-note workflow is merged in PR #37. Migration 027 must be applied and reconciled before using any purchase return, because the purchase-return endpoint always writes its new columns.
 - Transaction API idempotency keys for timeout-after-commit retries are not implemented across all posting endpoints.
 - Verify deployment configuration, monitoring, backup, TLS, domain/CORS/cookies, rollback.
 
