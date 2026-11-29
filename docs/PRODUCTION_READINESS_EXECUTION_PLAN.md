@@ -6,7 +6,7 @@
 
 ## Verified baseline (reported/observed)
 - User reports migrations 001–025 are applied; four migration-025 tables were confirmed present by the user. This remains user-reported, not an independent database connection.
-- Migration 026 is now in main for opening cash/bank balances and account 3900 Ekuitas Saldo Awal; TiDB application is pending user execution/verification.
+- Migration 026 is merged and the user reported successful TiDB execution on 2026-11-29: opening_balance_batches, three opening_balances reference columns, and account 3900 Ekuitas Saldo Awal were confirmed. This is user-reported, not independently queried by the assistant.
 - PRs #13–#18, #20–#26 are merged. PR #15 aligns HPP to location-weighted average cost; PR #16 requires shortage claims to reference a delivery; PR #17 protects control accounts from manual journals; PR #18/#21/#22 add the opening cash workflow, batch status and credit 3900 rather than 3100; PR #20 allows GENERAL cash accounts to be shared across channels; PR #23 supports 110x/111x subaccounts; PR #24 blocks all 110x/111x from manual journals; PR #25 prevents account-code overflow; PR #26 adds read-only TiDB integrity checks.
 - CI passed on those PR heads before merge. Re-check the exact latest main SHA and main-branch workflows before deployment.
 - Code review is not proof of runtime transaction correctness; the read-only SQL checks are in `docs/TIDB_TRANSACTION_INTEGRITY_AUDIT.sql`.
@@ -23,10 +23,10 @@
 Environment: user chose online application testing rather than local setup. Because the assistant cannot access deployment controls or the database directly, online runtime acceptance requires the user to open the deployed app and provide observed results. The reported empty database status is not independently verified.
 
 ### A1. Opening balances and trial balance
-- [ ] Apply migration 026 and confirm `opening_balance_batches`, added `opening_balances` reference columns, and account 3900 Ekuitas Saldo Awal.
+- [x] User reported migration 026 applied successfully and confirmed `opening_balance_batches`, three added `opening_balances` reference columns, and account 3900 Ekuitas Saldo Awal on 2026-11-29.
 - [ ] Record the pre-existing Rp40,000,000 cash in KAS-UTAMA through the Saldo Awal Kas/Bank form. Expected journal: Dr 1100 Kas Rp40,000,000 / Cr 3900 Ekuitas Saldo Awal Rp40,000,000. Do not also record the same amount as Setoran Modal 3100.
 - [ ] Record the two agreed cash purchases separately through Pembelian after the opening balance; verify cash remaining Rp2,665,000 after Rp22,310,000 and Rp15,025,000 purchases, assuming no other cash movements.
-- [ ] Enter opening inventory by product/location only through the stock opening adjustment workflow, not a manual journal to account 1300.
+- [ ] Enter opening inventory by product/location only through the stock opening adjustment workflow, not a manual journal to account 1300. Opening stock gains are being corrected to credit 3900 Ekuitas Saldo Awal rather than 3100 Modal Pemilik (PR #32 pending CI).
 - [ ] Confirm no opening AR/AP balances are required; a dedicated opening AR/AP wizard is not implemented.
 - [ ] Trial balance debit equals credit.
 - [ ] Inventory opening quantities, costs, locations, and inventory GL reconcile exactly.
@@ -42,7 +42,7 @@ Run each test with before/after ledger and stock snapshots:
 - [ ] Distributor consignment delivery moves stock location only; no revenue or receivable until approved sell-through.
 - [ ] Distributor sell-through report submission remains pending and has no posted GL/stock effect until owner approval.
 - [ ] Approval posts stock/receivable/revenue/HPP/journal once.
-- [ ] Distributor payment submission is pending; verification/allocation posts cash/AR once.
+- [ ] Distributor payment submission is pending; verification/allocation posts cash/AR once. Partial payments are supported; overpayments are rejected (PR #30 merged).
 - [ ] Unsold consignment return request remains pending; approval moves good/damaged quantities to correct locations once.
 - [ ] Stock adjustment/damage/loss posts movement and accounting according to configured reason.
 - [ ] Expense, capital, draw, transfer, manual journal, and period close reconcile.
@@ -56,7 +56,7 @@ Use simultaneous requests from separate sessions and compare ledger snapshots:
 - [ ] Simultaneous payment submit/verify cannot over-allocate or duplicate cash/AR.
 - [ ] Cash/bank payments, expenses, refunds, and supplier payments cannot create unintended negative balances.
 - [ ] Return requests cannot return already-sold or already-returned stock.
-- [ ] Duplicate submission, retry, timeout-after-commit, rejection, cancellation, and partial payment/unapplied receipt behavior are explicit and safe.
+- [ ] Duplicate submission, retry, timeout-after-commit, rejection, cancellation, partial payment, and rejection of setoran above outstanding receivables are explicit and safe. Distributor advances/unapplied receipts are not supported.
 - [ ] Location-weighted-average HPP for warehouse retail sales, consignment dispatch, distributor stock returns and inventory adjustments verified with hand-calculated cases.
 - [ ] Purchase returns are reviewed for invoice-cost versus current-location-average differences; no FIFO lot allocation exists yet.
 
@@ -73,7 +73,7 @@ Use simultaneous requests from separate sessions and compare ledger snapshots:
 ## Stage D — Reconciliation and reporting
 - [ ] Cash/bank opening and closing, receipts, refunds, expenses, purchases, supplier payments, transfers, and distributor remittances reconcile by account/date/source. GENERAL is a shared account type; RETAIL and SALES remain channel-specific.
 - [ ] Transfers are balanced and do not become income/expense or double count movements.
-- [ ] Distributor receipts = allocations + unapplied advances; AR balances reconcile to ledger.
+- [ ] Verified distributor receipts must equal allocations to approved outstanding invoices; amounts above outstanding receivables are rejected. AR balances reconcile to ledger.
 - [ ] Supplier AP/payments, retail receipts/refunds, expenses, capital/draw reconcile.
 - [ ] Stock cards, warehouse/consignment/damaged quantities and location-weighted inventory value reconcile to inventory GL 1300.
 - [ ] Dashboard, channel comparison, P&L, balance sheet, trial balance, AR/AP, stock reports and audit reports use correct posted/pending/voided status.
@@ -96,7 +96,7 @@ Owner flows:
 
 Distributor flows:
 - [ ] Login/reset, own stock and handover notes, sales report submission, rejection/approval status.
-- [ ] Payment submission, allocated/unapplied/paid/partial status.
+- [ ] Payment submission, allocated/paid/partial status; overpayment is rejected.
 - [ ] Unsold return request, inspection evidence, good/damaged classification, return status.
 - [ ] Transaction notes, print/reprint, stock history, and cross-distributor denial.
 
