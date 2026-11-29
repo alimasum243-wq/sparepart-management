@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, outstandingAmount, netChannelAuditMetrics, auditPercentageChange, possibleCannibalizationSignal, detectLappingRiskFlags, needsRetailPriceOverride, validRetailOverrideReason, channelNetContribution, channelCostAllocationWithinSource, salesQuantityMeetsMoq, retailMasterPriceConfigured, validUnitCost, expectedPhysicalStockAfterPendingReports, stockOpnameVariance, salesPriceFromStockSnapshots, rapidPrintWithinThreshold, validConsignmentReturnLine, consignmentReturnQtyWithinAvailable, cashSessionExpectedClosing, cashSessionVariance, isSqlDateTime, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage, validShortageClaimQty, locationAverageUnitCost, manualJournalAccountAllowed } from '../src/validation.js';
+import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, outstandingAmount, netChannelAuditMetrics, auditPercentageChange, possibleCannibalizationSignal, detectLappingRiskFlags, needsRetailPriceOverride, validRetailOverrideReason, channelNetContribution, channelCostAllocationWithinSource, salesQuantityMeetsMoq, retailMasterPriceConfigured, validUnitCost, expectedPhysicalStockAfterPendingReports, stockOpnameVariance, salesPriceFromStockSnapshots, rapidPrintWithinThreshold, validConsignmentReturnLine, consignmentReturnQtyWithinAvailable, cashSessionExpectedClosing, cashSessionVariance, isSqlDateTime, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage, validShortageClaimQty, locationAverageUnitCost, manualJournalAccountAllowed, validOpeningBalanceAmount } from '../src/validation.js';
 
 test('date validation accepts real ISO dates and rejects malformed dates',()=>{
   assert.equal(isDateOnly('2026-11-28'),true);
@@ -181,3 +181,6 @@ test('location weighted average cost uses stock value at the selected location a
 
 
 test('manual journals cannot bypass cash, inventory, receivable, payable or unapplied-payment subledgers',()=>{for(const code of ['1100','1110','1200','1300','2100','2200'])assert.equal(manualJournalAccountAllowed(code),false);for(const code of ['3100','3200','4100','4200','4900','5100','6100','6500'])assert.equal(manualJournalAccountAllowed(code),true);});
+
+
+test('opening balance amount must be positive, finite and at most two decimals',()=>{assert.equal(validOpeningBalanceAmount(40000000),true);assert.equal(validOpeningBalanceAmount(0.01),true);assert.equal(validOpeningBalanceAmount(0),false);assert.equal(validOpeningBalanceAmount(-1),false);assert.equal(validOpeningBalanceAmount(1.001),false);assert.equal(validOpeningBalanceAmount(Infinity),false);assert.equal(validOpeningBalanceAmount(1000000000001),false);});
