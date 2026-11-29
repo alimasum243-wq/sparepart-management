@@ -7,7 +7,7 @@
 ## Verified baseline (reported/observed)
 - User reports migrations 001–025 are applied; four migration-025 tables were confirmed present by the user. This remains user-reported, not an independent database connection.
 - Migration 026 is merged and the user reported successful TiDB execution on 2026-11-29: opening_balance_batches, three opening_balances reference columns, and account 3900 Ekuitas Saldo Awal were confirmed. This is user-reported, not independently queried by the assistant.
-- PRs #13–#18, #20–#26, and #30–#32 are merged. PR #15 aligns HPP to location-weighted average cost; PR #16 requires shortage claims to reference a delivery; PR #17/#24 protect control accounts and all 110x/111x cash/bank ledgers from manual journals; PR #18/#21/#22 add the opening cash workflow, batch status and credit 3900 rather than 3100; PR #20 allows GENERAL cash accounts to be shared across channels; PR #23 supports 110x/111x subaccounts; PR #25 prevents account-code overflow; PR #26 adds read-only TiDB integrity checks; PR #30 rejects distributor remittances above open receivables; PR #31 rechecks pending consignment stock reservations at approval; PR #32 credits opening stock to 3900 rather than new owner capital.
+- PRs #13–#18, #20–#26, and #30–#36 are merged. PR #15 aligns HPP to location-weighted average cost; PR #16 requires shortage claims to reference a delivery; PR #17/#24 protect control accounts and all 110x/111x cash/bank ledgers from manual journals; PR #18/#21/#22 add the opening cash workflow, batch status and credit 3900 rather than 3100; PR #20 allows GENERAL cash accounts to be shared across channels; PR #23 supports 110x/111x subaccounts; PR #25 prevents account-code overflow; PR #26 adds read-only TiDB integrity checks; PR #30 rejects distributor remittances above open receivables; PR #31 rechecks pending consignment stock reservations at approval; PR #32 credits opening stock to 3900 rather than new owner capital.
 - CI passed on those PR heads before merge. Re-check the exact latest main SHA and main-branch workflows before deployment.
 - Code review is not proof of runtime transaction correctness; the read-only SQL checks are in `docs/TIDB_TRANSACTION_INTEGRITY_AUDIT.sql`.
 
@@ -38,7 +38,7 @@ Run each test with before/after ledger and stock snapshots:
 - [ ] Supplier payment reduces payable and cash/bank exactly once.
 - [ ] Retail sale reduces warehouse stock, posts receipt, revenue, HPP and journal atomically.
 - [ ] Retail return restores stock/valuation and reverses the correct sale/HPP/receipt impact.
-- [ ] Purchase return reduces stock/payable correctly.
+- [ ] Purchase return reduces warehouse stock and open payable first; any excess becomes a supplier credit note (1210), then can be refunded to cash/bank or applied to a later invoice after migration 027 and the supplier-credit workflow are deployed.
 - [ ] Distributor consignment delivery moves stock location only; no revenue or receivable until approved sell-through.
 - [ ] Distributor sell-through report submission remains pending and has no posted GL/stock effect until owner approval.
 - [ ] Approval posts stock/receivable/revenue/HPP/journal once.
@@ -74,7 +74,7 @@ Use simultaneous requests from separate sessions and compare ledger snapshots:
 - [ ] Cash/bank opening and closing, receipts, refunds, expenses, purchases, supplier payments, transfers, and distributor remittances reconcile by account/date/source. GENERAL is a shared account type; RETAIL and SALES remain channel-specific.
 - [ ] Transfers are balanced and do not become income/expense or double count movements.
 - [ ] Verified distributor receipts must equal allocations to approved outstanding invoices; amounts above outstanding receivables are rejected. AR balances reconcile to ledger.
-- [ ] Supplier AP/payments, retail receipts/refunds, expenses, capital/draw reconcile.
+- [ ] Supplier AP/payments, supplier-credit notes and settlements (1210), retail receipts/refunds, expenses, capital/draw reconcile.
 - [ ] Stock cards, warehouse/consignment/damaged quantities and location-weighted inventory value reconcile to inventory GL 1300.
 - [ ] Dashboard, channel comparison, P&L, balance sheet, trial balance, AR/AP, stock reports and audit reports use correct posted/pending/voided status.
 - [ ] Ecer vs Sales reports use historical price/HPP snapshots and allocated operating cost; no consignment delivery is counted as sales.
@@ -112,6 +112,7 @@ Distributor flows:
 - Unified investor report and drill-down across all modules still need end-to-end verification.
 - Legacy cash_accounts rows that share one ledger_account_id still need to be checked; new accounts are assigned unique 110x/111x ledger subaccounts and code generation is capped to those families.
 - Purchase returns use the original purchase invoice unit cost; no FIFO lot allocation tracks whether that exact purchase lot remains on hand. Review valuation differences when purchase prices vary.
+- Supplier credit-note workflow is introduced by migration 027; it must be applied and reconciled before using returns that exceed the open supplier payable.
 - Transaction API idempotency keys for timeout-after-commit retries are not implemented across all posting endpoints.
 - Verify deployment configuration, monitoring, backup, TLS, domain/CORS/cookies, rollback.
 
