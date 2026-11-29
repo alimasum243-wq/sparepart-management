@@ -116,29 +116,32 @@ SELECT
     -COALESCE((SELECT SUM(jl.debit-jl.credit) FROM journal_entries je JOIN journal_lines jl ON jl.journal_entry_id=je.id JOIN accounts a ON a.id=jl.account_id WHERE je.status='POSTED' AND a.account_code='1200'),0),2
   ) ar_difference;
 
--- 8. Supplier payable subledger versus GL account 2100.
--- New purchases are required to be fully paid at entry. This calculation also
--- detects any legacy unpaid purchase balances without relying on a purchases.payment_method column.
+-- 8. Purchases are paid in full through cash/bank at entry; supplier payables are not
+-- created for new purchases. Any returned row in the exception query needs review.
 SELECT
-  COALESCE((SELECT SUM(p.grand_total) FROM purchases p WHERE p.status='POSTED'),0) posted_purchase_total,
-  COALESCE((SELECT SUM(r.payable_offset_amount) FROM purchase_returns r WHERE r.status='POSTED'),0) posted_purchase_returns_ap_offset,
-  COALESCE((SELECT SUM(s.amount) FROM supplier_credit_settlements s WHERE s.settlement_type='APPLY_TO_PURCHASE' AND s.status='POSTED'),0) applied_supplier_credits,
+  COUNT(*) posted_purchase_count,
+  COALESCE(SUM(p.grand_total),0) posted_purchase_total,
+  COALESCE(SUM(CASE WHEN p.cash_account_id IS NULL THEN 1 ELSE 0 END),0) purchases_missing_cash_account,
   COALESCE((SELECT SUM(a.allocated_amount)
             FROM supplier_payment_allocations a
             JOIN supplier_payments sp ON sp.id=a.supplier_payment_id
-            WHERE sp.posted_at IS NOT NULL),0) supplier_payment_allocations_total,
+            WHERE sp.posted_at IS NOT NULL),0) legacy_supplier_payment_allocations,
   COALESCE((SELECT SUM(jl.credit-jl.debit)
-            FROM journal_entries je
-            JOIN journal_lines jl ON jl.journal_entry_id=je.id
+            FROM journal_entries je JOIN journal_lines jl ON jl.journal_entry_id=je.id
             JOIN accounts a ON a.id=jl.account_id
             WHERE je.status='POSTED' AND a.account_code='2100'),0) ap_gl_balance,
-  ROUND(
-    COALESCE((SELECT SUM(p.grand_total) FROM purchases p WHERE p.status='POSTED'),0)
-    -COALESCE((SELECT SUM(r.payable_offset_amount) FROM purchase_returns r WHERE r.status='POSTED'),0)
-    -COALESCE((SELECT SUM(s.amount) FROM supplier_credit_settlements s WHERE s.settlement_type='APPLY_TO_PURCHASE' AND s.status='POSTED'),0)
-    -COALESCE((SELECT SUM(a.allocated_amount) FROM supplier_payment_allocations a JOIN supplier_payments sp ON sp.id=a.supplier_payment_id WHERE sp.posted_at IS NOT NULL),0)
-    -COALESCE((SELECT SUM(jl.credit-jl.debit) FROM journal_entries je JOIN journal_lines jl ON jl.journal_entry_id=je.id JOIN accounts a ON a.id=jl.account_id WHERE je.status='POSTED' AND a.account_code='2100'),0),2
-  ) ap_difference;
+  COALESCE((SELECT SUM(jl.debit)
+            FROM journal_entries je JOIN journal_lines jl ON jl.journal_entry_id=je.id
+            JOIN accounts a ON a.id=jl.account_id
+            WHERE je.status='POSTED' AND je.source_type='PURCHASE_RETURN' AND a.account_code='2100'),0) purchase_return_ap_debits;
+
+-- Nullable cash_account_id preserves legacy compatibility, but each new posted
+-- purchase must identify a real active cash/bank account.
+SELECT p.id,p.purchase_code,p.purchase_date,p.grand_total,p.cash_account_id,
+       ca.account_name,ca.account_type,ca.is_active
+FROM purchases p LEFT JOIN cash_accounts ca ON ca.id=p.cash_account_id
+WHERE p.status='POSTED' AND (p.cash_account_id IS NULL OR ca.id IS NULL OR ca.is_active<>1)
+ORDER BY p.purchase_date,p.id;
 
 -- 9. Distributor overpayments/unapplied balances are NOT supported by the confirmed business rules.
 -- Expected result: zero rows below and zero balances in the summary. Any legacy nonzero amount
@@ -245,11 +248,15 @@ JOIN accounts a ON a.id=jl.account_id
 GROUP BY b.id,b.batch_code,b.amount
 HAVING ABS(opening_equity_credit-b.amount)>0.01 OR ABS(owner_capital_credit)>0.01;
 
--- 18. Supplier credit-note subledger versus GL account 1210.
--- Expected 1210 = original credit notes less posted refunds and applications to future invoices.
+-- 18. Supplier return credit-note subledger versus GL account 1210.
+-- Every posted purchase return creates a full receivable (1210), never an AP offset.
+-- Settlements are refunds actually received into cash/bank. Applying credit to a
+-- future purchase is unsupported by the full-payment-at-entry policy.
 SELECT
+  COALESCE((SELECT SUM(supplier_credit_amount) FROM purchase_returns WHERE status='POSTED'),0) posted_return_credit_total,
   COALESCE((SELECT SUM(original_amount) FROM supplier_credit_notes),0) credit_notes_created,
-  COALESCE((SELECT SUM(amount) FROM supplier_credit_settlements WHERE status='POSTED'),0) credit_notes_settled,
+  COALESCE((SELECT SUM(amount) FROM supplier_credit_settlements WHERE status='POSTED' AND settlement_type='REFUND'),0) refunds_received,
+  COALESCE((SELECT SUM(amount) FROM supplier_credit_settlements WHERE status='POSTED' AND settlement_type<>'REFUND'),0) unsupported_non_refund_settlements,
   COALESCE((SELECT SUM(remaining_amount) FROM supplier_credit_notes WHERE status='OPEN'),0) credit_notes_open,
   COALESCE((SELECT SUM(jl.debit-jl.credit)
             FROM journal_entries je JOIN journal_lines jl ON jl.journal_entry_id=je.id
@@ -257,9 +264,13 @@ SELECT
             WHERE je.status='POSTED' AND a.account_code='1210'),0) supplier_credit_gl_balance,
   ROUND(
     COALESCE((SELECT SUM(original_amount) FROM supplier_credit_notes),0)
-    -COALESCE((SELECT SUM(amount) FROM supplier_credit_settlements WHERE status='POSTED'),0)
+    -COALESCE((SELECT SUM(amount) FROM supplier_credit_settlements WHERE status='POSTED' AND settlement_type='REFUND'),0)
     -COALESCE((SELECT SUM(jl.debit-jl.credit) FROM journal_entries je JOIN journal_lines jl ON jl.journal_entry_id=je.id JOIN accounts a ON a.id=jl.account_id WHERE je.status='POSTED' AND a.account_code='1210'),0),2
-  ) supplier_credit_difference;
+  ) supplier_credit_difference,
+  ROUND(
+    COALESCE((SELECT SUM(supplier_credit_amount) FROM purchase_returns WHERE status='POSTED'),0)
+    -COALESCE((SELECT SUM(original_amount) FROM supplier_credit_notes),0),2
+  ) return_to_credit_note_difference;
 
 -- 19. Supplier credit-note balances must match original amounts less settlements.
 SELECT n.id,n.credit_code,n.original_amount,n.remaining_amount,
