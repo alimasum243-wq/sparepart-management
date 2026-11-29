@@ -413,7 +413,25 @@ app.post("/api/purchases", async (req, res) => {
     }
 
     const warehouseId=await getWarehouseLocationId(connection);
-    let cashAccountId:number,cashLedgerId:number;{const [cashRows]=await connection.execute<RowDataPacket[]>(`SELECT ca.id,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.is_active=1 WHERE ca.id=COALESCE(?,(SELECT id FROM cash_accounts WHERE account_type=? AND is_active=1 ORDER BY id LIMIT 1)) AND ca.is_active=1 FOR UPDATE`,[data.cash_account_id||null,data.payment_method]);if(!cashRows.length||!cashRows[0].ledger_id||String(cashRows[0].account_type).toUpperCase()!==data.payment_method)throw new Error('Akun kas/bank tidak aktif, belum terhubung ke ledger, atau metode tidak sesuai.');cashAccountId=Number(cashRows[0].id);cashLedgerId=Number(cashRows[0].ledger_id);}
+    let cashAccountId:number,cashLedgerId:number;
+    const [cashRows]=await connection.execute<RowDataPacket[]>(
+      `SELECT ca.id,ca.account_type,
+        COALESCE(mapped.id,fallback.id) ledger_id,
+        COALESCE(mapped.account_code,fallback.account_code) ledger_code
+       FROM cash_accounts ca
+       LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.is_active=1
+       LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.is_active=1
+       WHERE ca.id=? AND ca.is_active=1
+       FOR UPDATE`,
+      [data.cash_account_id]
+    );
+    if(!cashRows.length||!cashRows[0].ledger_id||
+       String(cashRows[0].account_type).toUpperCase()!==data.payment_method||
+       !validCashLedgerAccount(String(cashRows[0].account_type),String(cashRows[0].ledger_code))) {
+      throw new Error('Akun kas/bank tidak aktif, ledger belum terhubung, atau kelompok akun tidak sesuai.');
+    }
+    cashAccountId=Number(cashRows[0].id);
+    cashLedgerId=Number(cashRows[0].ledger_id);
 
     const purchaseCode =
       "PB-" +
@@ -547,7 +565,7 @@ app.post("/api/purchases", async (req, res) => {
       await connection.execute(`INSERT INTO product_price_history (product_id,effective_date,purchase_cost,last_purchase_cost,average_cost,distributor_price,retail_price,source,changed_by_user_id) SELECT id,?,purchase_cost,?, ?,distributor_price,retail_price,'PURCHASE',? FROM products WHERE id=?`,[data.purchase_date,item.unit_cost,Math.round(newAverageCost*100)/100,(req as any).identity?.id||null,item.product_id]);
     }
 
-    // Pembelian tunai langsung mengurangi kas; pembelian kredit membentuk utang.
+    // Setiap pembelian wajib lunas: debit persediaan, kredit kas/bank.
     const [inventoryAccounts] = await connection.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE account_code='1300' AND is_active=1 LIMIT 1`);
     if (!inventoryAccounts.length || !cashLedgerId) throw new Error("Akun persediaan atau akun kas/bank belum tersedia.");
     const journalCode = `JU-${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0,14)}-${randomUUID().slice(0,6).toUpperCase()}`;
