@@ -138,14 +138,21 @@ SELECT
     -COALESCE((SELECT SUM(jl.credit-jl.debit) FROM journal_entries je JOIN journal_lines jl ON jl.journal_entry_id=je.id JOIN accounts a ON a.id=jl.account_id WHERE je.status='POSTED' AND a.account_code='2100'),0),2
   ) ap_difference;
 
--- 9. Unapplied distributor advances versus GL account 2200.
+-- 9. Distributor overpayments/unapplied balances are NOT supported by the confirmed business rules.
+-- Expected result: zero rows below and zero balances in the summary. Any legacy nonzero amount
+-- requires owner review; do not create account 2200 or treat unsold consignment stock as payment.
+SELECT id,submission_code,distributor_id,payment_date,amount,unapplied_amount,status
+FROM distributor_payment_submissions
+WHERE unapplied_amount>0.009
+ORDER BY payment_date,id;
+
 SELECT
-  COALESCE((SELECT SUM(unapplied_amount) FROM distributor_payment_submissions WHERE status='VERIFIED'),0) verified_unapplied_amount,
+  COALESCE((SELECT SUM(unapplied_amount) FROM distributor_payment_submissions WHERE status='VERIFIED'),0) legacy_unapplied_total,
   COALESCE((SELECT SUM(jl.credit-jl.debit)
             FROM journal_entries je
             JOIN journal_lines jl ON jl.journal_entry_id=je.id
             JOIN accounts a ON a.id=jl.account_id
-            WHERE je.status='POSTED' AND a.account_code='2200'),0) unapplied_gl_balance;
+            WHERE je.status='POSTED' AND a.account_code='2200'),0) legacy_2200_balance;
 
 -- 10. Shortage claims that exceed the quantity on their delivery.
 SELECT c.delivery_id,i.product_id,i.product_name_snapshot,
