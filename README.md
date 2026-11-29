@@ -7,7 +7,7 @@ Aplikasi manajemen usaha sparepart Hj. Umiyati. Stack: React + TypeScript + Vite
 **Kode utama sudah mengalami hardening dan fitur utama tersedia, tetapi aplikasi BELUM dinyatakan siap untuk transaksi riil.** CI hijau membuktikan pemeriksaan kode/build, bukan kebenaran data pada TiDB atau keberhasilan deployment Enzonic.
 
 Perubahan yang sudah digabung ke main:
-- Pembelian tunai/kredit, stok gudang, Gudang Sales/konsinyasi, penjualan eceran dan distributor, pembayaran/alokasi, retur, pengeluaran, jurnal dan laporan.
+- Pembelian wajib lunas melalui kas/bank, stok gudang, Gudang Sales/konsinyasi, penjualan eceran dan distributor, pembayaran/alokasi, retur, pengeluaran, jurnal dan laporan.
 - Hardening autentikasi/sesi, histori, rekonsiliasi kas fisik, audit dan pembatasan akses.
 - Klaim kekurangan barang yang wajib terkait nota titipan; jumlah klaim aktif dibatasi terhadap jumlah yang diserahkan.
 - Impor/matching mutasi bank CSV. Matching bersifat informasional dan tidak otomatis membuat jurnal.
