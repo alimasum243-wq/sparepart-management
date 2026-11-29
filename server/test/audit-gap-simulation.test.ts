@@ -46,3 +46,10 @@ test('bank statement running balances reconcile sequential rows and reject parti
  assert.equal(validBankBalanceSequence([{debit:0,credit:10,balance:10},{debit:0,credit:10,balance:25}]),false);
  assert.equal(validBankBalanceSequence([{debit:0,credit:10,balance:null},{debit:0,credit:10,balance:null}]),true);
 });
+
+test('bank rows without running balances still reject invalid debit/credit values',()=>{
+ assert.equal(validBankBalanceSequence([{debit:-1,credit:0,balance:null}]),false);
+ assert.equal(validBankBalanceSequence([{debit:0,credit:Number.NaN,balance:null}]),false);
+ assert.equal(validBankBalanceSequence([{debit:10,credit:10,balance:null}]),false);
+ assert.equal(validBankBalanceSequence([{debit:10,credit:0,balance:null},{debit:0,credit:5,balance:null}]),true);
+});
