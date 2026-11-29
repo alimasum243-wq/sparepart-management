@@ -205,13 +205,15 @@ UNION ALL SELECT 'bank_statement_imports',COUNT(*) FROM bank_statement_imports
 UNION ALL SELECT 'bank_statement_rows',COUNT(*) FROM bank_statement_rows
 UNION ALL SELECT 'distributor_shortage_claims',COUNT(*) FROM distributor_shortage_claims
 UNION ALL SELECT 'distributor_shortage_claim_items',COUNT(*) FROM distributor_shortage_claim_items
-UNION ALL SELECT 'opening_balance_batches',COUNT(*) FROM opening_balance_batches
 UNION ALL SELECT 'products',COUNT(*) FROM products
 UNION ALL SELECT 'stock_locations',COUNT(*) FROM stock_locations
 UNION ALL SELECT 'stock_movements',COUNT(*) FROM stock_movements
 UNION ALL SELECT 'suppliers',COUNT(*) FROM suppliers
 UNION ALL SELECT 'distributors',COUNT(*) FROM distributors
 ORDER BY table_name;
+
+-- CONDITIONAL POSTFLIGHT: run only after migration 026 created opening_balance_batches.
+SELECT 'opening_balance_batches' table_name,COUNT(*) row_count FROM opening_balance_batches;
 
 -- CONDITIONAL POSTFLIGHT: run only after migration 007 created owner_setup_guard.
 SELECT id,COUNT(*) guard_rows FROM owner_setup_guard WHERE id=1 GROUP BY id;
