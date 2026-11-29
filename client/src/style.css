@@ -117,3 +117,9 @@
 .sales-note-meta { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px 12px; }
 .sales-note-total { display: flex; justify-content: space-between; padding: 12px 0; font-size: 1.15rem; border-top: 2px solid currentColor; }
 .sales-note-print-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+/* Official Sparepart Enzonic branding across portal and print receipts */
+.portal-brand-logo{display:block;width:min(180px,35vw);height:auto;object-fit:contain;flex:0 0 auto}
+.portal-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.sales-note-head{display:grid;justify-items:center;gap:4px;text-align:center}
+.sales-print-logo{display:block;width:min(240px,70%);height:auto;margin:0 auto 10px}
+@media print{.sales-note-print-actions{display:none}.sales-print-logo{width:200px}}
