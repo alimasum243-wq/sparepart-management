@@ -81,3 +81,5 @@ export const manualJournalAccountAllowed = (accountCode:string):boolean => !['11
 export const validOpeningBalanceAmount = (amount:number):boolean => Number.isFinite(amount)&&amount>0&&amount<=1000000000000&&hasAtMost2Decimals(amount);
 
 export const cashAccountSourceAllows = (source:string,channel:string):boolean => {const normalized=String(source||'GENERAL').toUpperCase();const target=String(channel||'').toUpperCase();return normalized==='GENERAL'||normalized===target;};
+
+export const validCashLedgerAccount = (accountType:string,accountCode:string):boolean => {const type=String(accountType||'').trim().toUpperCase(),code=String(accountCode||'').trim();return type==='CASH'?/^110\d$/.test(code):type==='BANK'?/^111\d$/.test(code):false;};
