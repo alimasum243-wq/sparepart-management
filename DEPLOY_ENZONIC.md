@@ -5,9 +5,17 @@
 - Build command: `npm run build`
 - Start command: `npm start`
 - Root directory: repository root
-- Node.js: 22 LTS (the deployment target agreed for this project)
+- Node.js: 22 LTS
 
-The root `package.json` installs and builds both `server` and `client`.
+The root build installs the locked server and client dependencies sequentially, builds both applications, then removes build-only dependencies:
+- Server: `npm prune --omit=dev` keeps only runtime dependencies.
+- Client: `client/node_modules` is removed because production serves the compiled static files in `client/dist`; it is not needed at runtime.
+- The compiled outputs `server/dist` and `client/dist` must remain available to the running service.
+
+The `build:artifacts` script is used by GitHub Actions after dependencies have been installed. Enzonic should continue using the root `npm run build` command so its build environment installs dependencies itself. Do not change Enzonic's start command.
+
+GitHub Actions performs the server tests and compiles both apps on pull requests and pushes to main. The former duplicate build workflow has been consolidated into one CI workflow. Build dependencies are installed sequentially to avoid unnecessary peak memory use.
+
 The Express server serves `client/dist` and the API from the same origin.
 
 ## Environment variables
@@ -17,7 +25,7 @@ Set these in Enzonic Production environment:
 - `DB_HOST` (TiDB host)
 - `DB_PORT=4000`
 - `DB_USER` (TiDB username)
-- `DB_PASSWORD` (TiDB password)
+- `DB_PASSWORD` (secret)
 - `DB_NAME=sparepart_db`
 - `DB_SSL=true`
 - `AUTH_TOKEN_SECRET` (random secret, at least 64 characters)
@@ -35,8 +43,7 @@ Migration 027 is present at `server/migrations/027_supplier_return_credit_notes.
 
 Migration 028 is a corrective, additive migration at `server/migrations/028_purchases_cash_account_id.sql`. Production inspection on 2026-11-30 confirmed `purchases.cash_account_id` was missing while `supplier_payments.cash_account_id` already existed. Migration 028 adds only the missing nullable BIGINT column; it does not rewrite or delete existing purchase records. Apply migration 028 once to the production TiDB database after taking a backup. Do not rerun migrations 027 or earlier as part of this repair.
 
-## Deployment verification
-A GitHub merge does not prove Enzonic has deployed the commit. After Enzonic builds, verify the deployed commit/build log, open the public site, log in with an owner account, and run a controlled smoke test. Do not enter real transactions until the database integrity audit and UAT gates in docs/PRODUCTION_READINESS_EXECUTION_PLAN.md are complete. Deployment status has not yet been independently verified.
-
-
 Migration 029 is a corrective, additive migration at `server/migrations/029_distributor_sales_due_date.sql`. Production inspection on 2026-11-30 found that `distributor_sales_reports.due_date` is absent even though distributor invoice, approval, and receivables-aging workflows read or write it. Apply migration 029 once after a backup. It adds only a nullable DATE column and preserves all existing sales reports. Do not rerun unrelated historical migrations.
+
+## Deployment verification
+A GitHub merge does not prove Enzonic has deployed the commit. After Enzonic builds, verify the deployed commit/build log, open the public site, log in with an owner account, and run a controlled smoke test. Do not enter real transactions until the database integrity audit and UAT gates in docs/PRODUCTION_READINESS_EXECUTION_PLAN.md are complete.
