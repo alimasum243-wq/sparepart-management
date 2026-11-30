@@ -37,3 +37,6 @@ Migration 028 is a corrective, additive migration at `server/migrations/028_purc
 
 ## Deployment verification
 A GitHub merge does not prove Enzonic has deployed the commit. After Enzonic builds, verify the deployed commit/build log, open the public site, log in with an owner account, and run a controlled smoke test. Do not enter real transactions until the database integrity audit and UAT gates in docs/PRODUCTION_READINESS_EXECUTION_PLAN.md are complete. Deployment status has not yet been independently verified.
+
+
+Migration 029 is a corrective, additive migration at `server/migrations/029_distributor_sales_due_date.sql`. Production inspection on 2026-11-30 found that `distributor_sales_reports.due_date` is absent even though distributor invoice, approval, and receivables-aging workflows read or write it. Apply migration 029 once after a backup. It adds only a nullable DATE column and preserves all existing sales reports. Do not rerun unrelated historical migrations.
