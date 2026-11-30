@@ -4,10 +4,11 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
-    "build": "npm ci --prefix server && npm ci --prefix client && npm test --prefix server && npm run lint --prefix server && npm run typecheck --prefix server && npm run build --prefix server && npm run typecheck --prefix client && npm run build --prefix client",
+    "build": "npm ci --prefix server && npm ci --prefix client && npm run build:artifacts && npm prune --prefix server --omit=dev && rm -rf client/node_modules",
+    "build:artifacts": "npm run build --prefix server && npm run build --prefix client",
     "start": "npm start --prefix server",
     "lint": "npm run lint --prefix server && npm run lint --prefix client",
     "typecheck": "npm run typecheck --prefix server && npm run typecheck --prefix client"
