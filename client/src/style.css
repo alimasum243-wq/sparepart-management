@@ -194,3 +194,22 @@
  .distributor-screen .product-table{min-width:650px}
  .distributor-screen .notice{font-size:10px;padding:10px}
 }
+
+
+/* Hard guard against distributor portal horizontal overflow on narrow screens */
+@media(max-width:760px){
+ html,body,#root{width:100%;max-width:100%;overflow-x:hidden}
+ .distributor-screen{width:100%;max-width:100%;min-width:0;margin:0;padding-left:12px;padding-right:12px;overflow-x:clip}
+ .distributor-screen>*{min-width:0;max-width:100%}
+ .distributor-screen .topbar{width:100%;min-width:0;flex-wrap:wrap}
+ .distributor-screen .portal-brand{flex:1 1 0;min-width:0}
+ .distributor-screen .portal-brand-logo{flex:0 1 104px;min-width:0}
+ .distributor-screen .portal-brand>div{min-width:0}
+ .distributor-screen .portal-brand h1,.distributor-screen .portal-brand .eyebrow{overflow-wrap:anywhere}
+ .distributor-screen .portal-welcome{width:100%;min-width:0;max-width:100%;overflow-wrap:anywhere}
+ .distributor-screen .portal-welcome>*{min-width:0;max-width:100%}
+ .distributor-screen .portal-stats{width:100%;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .distributor-screen .portal-stats article{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ .distributor-screen .purchase-panel,.distributor-screen .portal-activity-summary{width:100%;min-width:0;max-width:100%}
+ .distributor-screen .empty-state{min-width:0;max-width:100%;overflow-wrap:anywhere}
+}
