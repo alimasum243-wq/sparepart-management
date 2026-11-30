@@ -142,3 +142,55 @@
  .nav-group-items .nav-item{min-height:39px}
  .sidebar .brand{padding-bottom:17px;min-height:66px}
 }
+
+
+/* Distributor portal: compact, touch-friendly mobile layout */
+.distributor-screen{max-width:920px;gap:14px;padding:18px 16px 40px}
+.distributor-screen .portal-welcome{margin:0}
+.portal-activity-summary{display:flex;gap:8px 18px;flex-wrap:wrap;padding:10px 13px;background:#f7f9fc;border:1px solid #e8edf3;border-radius:10px;color:#65758a;font-size:12px}
+.portal-activity-summary strong{color:#294766}
+.distributor-screen .purchase-panel{padding:18px}
+.distributor-screen .purchase-panel h2{margin-bottom:5px}
+.distributor-screen .purchase-panel .section-head p{margin:4px 0 0}
+.distributor-screen .stock-mobile-table{min-width:0}
+@media(max-width:760px){
+ .distributor-screen{padding:10px 10px 28px;gap:11px}
+ .distributor-screen .topbar{align-items:center;gap:8px;padding:7px 2px}
+ .portal-brand{gap:8px}
+ .portal-brand-logo{width:104px;max-width:30vw}
+ .portal-brand .eyebrow{font-size:9px}
+ .portal-brand h1{font-size:16px;line-height:1.25;margin:3px 0}
+ .distributor-screen .topbar>.secondary-button{min-height:36px;padding:7px 9px;font-size:11px}
+ .distributor-screen .portal-welcome{padding:15px;border-radius:12px;min-height:0}
+ .distributor-screen .portal-welcome h2{font-size:17px;line-height:1.35;margin:0 0 5px}
+ .distributor-screen .portal-welcome p{font-size:11px;margin:0}
+ .distributor-screen .welcome-icon{width:38px;height:38px;flex:0 0 38px}
+ .distributor-screen .portal-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .distributor-screen .portal-stats article{padding:11px;border-radius:10px}
+ .distributor-screen .portal-stats small{font-size:10px}
+ .distributor-screen .portal-stats strong{font-size:14px;margin-top:5px}
+ .portal-activity-summary{display:grid;grid-template-columns:1fr;gap:5px;font-size:11px;padding:9px 11px}
+ .distributor-screen .purchase-panel{padding:13px;border-radius:12px}
+ .distributor-screen .purchase-panel h2{font-size:15px}
+ .distributor-screen .purchase-panel p{font-size:11px}
+ .distributor-screen .stock-mobile-table{width:100%;min-width:0;border-collapse:separate;border-spacing:0}
+ .distributor-screen .stock-mobile-table thead{display:none}
+ .distributor-screen .stock-mobile-table,.distributor-screen .stock-mobile-table tbody{display:block}
+ .distributor-screen .stock-mobile-table tr{display:grid;grid-template-columns:1fr 1fr;gap:5px 10px;padding:11px 0;border-bottom:1px solid #e9edf2}
+ .distributor-screen .stock-mobile-table td{display:block;padding:2px 0;border:0;font-size:11px;min-width:0;overflow-wrap:anywhere}
+ .distributor-screen .stock-mobile-table td:first-child{grid-column:1/-1;font-size:13px}
+ .distributor-screen .stock-mobile-table td:nth-child(2):before{content:"SKU: ";color:#8995a5}
+ .distributor-screen .stock-mobile-table td:nth-child(3):before{content:"Tersedia: ";color:#8995a5}
+ .distributor-screen .stock-mobile-table td:nth-child(4):before{content:"Harga: ";color:#8995a5}
+ .distributor-screen .stock-mobile-table td:nth-child(5):before{content:"Nilai stok: ";color:#8995a5}
+ .distributor-screen .form-grid{grid-template-columns:1fr}
+ .distributor-screen .item-fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px}
+ .distributor-screen .item-fields .field:first-child{grid-column:1/-1}
+ .distributor-screen .form-actions{align-items:stretch;flex-direction:column}
+ .distributor-screen .form-actions button,.distributor-screen form>.primary-button{width:100%;min-height:44px}
+ .distributor-screen .section-head{align-items:flex-start;flex-direction:column}
+ .distributor-screen .section-head>.secondary-button{width:100%}
+ .distributor-screen .product-table-wrap{border:1px solid #edf0f4;border-radius:8px}
+ .distributor-screen .product-table{min-width:650px}
+ .distributor-screen .notice{font-size:10px;padding:10px}
+}
