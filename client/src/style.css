@@ -292,3 +292,114 @@
     word-break: normal;
   }
 }
+
+/* Mobile UI polish: login, sales portal, and admin tables */
+.login-card,
+.auth-card {
+  box-sizing: border-box;
+  padding: 24px 20px !important;
+  border-radius: 16px !important;
+}
+
+.login-card h1,
+.login-card h2,
+.auth-card h1,
+.auth-card h2 {
+  font-size: clamp(1.15rem, 4.5vw, 1.35rem) !important;
+  line-height: 1.3 !important;
+  white-space: nowrap;
+}
+
+.login-card input,
+.auth-card input {
+  box-sizing: border-box;
+  background-color: #f8fafc !important;
+  border: 1.5px solid #cbd5e1 !important;
+  border-radius: 10px !important;
+  min-height: 46px !important;
+  font-size: 15px !important;
+  padding: 0 14px !important;
+}
+
+.login-card input:focus,
+.auth-card input:focus {
+  background-color: #ffffff !important;
+  border-color: #0f294a !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(15, 41, 74, 0.12) !important;
+}
+
+.login-card button[type="submit"],
+.auth-card button[type="submit"] {
+  min-height: 48px !important;
+  border-radius: 10px !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+}
+
+/* Portal banner has a dedicated class in App.tsx; avoid broad [class*=banner] selectors. */
+.distributor-screen .portal-welcome h2 {
+  color: #ffffff !important;
+  font-size: clamp(1.05rem, 4.2vw, 1.3rem) !important;
+  line-height: 1.35 !important;
+  font-weight: 700 !important;
+  margin-bottom: 6px !important;
+  max-width: 85%;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.distributor-screen .portal-welcome p {
+  color: rgba(255, 255, 255, 0.9) !important;
+  font-size: 0.82rem !important;
+  line-height: 1.45 !important;
+}
+
+@media (max-width: 768px) {
+  .main .panel,
+  .main .panel .notice,
+  .main .panel [class*="alert"],
+  .main .panel [class*="warning"] {
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    overflow-wrap: break-word;
+    white-space: normal;
+  }
+
+  /* Keep wide data tables scrollable inside their own wrapper, not across the page. */
+  .main .panel .table-wrap,
+  .main .panel .product-table-wrap {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .main .panel .table-wrap th,
+  .main .panel .table-wrap td,
+  .main .panel .product-table-wrap th,
+  .main .panel .product-table-wrap td {
+    white-space: nowrap;
+    padding: 10px 12px !important;
+    font-size: 13px !important;
+  }
+
+  .main .panel .table-wrap td:first-child,
+  .main .panel .product-table-wrap td:first-child {
+    white-space: normal;
+    min-width: 130px;
+  }
+
+  .main .panel button {
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 380px) {
+  .login-card h1,
+  .auth-card h1 {
+    font-size: 1.1rem !important;
+  }
+}
