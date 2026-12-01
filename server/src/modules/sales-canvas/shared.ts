@@ -26,8 +26,8 @@ export const rateLimit = (key:string, max:number, windowMs:number) => {
 };
 export const rateKey=(req:Request)=>String(req.ip || req.socket.remoteAddress || 'unknown');
 
-export type Identity = { id:number; role:string; distributorId:number|null; username:string };
-export type AuthedRequest = Request & { identity?: Identity; sessionId?: string };
+export type Identity = { id:number; tenantId:number; role:string; distributorId:number|null; username:string };
+export type AuthedRequest = Request & { identity?: Identity; sessionId?: string; tenantId?: number };
 export const secret = process.env.AUTH_TOKEN_SECRET || '';
 export const AUTH_COOKIE = 'sparepart_auth';
 export const authCookieOptions = `HttpOnly; Path=/; SameSite=Lax; Max-Age=${12*60*60}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`;
@@ -60,11 +60,14 @@ export const verifyPassword = (password:string, stored:string) => {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 };
 export const sign = (identity:Identity, sessionId:string) => {
-  const payload = Buffer.from(JSON.stringify({ ...identity, sid:sessionId, exp: Date.now() + 12*60*60*1000 })).toString('base64url');
+  // tenantId stays server-side; the signed browser token is not the tenant authority.
+  const { id, role, distributorId, username } = identity;
+  const payload = Buffer.from(JSON.stringify({ id, role, distributorId, username, sid:sessionId, exp: Date.now() + 12*60*60*1000 })).toString('base64url');
   const sig = createHmac('sha256', secret).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 };
 export const authMiddleware = async (req:AuthedRequest,res:Response,next:NextFunction) => {
+  if (req.identity && req.tenantId) return next();
   try {
     if (!secret) return res.status(503).json({ok:false,message:'AUTH_TOKEN_SECRET belum diatur di server.'});
     const token = (req.headers.authorization || '').replace(/^Bearer\s+/i,'') || readCookie(req, AUTH_COOKIE);
@@ -78,19 +81,22 @@ export const authMiddleware = async (req:AuthedRequest,res:Response,next:NextFun
     if (!Number.isInteger(userId)||userId<=0||!data.exp||data.exp<Date.now()) return res.status(401).json({ok:false,message:'Sesi berakhir atau tidak valid. Silakan login kembali.'});
     const sessionId=String(data.sid||'');
     if(!/^[a-f0-9]{32}$/.test(sessionId)) return res.status(401).json({ok:false,message:'Sesi tidak valid. Silakan login kembali.'});
-    const [sessions]=await pool.execute<RowDataPacket[]>(`SELECT session_id FROM auth_sessions WHERE session_id=? AND user_id=? AND revoked_at IS NULL AND expires_at>CURRENT_TIMESTAMP LIMIT 1`,[sessionId,userId]);
-    if(!sessions.length) return res.status(401).json({ok:false,message:'Sesi telah berakhir atau dicabut. Silakan login kembali.'});
-    // Re-check account status and role from the database so disabled or changed
-    // accounts cannot keep using an old signed token until it expires.
-    const [users]=await pool.execute<RowDataPacket[]>(`SELECT id,username,role,distributor_id,is_active FROM users WHERE id=? LIMIT 1`,[userId]);
+    // Tenant identity is authoritative in users; never trust a tenant claim from the browser/token.
+    const [users]=await pool.execute<RowDataPacket[]>(`SELECT id,tenant_id,username,role,distributor_id,is_active FROM users WHERE id=? LIMIT 1`,[userId]);
     if(!users.length||Number(users[0].is_active)!==1) return res.status(401).json({ok:false,message:'Akun tidak aktif atau tidak ditemukan. Silakan login kembali.'});
-    const user=users[0];
+    const user=users[0],tenantId=Number(user.tenant_id);
+    if(!Number.isSafeInteger(tenantId)||tenantId<=0) return res.status(401).json({ok:false,message:'Tenant akun tidak valid. Silakan hubungi administrator.'});
+    const [tenants]=await pool.execute<RowDataPacket[]>(`SELECT id FROM tenants WHERE id=? AND status='ACTIVE' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1`,[tenantId]);
+    if(!tenants.length) return res.status(403).json({ok:false,message:'Tenant tidak aktif atau masa paket telah berakhir.'});
+    const [sessions]=await pool.execute<RowDataPacket[]>(`SELECT session_id FROM auth_sessions WHERE session_id=? AND user_id=? AND tenant_id=? AND revoked_at IS NULL AND expires_at>CURRENT_TIMESTAMP LIMIT 1`,[sessionId,userId,tenantId]);
+    if(!sessions.length) return res.status(401).json({ok:false,message:'Sesi telah berakhir atau dicabut. Silakan login kembali.'});
     if(String(user.role)!==String(data.role)||String(user.username)!==String(data.username)||Number(user.distributor_id||0)!==Number(data.distributorId||0)) return res.status(401).json({ok:false,message:'Data akun berubah. Silakan login kembali.'});
     if(user.role==='DISTRIBUTOR'){
       const [dist]=await pool.execute<RowDataPacket[]>(`SELECT id,is_active FROM distributors WHERE id=? LIMIT 1`,[user.distributor_id]);
       if(!dist.length||Number(dist[0].is_active)!==1) return res.status(401).json({ok:false,message:'Distributor tidak aktif. Silakan hubungi pemilik.'});
     }
-    req.identity = {id:Number(user.id),role:String(user.role),distributorId:user.distributor_id == null ? null : Number(user.distributor_id),username:String(user.username)};
+    req.identity = {id:Number(user.id),tenantId,role:String(user.role),distributorId:user.distributor_id == null ? null : Number(user.distributor_id),username:String(user.username)};
+    req.tenantId=tenantId;
     req.sessionId=sessionId;
     next();
   } catch { return res.status(503).json({ok:false,message:'Validasi sesi gagal karena layanan autentikasi/database bermasalah.'}); }

@@ -19,7 +19,9 @@
 - `client/public/brand/`: approved brand assets.
 - `server/src/index.ts`: main Express API and operational endpoints.
 - `server/src/distributor.ts`: compatibility router composing auth and Sales routes.
-- `server/src/middleware/`: authentication/role exports and default tenant context.
+- `server/src/middleware/`: authentication/role exports and trusted tenant request context.
+- `server/src/shared/plan-guard.ts`: SaaS plan quotas and tenant feature guards.
+- `server/migrations/030_multi_tenant_foundation.sql`: additive tenant foundation for users, auth sessions and audit logs.
 - `server/src/modules/auth/`: owner setup, login, logout and session routes.
 - `server/src/modules/sales-canvas/`: Sales, consignment, receivables, payments, claims and audit routes split by responsibility.
 - `server/src/db.ts`: TiDB connection pool.
@@ -46,7 +48,10 @@
 - Keep every new or refactored source file focused and normally within 250–300 lines. Split by feature/domain rather than creating giant files.
 - Target modular domains: `auth`, `inventory`, `sales-canvas`, `purchasing`, and `accounting`.
 - Prepare every new database query/repository method for multi-tenancy: require a trusted `tenant_id` context and scope reads, writes, joins, updates and deletes by tenant. Never trust a client-supplied tenant identifier.
-- Do not add `tenant_id` to production tables or change tenant architecture without an approved migration and compatibility plan. Existing Hj. Umiyati remains the default/only live tenant until migration is approved.
+- Phase 1 tenant identity is read from `users.tenant_id` after authentication; never accept a tenant identifier from browser input or JWT claims as authority.
+- Tenant #1 is Hj. Umiyati (`UMI-001`); migration 030 assigns existing users, sessions and audit rows to tenant 1 by default.
+- Migration 030 is a reviewed additive SQL artifact only. Never execute it automatically, in CI, or against production without explicit Owner approval and a verified backup.
+- Phase 1 scopes identity/session/audit foundation only; business-domain tables still require later tenant-scoping work before onboarding another live tenant.
 - Keep secrets in environment variables; never commit credentials or production data.
 - Preserve parameterized SQL, Zod validation, backend role checks and transaction boundaries.
 - Run server tests, TypeScript checks and production builds before proposing merge. Do not claim deployment without Enzonic build evidence and a live smoke test.
