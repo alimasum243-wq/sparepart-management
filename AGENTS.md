@@ -7,7 +7,14 @@
 - Package managers: npm with committed lockfiles. Install/build client and server separately as documented.
 
 ## Repository map
-- `client/src/App.tsx`: current main React application (large legacy single-file UI).
+- `client/src/App.tsx`: compact application shell; global authentication, navigation and active-feature selection.
+- `client/src/features/auth/`: login and authentication UI.
+- `client/src/features/inventory/`: product master, stock card, price history and stock adjustments.
+- `client/src/features/sales-canvas/`: Sales portal, consignment workflows, report review and shortage claims.
+- `client/src/features/purchasing/`: factory purchases, supplier management and purchase returns.
+- `client/src/features/accounting/`: dashboard, ledger, retail sales, cash/bank, reconciliation and financial reports.
+- `client/src/components/`: shared layout/navigation components.
+- `client/src/services/`: API client, shared types and formatting/print/CSV helpers.
 - `client/src/main.tsx`, `style.css`: client entry point and global styles.
 - `client/public/brand/`: approved brand assets.
 - `server/src/index.ts`: main Express API and operational endpoints.
