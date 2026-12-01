@@ -76,9 +76,9 @@ ALTER TABLE suppliers DROP INDEX IF EXISTS supplier_code;
 ALTER TABLE suppliers ADD UNIQUE INDEX IF NOT EXISTS uq_suppliers_tenant_code (tenant_id, supplier_code);
 ALTER TABLE distributors DROP INDEX IF EXISTS distributor_code;
 ALTER TABLE distributors ADD UNIQUE INDEX IF NOT EXISTS uq_distributors_tenant_code (tenant_id, distributor_code);
-ALTER TABLE accounts DROP INDEX IF EXISTS account_code;
+ALTER TABLE accounts DROP INDEX IF EXISTS uq_accounts_code;
 ALTER TABLE accounts ADD UNIQUE INDEX IF NOT EXISTS uq_accounts_tenant_code (tenant_id, account_code);
-ALTER TABLE cash_accounts DROP INDEX IF EXISTS account_code;
+ALTER TABLE cash_accounts DROP INDEX IF EXISTS uq_cash_account_code;
 ALTER TABLE cash_accounts ADD UNIQUE INDEX IF NOT EXISTS uq_cash_accounts_tenant_code (tenant_id, account_code);
 
 -- IMPORTANT:
