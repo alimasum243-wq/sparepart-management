@@ -9,24 +9,25 @@ import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, needsRetail
 import { todayJakarta, getWarehouseLocationId, stockBalanceAtLocation, refreshProductAverageCost, assertAccountingPeriodOpen, purchaseReturnMigrationStatus, assertCashBalance } from "../shared.js";
 
 const router = Router();
-router.get("/api/purchases/options", async (_req, res) => {
+router.get("/api/purchases/options", async (req, res) => {
+  const tenantId = Number((req as any).tenantId);
   try {
     const [suppliers] = await pool.query<RowDataPacket[]>(
       `SELECT id, supplier_code, supplier_name
        FROM suppliers
-       WHERE is_active = 1
-       ORDER BY supplier_name`
+       WHERE tenant_id = ? AND is_active = 1
+       ORDER BY supplier_name`, [tenantId]
     );
 
     const [products] = await pool.query<RowDataPacket[]>(
       `SELECT id, sku, product_name, unit,
               purchase_cost, distributor_price, retail_price
        FROM products
-       WHERE is_active = 1
-       ORDER BY product_name`
+       WHERE tenant_id = ? AND is_active = 1
+       ORDER BY product_name`, [tenantId]
     );
 
-    const [cashAccounts] = await pool.query<RowDataPacket[]>(`SELECT id,account_name,account_type FROM cash_accounts WHERE is_active=1 ORDER BY account_type,account_name`);
+    const [cashAccounts] = await pool.query<RowDataPacket[]>(`SELECT id,account_name,account_type FROM cash_accounts WHERE tenant_id=? AND is_active=1 ORDER BY account_type,account_name`,[tenantId]);
     const [purchaseSchemaColumns] = await pool.query<RowDataPacket[]>(`
       SELECT TABLE_NAME,COLUMN_NAME
       FROM information_schema.COLUMNS
@@ -39,8 +40,8 @@ router.get("/api/purchases/options", async (_req, res) => {
     const [locations] = await pool.query<RowDataPacket[]>(
       `SELECT id, location_code, location_name, location_type
        FROM stock_locations
-       WHERE is_active = 1
-       ORDER BY location_name`
+       WHERE tenant_id = ? AND is_active = 1
+       ORDER BY location_name`, [tenantId]
     );
 
     res.json({
@@ -66,6 +67,7 @@ const supplierSchema = z.object({
 });
 
 router.post("/api/suppliers", async (req, res) => {
+  const tenantId = Number((req as any).tenantId);
   const parsed = supplierSchema.safeParse(req.body);
 
   if (!parsed.success) {
@@ -86,10 +88,10 @@ router.post("/api/suppliers", async (req, res) => {
       `SELECT id, supplier_code, supplier_name
        FROM suppliers
        WHERE LOWER(TRIM(supplier_name)) = LOWER(TRIM(?))
-         AND is_active = 1
+         AND tenant_id = ? AND is_active = 1
        LIMIT 1
        FOR UPDATE`,
-      [data.supplier_name]
+      [data.supplier_name, tenantId]
     );
 
     if (existing.length > 0) {
@@ -109,9 +111,9 @@ router.post("/api/suppliers", async (req, res) => {
       randomUUID().slice(0, 6).toUpperCase();
 
     const [result] = await connection.execute<ResultSetHeader>(
-      `INSERT INTO suppliers (supplier_code, supplier_name, is_active)
-       VALUES (?, ?, 1)`,
-      [supplierCode, data.supplier_name]
+      `INSERT INTO suppliers (tenant_id, supplier_code, supplier_name, is_active)
+       VALUES (?, ?, ?, 1)`,
+      [tenantId, supplierCode, data.supplier_name]
     );
 
     await connection.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'CREATE','SUPPLIER',?,?)`,[(req as any).identity?.id||null,result.insertId,`Pemasok dibuat: ${supplierCode} - ${data.supplier_name}`]);
