@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assertFeatureForPlan, assertMonthlyTransactionQuota, assertUserQuota } from "../src/shared/plan-rules.js";
+import { assertFeatureForPlan, assertMonthlyTransactionQuota, assertUserQuota, isPlanTier } from "../src/shared/plan-rules.js";
 
 test("FREE plan allows one active user and blocks the next", () => {
   assert.doesNotThrow(() => assertUserQuota("FREE", 0));
@@ -26,4 +26,11 @@ test("Sales Canvas is available to JURAGAN and DISTRIBUTOR only", () => {
   assert.throws(() => assertFeatureForPlan("FREE", "SALES_CANVAS"), /tidak tersedia/);
   assert.doesNotThrow(() => assertFeatureForPlan("JURAGAN", "SALES_CANVAS"));
   assert.doesNotThrow(() => assertFeatureForPlan("DISTRIBUTOR", "SALES_CANVAS"));
+});
+
+test("only supported plan tiers are accepted", () => {
+  assert.equal(isPlanTier("FREE"), true);
+  assert.equal(isPlanTier("JURAGAN"), true);
+  assert.equal(isPlanTier("DISTRIBUTOR"), true);
+  assert.equal(isPlanTier("ENTERPRISE"), false);
 });
