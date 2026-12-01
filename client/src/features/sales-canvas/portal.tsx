@@ -4,11 +4,11 @@ import {
   Menu, X, ShieldCheck, Database, ChevronRight, ChevronDown, ClipboardList, Plus, Trash2,
   RefreshCw, Save, AlertCircle, CheckCircle2, LogOut, Pencil, Power, RotateCcw, History,
   Download, Eye, EyeOff, Search, Printer, FileText, Check, XCircle, Calendar, ArrowDown,
-  ArrowUp, Banknote, CircleDollarSign, Clock, User, UserRound, Settings, AlertTriangle
+  ArrowUp, Banknote, CircleDollarSign, Clock, UserRound, Settings, AlertTriangle
 } from 'lucide-react'
-import { request } from '../../services/api.js'
+import { API, request } from '../../services/api.js'
 import { today, money, csvCell, downloadCsv, escapeHtml, printHtml, datetimeLocalNow, datetimeLocalToUtcSql, displayUtcSqlDateTime } from '../../services/formatters.js'
-import type { User as AppUser, Product, Item, Options } from '../../services/types.js'
+import type { User, Supplier, Product, Location, Item, Options } from '../../services/types.js'
 
 export function DistributorPortal({token,user,onLogout}:{token:string;user:User;onLogout:()=>void}){
  const [stock,setStock]=useState<any[]>([]);const [deliveryHistory,setDeliveryHistory]=useState<any[]>([]);const [salesHistory,setSalesHistory]=useState<any[]>([]);const [paymentHistory,setPaymentHistory]=useState<any[]>([]);const [returnHistory,setReturnHistory]=useState<any[]>([]);const [receivableNotes,setReceivableNotes]=useState<any[]>([]);const [allocationDetail,setAllocationDetail]=useState<any|null>(null);const [allocations,setAllocations]=useState<any[]>([]);const [returnDate,setReturnDate]=useState(today());const [returnNotes,setReturnNotes]=useState('');const [returnItems,setReturnItems]=useState([{product_id:'',quantity:'1',item_condition:'GOOD'}]);const [summary,setSummary]=useState<any>({});const [lastNote,setLastNote]=useState<any|null>(null);const [error,setError]=useState('');const [receivableError,setReceivableError]=useState('');const [message,setMessage]=useState('');const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false);
