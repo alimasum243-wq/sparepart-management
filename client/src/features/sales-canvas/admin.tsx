@@ -4,11 +4,11 @@ import {
   Menu, X, ShieldCheck, Database, ChevronRight, ChevronDown, ClipboardList, Plus, Trash2,
   RefreshCw, Save, AlertCircle, CheckCircle2, LogOut, Pencil, Power, RotateCcw, History,
   Download, Eye, EyeOff, Search, Printer, FileText, Check, XCircle, Calendar, ArrowDown,
-  ArrowUp, Banknote, CircleDollarSign, Clock, User, UserRound, Settings, AlertTriangle
+  ArrowUp, Banknote, CircleDollarSign, Clock, UserRound, Settings, AlertTriangle
 } from 'lucide-react'
-import { request } from '../../services/api.js'
+import { API, request } from '../../services/api.js'
 import { today, money, csvCell, downloadCsv, escapeHtml, printHtml, datetimeLocalNow, datetimeLocalToUtcSql, displayUtcSqlDateTime } from '../../services/formatters.js'
-import type { User as AppUser, Product, Item, Options } from '../../services/types.js'
+import type { User, Supplier, Product, Location, Item, Options } from '../../services/types.js'
 
 export function AdminConsignments({token}:{token:string}){
  const [distributors,setDistributors]=useState<any[]>([]);const [products,setProducts]=useState<Product[]>([]);const [stockRows,setStockRows]=useState<any[]>([]);const [items,setItems]=useState([{product_id:'',quantity:'1'}]);const [distributorId,setDistributorId]=useState('');const [date,setDate]=useState(today());const [notes,setNotes]=useState('');const [name,setName]=useState('');const [phone,setPhone]=useState('');const [address,setAddress]=useState('');const [username,setUsername]=useState('');const [password,setPassword]=useState('');const [message,setMessage]=useState('');const [error,setError]=useState('');const [busy,setBusy]=useState(false);const [lastHandover,setLastHandover]=useState<any|null>(null);const [deliveryHistory,setDeliveryHistory]=useState<any[]>([]);
