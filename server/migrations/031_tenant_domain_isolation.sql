@@ -4,6 +4,7 @@
 -- Existing rows remain Tenant #1 through DEFAULT 1. No data is moved or deleted.
 
 -- Master & inventory
+ALTER TABLE inventory_adjustment_items ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE distributors ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
@@ -39,6 +40,7 @@ ALTER TABLE opening_balance_batches ADD COLUMN IF NOT EXISTS tenant_id BIGINT NO
 ALTER TABLE accounting_periods ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 
 -- Tenant-leading indexes keep tenant-scoped lookups selective.
+ALTER TABLE inventory_adjustment_items ADD INDEX IF NOT EXISTS idx_inventory_adjustment_items_tenant_id (tenant_id);
 ALTER TABLE products ADD INDEX IF NOT EXISTS idx_products_tenant_id (tenant_id);
 ALTER TABLE suppliers ADD INDEX IF NOT EXISTS idx_suppliers_tenant_id (tenant_id);
 ALTER TABLE distributors ADD INDEX IF NOT EXISTS idx_distributors_tenant_id (tenant_id);
@@ -82,6 +84,8 @@ ALTER TABLE cash_accounts DROP INDEX IF EXISTS uq_cash_account_code;
 ALTER TABLE cash_accounts ADD UNIQUE INDEX IF NOT EXISTS uq_cash_accounts_tenant_code (tenant_id, account_code);
 
 -- IMPORTANT:
+-- inventory_adjustments is referenced by the current API but is absent from the supplied
+-- production schema snapshot. Verify its live definition before adding tenant_id there.
 -- Child tables must be populated and written with the authenticated tenant_id
 -- in the same transaction as their parent. This migration intentionally does
 -- not create cross-tenant foreign keys or rewrite historical identifiers.
