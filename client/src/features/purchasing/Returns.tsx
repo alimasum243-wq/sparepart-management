@@ -4,11 +4,11 @@ import {
   Menu, X, ShieldCheck, Database, ChevronRight, ChevronDown, ClipboardList, Plus, Trash2,
   RefreshCw, Save, AlertCircle, CheckCircle2, LogOut, Pencil, Power, RotateCcw, History,
   Download, Eye, EyeOff, Search, Printer, FileText, Check, XCircle, Calendar, ArrowDown,
-  ArrowUp, Banknote, CircleDollarSign, Clock, User, UserRound, Settings, AlertTriangle
+  ArrowUp, Banknote, CircleDollarSign, Clock, UserRound, Settings, AlertTriangle
 } from 'lucide-react'
-import { request } from '../../services/api.js'
+import { API, request } from '../../services/api.js'
 import { today, money, csvCell, downloadCsv, escapeHtml, printHtml, datetimeLocalNow, datetimeLocalToUtcSql, displayUtcSqlDateTime } from '../../services/formatters.js'
-import type { User as AppUser, Product, Item, Options } from '../../services/types.js'
+import type { User, Supplier, Product, Location, Item, Options } from '../../services/types.js'
 
 export function Returns({token}:{token:string}){
  const [data,setData]=useState<any>({purchase_items:[],sale_items:[],distributor_sale_items:[],purchase_returns_ready:false,purchase_returns_missing:[]});
