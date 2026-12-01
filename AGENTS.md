@@ -11,7 +11,10 @@
 - `client/src/main.tsx`, `style.css`: client entry point and global styles.
 - `client/public/brand/`: approved brand assets.
 - `server/src/index.ts`: main Express API and operational endpoints.
-- `server/src/distributor.ts`: Sales/distributor authentication and operational API.
+- `server/src/distributor.ts`: compatibility router composing auth and Sales routes.
+- `server/src/middleware/`: authentication/role exports and default tenant context.
+- `server/src/modules/auth/`: owner setup, login, logout and session routes.
+- `server/src/modules/sales-canvas/`: Sales, consignment, receivables, payments, claims and audit routes split by responsibility.
 - `server/src/db.ts`: TiDB connection pool.
 - `server/src/validation.ts`: shared input and accounting validation helpers.
 - `server/src/audit-gap-simulation.ts`: audit simulation helpers.
