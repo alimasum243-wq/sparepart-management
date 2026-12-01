@@ -73,7 +73,7 @@ router.post("/api/products", async (req, res) => {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
       [tenantId, sku, data.product_name, data.unit, data.purchase_cost, data.purchase_cost, data.purchase_cost, data.distributor_price, data.retail_price, data.min_stock, data.sales_moq]
     );
-    await conn.execute(`INSERT INTO product_price_history (tenant_id,product_id,effective_date,purchase_cost,last_purchase_cost,average_cost,distributor_price,retail_price,source,changed_by_user_id) VALUES (?,?,?,?,?,?,?,?,?, 'MANUAL',?)`,[tenantId,result.insertId,todayJakarta(),data.purchase_cost,data.purchase_cost,data.purchase_cost,data.distributor_price,data.retail_price,(req as any).identity?.id||null]);
+    await conn.execute(`INSERT INTO product_price_history (tenant_id,product_id,effective_date,purchase_cost,last_purchase_cost,average_cost,distributor_price,retail_price,source,changed_by_user_id) VALUES (?,?,?,?,?,?,?,?, 'MANUAL',?)`,[tenantId,result.insertId,todayJakarta(),data.purchase_cost,data.purchase_cost,data.purchase_cost,data.distributor_price,data.retail_price,(req as any).identity?.id||null]);
     await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,"CREATE","PRODUCT",?,?)`,[(req as any).identity?.id||null,result.insertId,`Produk dibuat: ${sku} - ${data.product_name}; harga Sales ${data.distributor_price}; harga Ecer ${data.retail_price}; MOQ ${data.sales_moq}`]);
     await conn.commit();
     res.status(201).json({ ok: true, message: "Produk berhasil ditambahkan.", product_id: result.insertId });
@@ -102,7 +102,7 @@ router.put("/api/products/:id", async (req, res) => {
     );
     if(!result.affectedRows){await conn.rollback();return res.status(404).json({ok:false,message:"Produk tidak ditemukan atau nonaktif."});}
     const [current]=await conn.execute<RowDataPacket[]>(`SELECT purchase_cost,last_purchase_cost,average_cost,distributor_price,retail_price FROM products WHERE id=? AND tenant_id=?`,[id,tenantId]);
-    await conn.execute(`INSERT INTO product_price_history (tenant_id,product_id,effective_date,purchase_cost,last_purchase_cost,average_cost,distributor_price,retail_price,source,changed_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,'MANUAL',?)`,[tenantId,id,todayJakarta(),current[0].purchase_cost,current[0].last_purchase_cost,current[0].average_cost,current[0].distributor_price,current[0].retail_price,(req as any).identity?.id||null]);
+    await conn.execute(`INSERT INTO product_price_history (tenant_id,product_id,effective_date,purchase_cost,last_purchase_cost,average_cost,distributor_price,retail_price,source,changed_by_user_id) VALUES (?,?,?,?,?,?,?,?,'MANUAL',?)`,[tenantId,id,todayJakarta(),current[0].purchase_cost,current[0].last_purchase_cost,current[0].average_cost,current[0].distributor_price,current[0].retail_price,(req as any).identity?.id||null]);
 
     await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,"UPDATE","PRODUCT",?,?)`,[(req as any).identity?.id||null,id,`Produk diperbarui: ${sku} - ${d.product_name}; harga Sales ${before[0].distributor_price} -> ${d.distributor_price}; harga Ecer ${before[0].retail_price} -> ${d.retail_price}; MOQ ${before[0].sales_moq} -> ${d.sales_moq}`]);
     await conn.commit();
