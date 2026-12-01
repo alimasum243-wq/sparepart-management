@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assertFeatureForPlan, assertMonthlyTransactionQuota, assertUserQuota } from "../src/shared/plan-guard.js";
+import { assertFeatureForPlan, assertMonthlyTransactionQuota, assertUserQuota } from "../src/shared/plan-rules.js";
 
 test("FREE plan allows one active user and blocks the next", () => {
   assert.doesNotThrow(() => assertUserQuota("FREE", 0));
