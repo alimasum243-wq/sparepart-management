@@ -34,6 +34,8 @@ jobs:
         run: npm ci --prefix server
       - name: Install client dependencies
         run: npm ci --prefix client
+      - name: TypeScript no-emit check
+        run: npm run typecheck --prefix server
       - name: Run server tests
         run: npm test --prefix server
       - name: Build server and client
