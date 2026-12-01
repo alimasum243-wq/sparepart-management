@@ -65,6 +65,7 @@ export const sign = (identity:Identity, sessionId:string) => {
   return `${payload}.${sig}`;
 };
 export const authMiddleware = async (req:AuthedRequest,res:Response,next:NextFunction) => {
+  if (req.identity && req.tenantId) return next();
   try {
     if (!secret) return res.status(503).json({ok:false,message:'AUTH_TOKEN_SECRET belum diatur di server.'});
     const token = (req.headers.authorization || '').replace(/^Bearer\s+/i,'') || readCookie(req, AUTH_COOKIE);
