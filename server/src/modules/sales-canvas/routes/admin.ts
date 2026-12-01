@@ -8,6 +8,7 @@ import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, netChannelA
 import { createHash, randomBytes } from 'node:crypto';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
+import { assertCanCreateUser } from '../../../shared/plan-guard.js';
 const { todayJakarta, authRate, rateLimit, rateKey, secret, AUTH_COOKIE, authCookieOptions, setAuthCookie, clearAuthCookie, readCookie, refreshProductAverageCost, dateOnly, hashPassword, verifyPassword, sign, code, assertAccountingPeriodOpen, accountId, journal } = shared;
 
 const router = Router();
@@ -18,12 +19,13 @@ router.post('/admin/distributors',authMiddleware,ownerMiddleware,async(req:Authe
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
+    await assertCanCreateUser(conn, req.identity!.tenantId);
     const distributorCode = code('DST');
     const [d] = await conn.execute<ResultSetHeader>(`INSERT INTO distributors (distributor_code,distributor_name,phone,address,is_active) VALUES (?,?,?,?,1)`,[distributorCode,String(distributor_name).trim(),phone||null,address||null]);
     const distributorId = Number(d.insertId);
     const [l] = await conn.execute<ResultSetHeader>(`INSERT INTO stock_locations (location_code,location_name,location_type,distributor_id,is_active) VALUES (?,?, 'DISTRIBUTOR', ?,1)`,[`LOC-${distributorCode}`,`Titipan - ${String(distributor_name).trim()}`,distributorId]);
-    await conn.execute(`INSERT INTO users (username,email,phone,full_name,role,distributor_id,password_hash,is_active) VALUES (?,?,?, ?, 'DISTRIBUTOR', ?, ?,1)`,[username,email?String(email).trim().toLowerCase():null,phone?String(phone).trim():null,String(distributor_name).trim(),distributorId,hashPassword(password)]);
-    await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'CREATE','DISTRIBUTOR',?,?)`,[req.identity!.id,distributorId,`Distributor dibuat: ${distributorCode} - ${String(distributor_name).trim()}; username ${username}`]);
+    await conn.execute(`INSERT INTO users (tenant_id,username,email,phone,full_name,role,distributor_id,password_hash,is_active) VALUES (?,?,?,?,?, 'DISTRIBUTOR', ?, ?,1)`,[req.identity!.tenantId,username,email?String(email).trim().toLowerCase():null,phone?String(phone).trim():null,String(distributor_name).trim(),distributorId,hashPassword(password)]);
+    await conn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?, 'CREATE','DISTRIBUTOR',?,?)`,[req.identity!.tenantId,req.identity!.id,distributorId,`Distributor dibuat: ${distributorCode} - ${String(distributor_name).trim()}; username ${username}`]);
     await conn.commit();
     return res.status(201).json({ok:true,distributor:{id:distributorId,distributor_code:distributorCode,distributor_name,stock_location_id:l.insertId,username}});
   } catch(e){await conn.rollback();const duplicate=(e as {code?:string})?.code==='ER_DUP_ENTRY';return res.status(duplicate?409:500).json({ok:false,message:duplicate?'Kode distributor, username, email, atau nomor telepon sudah digunakan.':safeOperationalMessage(e,'Gagal membuat distributor.')});} finally{conn.release();}
@@ -33,7 +35,7 @@ router.post('/admin/distributors/:id/reset-password',authMiddleware,ownerMiddlew
   const id=Number(req.params.id),password=String(req.body?.password||'');
   if(!Number.isInteger(id)||id<=0||password.length<10||password.length>128)return res.status(400).json({ok:false,message:'ID distributor atau password baru tidak valid (password 10–128 karakter).'});
   const conn=await pool.getConnection();
-  try{await conn.beginTransaction();const [users]=await conn.execute<RowDataPacket[]>(`SELECT id,username FROM users WHERE distributor_id=? AND role='DISTRIBUTOR' FOR UPDATE`,[id]);if(!users.length)throw new Error('Akun distributor tidak ditemukan.');const userId=Number(users[0].id);await conn.execute(`UPDATE users SET password_hash=? WHERE id=?`,[hashPassword(password),userId]);await conn.execute(`UPDATE auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE user_id=? AND revoked_at IS NULL`,[userId]);await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'RESET_PASSWORD','USER',?,?)`,[req.identity!.id,userId,`Password distributor direset oleh owner: ${users[0].username}`]);await conn.commit();return res.json({ok:true,message:'Password berhasil direset; seluruh sesi distributor sebelumnya dicabut.'});}catch(e){await conn.rollback();return res.status(400).json({ok:false,message:safeOperationalMessage(e,'Reset password gagal.')});}finally{conn.release();}
+  try{await conn.beginTransaction();const [users]=await conn.execute<RowDataPacket[]>(`SELECT id,username FROM users WHERE tenant_id=? AND distributor_id=? AND role='DISTRIBUTOR' FOR UPDATE`,[req.identity!.tenantId,id]);if(!users.length)throw new Error('Akun distributor tidak ditemukan.');const userId=Number(users[0].id);await conn.execute(`UPDATE users SET password_hash=? WHERE id=? AND tenant_id=?`,[hashPassword(password),userId,req.identity!.tenantId]);await conn.execute(`UPDATE auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE user_id=? AND tenant_id=? AND revoked_at IS NULL`,[userId,req.identity!.tenantId]);await conn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?, 'RESET_PASSWORD','USER',?,?)`,[req.identity!.tenantId,req.identity!.id,userId,`Password distributor direset oleh owner: ${users[0].username}`]);await conn.commit();return res.json({ok:true,message:'Password berhasil direset; seluruh sesi distributor sebelumnya dicabut.'});}catch(e){await conn.rollback();return res.status(400).json({ok:false,message:safeOperationalMessage(e,'Reset password gagal.')});}finally{conn.release();}
 });
 router.get('/admin/distributors',authMiddleware,ownerMiddleware,async(_req,res)=>{const [rows]=await pool.query<RowDataPacket[]>(`SELECT d.id,d.distributor_code,d.distributor_name,d.phone,d.address,d.is_active,u.username,u.is_active user_active FROM distributors d LEFT JOIN users u ON u.distributor_id=d.id AND u.role='DISTRIBUTOR' ORDER BY d.distributor_name`);return res.json({ok:true,distributors:rows});});
 router.get('/admin/distributor-stock',authMiddleware,ownerMiddleware,async(_req,res)=>{
