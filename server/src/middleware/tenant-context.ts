@@ -1,9 +1,8 @@
 import type { Request, Response, NextFunction } from 'express';
 
-export type TenantRequest = Request & { tenantId?: string };
+export type TenantRequest = Request & { tenantId?: number };
 
-/** Adds the current single-tenant compatibility context. This does not alter SQL or schema. */
-export function tenantContextMiddleware(req: TenantRequest, _res: Response, next: NextFunction): void {
-  req.tenantId = 'default-tenant';
+/** Tenant identity is populated only by authMiddleware after reading users. */
+export function tenantContextMiddleware(_req: TenantRequest, _res: Response, next: NextFunction): void {
   next();
 }
