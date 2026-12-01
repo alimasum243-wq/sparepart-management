@@ -4,11 +4,11 @@ import {
   Menu, X, ShieldCheck, Database, ChevronRight, ChevronDown, ClipboardList, Plus, Trash2,
   RefreshCw, Save, AlertCircle, CheckCircle2, LogOut, Pencil, Power, RotateCcw, History,
   Download, Eye, EyeOff, Search, Printer, FileText, Check, XCircle, Calendar, ArrowDown,
-  ArrowUp, Banknote, CircleDollarSign, Clock, User, UserRound, Settings, AlertTriangle
+  ArrowUp, Banknote, CircleDollarSign, Clock, UserRound, Settings, AlertTriangle
 } from 'lucide-react'
-import { request } from '../../services/api.js'
+import { API, request } from '../../services/api.js'
 import { today, money, csvCell, downloadCsv, escapeHtml, printHtml, datetimeLocalNow, datetimeLocalToUtcSql, displayUtcSqlDateTime } from '../../services/formatters.js'
-import type { User as AppUser, Product, Item, Options } from '../../services/types.js'
+import type { User, Supplier, Product, Location, Item, Options } from '../../services/types.js'
 
 export function StockCard({token}:{token:string}){
  const [options,setOptions]=useState<any>({products:[],locations:[]}),[productId,setProductId]=useState(''),[locationId,setLocationId]=useState(''),[from,setFrom]=useState(()=>new Date(new Date().getFullYear(),new Date().getMonth(),1).toLocaleDateString('en-CA')),[to,setTo]=useState(today()),[data,setData]=useState<any|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState('');
