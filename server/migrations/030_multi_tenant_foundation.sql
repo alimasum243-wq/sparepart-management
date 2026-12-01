@@ -43,7 +43,20 @@ ALTER TABLE audit_logs ADD INDEX IF NOT EXISTS idx_audit_logs_tenant_id (tenant_
 
 -- Replace global username uniqueness with per-tenant uniqueness.
 ALTER TABLE users DROP INDEX IF EXISTS uq_users_username;
-ALTER TABLE users ADD UNIQUE INDEX IF NOT EXISTS uq_users_tenant_username (tenant_id, username);
+SET @tenant_username_index_exists = (
+  SELECT COUNT(*) FROM information_schema.STATISTICS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'users'
+    AND INDEX_NAME = 'uq_users_tenant_username'
+);
+SET @tenant_username_index_sql = IF(
+  @tenant_username_index_exists > 0,
+  'SELECT 1',
+  'ALTER TABLE users ADD UNIQUE INDEX uq_users_tenant_username (tenant_id, username)'
+);
+PREPARE tenant_username_index_stmt FROM @tenant_username_index_sql;
+EXECUTE tenant_username_index_stmt;
+DEALLOCATE PREPARE tenant_username_index_stmt;
 
 -- Create the initial settings row without overwriting existing settings.
 INSERT IGNORE INTO tenant_settings (tenant_id) VALUES (1);
