@@ -9,6 +9,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
 import { assertCanCreateUser } from '../../../shared/plan-guard.js';
+import { PlanGuardError } from '../../../shared/plan-rules.js';
 const { todayJakarta, authRate, rateLimit, rateKey, secret, AUTH_COOKIE, authCookieOptions, setAuthCookie, clearAuthCookie, readCookie, refreshProductAverageCost, dateOnly, hashPassword, verifyPassword, sign, code, assertAccountingPeriodOpen, accountId, journal } = shared;
 
 const router = Router();
@@ -28,7 +29,7 @@ router.post('/admin/distributors',authMiddleware,ownerMiddleware,async(req:Authe
     await conn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?, 'CREATE','DISTRIBUTOR',?,?)`,[req.identity!.tenantId,req.identity!.id,distributorId,`Distributor dibuat: ${distributorCode} - ${String(distributor_name).trim()}; username ${username}`]);
     await conn.commit();
     return res.status(201).json({ok:true,distributor:{id:distributorId,distributor_code:distributorCode,distributor_name,stock_location_id:l.insertId,username}});
-  } catch(e){await conn.rollback();const duplicate=(e as {code?:string})?.code==='ER_DUP_ENTRY';return res.status(duplicate?409:500).json({ok:false,message:duplicate?'Kode distributor, username, email, atau nomor telepon sudah digunakan.':safeOperationalMessage(e,'Gagal membuat distributor.')});} finally{conn.release();}
+  } catch(e){await conn.rollback();if(e instanceof PlanGuardError)return res.status(403).json({ok:false,message:e.message});const duplicate=(e as {code?:string})?.code==='ER_DUP_ENTRY';return res.status(duplicate?409:500).json({ok:false,message:duplicate?'Kode distributor, username, email, atau nomor telepon sudah digunakan.':safeOperationalMessage(e,'Gagal membuat distributor.')});} finally{conn.release();}
 });
 
 router.post('/admin/distributors/:id/reset-password',authMiddleware,ownerMiddleware,async(req:AuthedRequest,res)=>{
