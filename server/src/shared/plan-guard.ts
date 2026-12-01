@@ -3,17 +3,17 @@ import type { RowDataPacket } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 import { pool } from "../db.js";
 
-import { assertFeatureForPlan, assertMonthlyTransactionQuota, assertUserQuota, isPlanTier } from "./plan-rules.js";
+import { assertFeatureForPlan, assertMonthlyTransactionQuota, assertUserQuota, isPlanTier, PlanGuardError } from "./plan-rules.js";
 import type { PlanFeature, PlanTier } from "./plan-rules.js";
 export { assertFeatureForPlan, assertMonthlyTransactionQuota, assertUserQuota } from "./plan-rules.js";
 export type { PlanFeature, PlanTier } from "./plan-rules.js";
 
 async function loadActivePlan(conn: PoolConnection, tenantId: number): Promise<PlanTier> {
   const [rows] = await conn.execute<RowDataPacket[]>(`SELECT plan_tier,status,expires_at FROM tenants WHERE id=? FOR UPDATE`, [tenantId]);
-  if (!rows.length || String(rows[0].status) !== "ACTIVE") throw new Error("Tenant tidak ditemukan atau tidak aktif.");
-  if (rows[0].expires_at && new Date(rows[0].expires_at).getTime() < Date.now()) throw new Error("Masa aktif paket tenant telah berakhir.");
+  if (!rows.length || String(rows[0].status) !== "ACTIVE") throw new PlanGuardError("Tenant tidak ditemukan atau tidak aktif.");
+  if (rows[0].expires_at && new Date(rows[0].expires_at).getTime() < Date.now()) throw new PlanGuardError("Masa aktif paket tenant telah berakhir.");
   const plan = String(rows[0].plan_tier) as PlanTier;
-  if (!isPlanTier(plan)) throw new Error("Paket tenant tidak dikenal.");
+  if (!isPlanTier(plan)) throw new PlanGuardError("Paket tenant tidak dikenal.");
   return plan;
 }
 
