@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const sourceFiles = [
   "src/index.ts",
+  "src/modules/system/router.ts",
   "src/modules/inventory/products.ts",
   "src/modules/inventory/stock-card.ts",
   "src/modules/inventory/adjustments.ts",
