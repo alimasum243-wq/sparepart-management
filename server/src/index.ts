@@ -39,7 +39,7 @@ app.use(tenantContextMiddleware);
 
 app.use(systemRouter);
 app.use("/api", distributorRouter);
-app.use("/api", authMiddleware, ownerMiddleware);
+app.use("/api", authMiddleware, ownerMiddleware, tenantContextMiddleware);
 
 app.use(inventoryProductsRouter);
 app.use(inventoryStockCardRouter);
