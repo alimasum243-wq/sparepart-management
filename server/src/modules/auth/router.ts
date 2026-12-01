@@ -20,10 +20,10 @@ router.post('/auth/owner-setup', async (req,res) => {
     await conn.beginTransaction();
     const [guard]=await conn.execute<RowDataPacket[]>(`SELECT id FROM owner_setup_guard WHERE id=1 FOR UPDATE`);
     if(!guard.length) throw new Error('Tabel pengaman setup pemilik belum siap. Jalankan migration 007.');
-    const [existing] = await conn.execute<RowDataPacket[]>(`SELECT id FROM users WHERE password_hash IS NOT NULL LIMIT 1`);
+    const [existing] = await conn.execute<RowDataPacket[]>(`SELECT id FROM users WHERE tenant_id=1 AND password_hash IS NOT NULL LIMIT 1`);
     if (existing.length) { await conn.rollback(); return res.status(409).json({ok:false,message:'Akun login sudah pernah dibuat. Hubungi pemilik sistem.'}); }
-    const [result] = await conn.execute<ResultSetHeader>(`INSERT INTO users (username,email,phone,full_name,role,password_hash,is_active) VALUES (?,?,?,?, 'OWNER', ?,1)`,[username,email?String(email).trim().toLowerCase():null,phone?String(phone).trim():null,String(full_name).trim(),hashPassword(password)]);
-    await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'BOOTSTRAP','USER',?,?)`,[result.insertId,result.insertId,`Akun pemilik pertama dibuat melalui bootstrap: ${username}`]);
+    const [result] = await conn.execute<ResultSetHeader>(`INSERT INTO users (tenant_id,username,email,phone,full_name,role,password_hash,is_active) VALUES (1,?,?,?,?, 'OWNER', ?,1)`,[username,email?String(email).trim().toLowerCase():null,phone?String(phone).trim():null,String(full_name).trim(),hashPassword(password)]);
+    await conn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (1,?,'BOOTSTRAP','USER',?,?)`,[result.insertId,result.insertId,`Akun pemilik pertama dibuat melalui bootstrap: ${username}`]);
     await conn.commit();
     return res.status(201).json({ok:true,message:'Akun pemilik berhasil dibuat. Silakan login.',user_id:result.insertId});
   } catch (e) { await conn.rollback(); return res.status(500).json({ok:false,message:'Gagal membuat akun.'}); }
@@ -38,19 +38,19 @@ router.post('/auth/login', async (req,res) => {
   if (!identifier || !password || identifier.length>190 || password.length>128) return res.status(400).json({ok:false,message:'Identitas login atau password tidak valid.'});
   try {
     const normalizedEmail = identifier.toLowerCase();
-    const [rows] = await pool.execute<RowDataPacket[]>(`SELECT id,username,full_name,role,distributor_id,password_hash,is_active FROM users WHERE username=? OR LOWER(email)=? OR phone=? LIMIT 2`,[identifier,normalizedEmail,identifier]);
+    const [rows] = await pool.execute<RowDataPacket[]>(`SELECT id,tenant_id,username,full_name,role,distributor_id,password_hash,is_active FROM users WHERE username=? OR LOWER(email)=? OR phone=? LIMIT 2`,[identifier,normalizedEmail,identifier]);
     const user = rows.length===1 ? rows[0] : null;
     if (!user || !user.is_active || !user.password_hash || !verifyPassword(password,String(user.password_hash))) return res.status(401).json({ok:false,message:rows.length>1?'Identitas login tidak unik. Hubungi administrator.':'Identitas atau password salah.'});
     if (!secret) return res.status(503).json({ok:false,message:'Server belum mengatur AUTH_TOKEN_SECRET.'});
-    const identity:Identity = {id:Number(user.id),username:String(user.username),role:String(user.role),distributorId:user.distributor_id==null?null:Number(user.distributor_id)};
+    const identity:Identity = {id:Number(user.id),tenantId:Number(user.tenant_id),username:String(user.username),role:String(user.role),distributorId:user.distributor_id==null?null:Number(user.distributor_id)};
     const sessionId=randomBytes(16).toString('hex');
     const sessionConn=await pool.getConnection();
-    try{await sessionConn.beginTransaction();await sessionConn.execute(`INSERT INTO auth_sessions (session_id,user_id,expires_at) VALUES (?,?,DATE_ADD(CURRENT_TIMESTAMP,INTERVAL 12 HOUR))`,[sessionId,identity.id]);await sessionConn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'LOGIN','USER',?,?)`,[identity.id,identity.id,`Login berhasil: ${identity.username}`]);await sessionConn.commit();}catch(e){await sessionConn.rollback();throw e;}finally{sessionConn.release();}
+    try{await sessionConn.beginTransaction();await sessionConn.execute(`INSERT INTO auth_sessions (session_id,user_id,tenant_id,expires_at) VALUES (?,?,?,DATE_ADD(CURRENT_TIMESTAMP,INTERVAL 12 HOUR))`,[sessionId,identity.id,identity.tenantId]);await sessionConn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?, 'LOGIN','USER',?,?)`,[identity.tenantId,identity.id,identity.id,`Login berhasil: ${identity.username}`]);await sessionConn.commit();}catch(e){await sessionConn.rollback();throw e;}finally{sessionConn.release();}
     const token = sign(identity,sessionId); setAuthCookie(res, token); authRate.delete(loginKey);
-    return res.json({ok:true,user:{id:identity.id,username:identity.username,full_name:user.full_name,role:identity.role,distributor_id:identity.distributorId}});
+    return res.json({ok:true,user:{id:identity.id,username:identity.username,full_name:user.full_name,role:identity.role,distributor_id:identity.distributorId,tenant_id:identity.tenantId}});
   } catch (e) { return res.status(500).json({ok:false,message:'Login gagal.'}); }
 });
-router.post('/auth/logout',authMiddleware,async(req:AuthedRequest,res)=>{ const conn=await pool.getConnection();try{await conn.beginTransaction();if(req.sessionId)await conn.execute(`UPDATE auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE session_id=? AND revoked_at IS NULL`,[req.sessionId]);await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'LOGOUT','USER',?,?)`,[req.identity!.id,req.identity!.id,`Logout: ${req.identity!.username}`]);await conn.commit();}catch{await conn.rollback();clearAuthCookie(res);return res.status(503).json({ok:false,message:'Cookie sesi dihapus, tetapi pencabutan sesi database gagal. Token yang sudah disalin tetap perlu dianggap aktif.'});}finally{conn.release();}clearAuthCookie(res); return res.json({ok:true,message:'Sesi diakhiri.'}); });
+router.post('/auth/logout',authMiddleware,async(req:AuthedRequest,res)=>{ const conn=await pool.getConnection();try{await conn.beginTransaction();if(req.sessionId)await conn.execute(`UPDATE auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE session_id=? AND tenant_id=? AND revoked_at IS NULL`,[req.sessionId,req.identity!.tenantId]);await conn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?, 'LOGOUT','USER',?,?)`,[req.identity!.tenantId,req.identity!.id,req.identity!.id,`Logout: ${req.identity!.username}`]);await conn.commit();}catch{await conn.rollback();clearAuthCookie(res);return res.status(503).json({ok:false,message:'Cookie sesi dihapus, tetapi pencabutan sesi database gagal. Token yang sudah disalin tetap perlu dianggap aktif.'});}finally{conn.release();}clearAuthCookie(res); return res.json({ok:true,message:'Sesi diakhiri.'}); });
 router.get('/auth/me',authMiddleware,(req:AuthedRequest,res)=>res.json({ok:true,user:req.identity}));
 
 // Owner creates distributor master, dedicated stock location and its login account.
