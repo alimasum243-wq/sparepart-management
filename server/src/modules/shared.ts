@@ -8,8 +8,6 @@ export const todayJakarta = ():string => {
   const part = (type:string) => parts.find(x=>x.type===type)?.value || '';
   return `${part('year')}-${part('month')}-${part('day')}`;
 };
-const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173").split(",").map(value => value.trim()).filter(Boolean);
-
 
 export const getWarehouseLocationId = async (conn:PoolConnection):Promise<number> => {
   const [rows]=await conn.execute<RowDataPacket[]>(`SELECT id FROM stock_locations WHERE location_type='WAREHOUSE' AND is_active=1 ORDER BY id FOR UPDATE`);
@@ -52,3 +50,4 @@ export const assertCashBalance = async (conn:PoolConnection, ledgerAccountId:num
   const [rows]=await conn.execute<RowDataPacket[]>(`SELECT COALESCE(SUM(jl.debit-jl.credit),0) balance FROM journal_lines jl JOIN journal_entries je ON je.id=jl.journal_entry_id AND je.status='POSTED' WHERE jl.account_id=?`,[ledgerAccountId]);
   const balance=Number(rows[0]?.balance||0);
   if(!Number.isFinite(balance)||balance+0.009<amount) throw new Error(`Saldo ${label} tidak mencukupi. Saldo tersedia Rp${Math.max(0,balance).toLocaleString('id-ID')}.`);
+};
