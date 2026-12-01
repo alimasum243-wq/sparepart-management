@@ -1,0 +1,130 @@
+import { type Request, type Response, type NextFunction } from 'express';
+import { createHmac, createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import type { RowDataPacket, ResultSetHeader } from 'mysql2';
+import type { PoolConnection } from 'mysql2/promise';
+import { pool } from '../../db.js';
+import { validBankBalanceSequence } from '../../audit-gap-simulation.js';
+import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, netChannelAuditMetrics, auditPercentageChange, possibleCannibalizationSignal, detectLappingRiskFlags, channelNetContribution, channelCostAllocationWithinSource, salesQuantityMeetsMoq, expectedPhysicalStockAfterPendingReports, stockOpnameVariance, salesPriceFromStockSnapshots, validUnitCost, validShortageClaimQty, rapidPrintWithinThreshold, validConsignmentReturnLine, consignmentReturnQtyWithinAvailable, safeOperationalMessage, locationAverageUnitCost, cashAccountSourceAllows, validCashLedgerAccount } from '../../validation.js';
+
+export const todayJakarta = ():string => {
+ const parts = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+ const part = (type:string) => parts.find(x=>x.type===type)?.value || '';
+ return `${part('year')}-${part('month')}-${part('day')}`;
+};
+// Basic per-process throttling for sensitive auth endpoints. Production deployments
+// should also enforce edge/WAF limits because this map is not shared across instances.
+export type RateEntry = { count:number; resetAt:number };
+export const authRate = new Map<string,RateEntry>();
+export const rateLimit = (key:string, max:number, windowMs:number) => {
+  const now=Date.now();
+  // Bound memory growth from arbitrary client IPs and remove expired buckets.
+  if(authRate.size>=2000){for(const [k,v] of authRate)if(v.resetAt<=now)authRate.delete(k);while(authRate.size>=2000){const oldest=authRate.keys().next().value;if(oldest===undefined)break;authRate.delete(oldest);}}
+  const current=authRate.get(key);
+  if(!current || current.resetAt<=now){authRate.set(key,{count:1,resetAt:now+windowMs});return false;}
+  current.count++;
+  return current.count>max;
+};
+export const rateKey=(req:Request)=>String(req.ip || req.socket.remoteAddress || 'unknown');
+
+export type Identity = { id:number; role:string; distributorId:number|null; username:string };
+export type AuthedRequest = Request & { identity?: Identity; sessionId?: string };
+export const secret = process.env.AUTH_TOKEN_SECRET || '';
+export const AUTH_COOKIE = 'sparepart_auth';
+export const authCookieOptions = `HttpOnly; Path=/; SameSite=Lax; Max-Age=${12*60*60}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`;
+export const setAuthCookie = (res:Response, token:string) => res.setHeader('Set-Cookie', `${AUTH_COOKIE}=${token}; ${authCookieOptions}`);
+export const clearAuthCookie = (res:Response) => res.setHeader('Set-Cookie', `${AUTH_COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
+export const readCookie = (req:Request, name:string) => String(req.headers.cookie || '').split(';').map(v=>v.trim()).find(v=>v.startsWith(`${name}=`))?.slice(name.length+1) || '';
+export const refreshProductAverageCost = async (conn:PoolConnection,productId:number):Promise<void> => {
+ const [rows]=await conn.execute<RowDataPacket[]>(`SELECT
+  COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity ELSE 0 END),0) qty,
+  COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0) value
+  FROM stock_movements WHERE product_id=?`,[productId]);
+ const qty=Number(rows[0]?.qty||0),value=Number(rows[0]?.value||0);
+ await conn.execute(`UPDATE products SET average_cost=? WHERE id=?`,[qty>0?money2(value/qty):0,productId]);
+};
+export const dateOnly = (value:unknown):string => {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return `${value.getUTCFullYear()}-${String(value.getUTCMonth()+1).padStart(2,'0')}-${String(value.getUTCDate()).padStart(2,'0')}`;
+  const match = String(value ?? '').match(/^(\d{4}-\d{2}-\d{2})/);
+  if (!match) throw new Error('Tanggal transaksi tidak valid; jurnal tidak dibuat.');
+  return match[1];
+};
+export const hashPassword = (password:string) => {
+  const salt = randomBytes(16).toString('hex');
+  return `${salt}:${scryptSync(password, salt, 64).toString('hex')}`;
+};
+export const verifyPassword = (password:string, stored:string) => {
+  const [salt, key] = stored.split(':');
+  if (!salt || !key) return false;
+  const actual = scryptSync(password, salt, 64);
+  const expected = Buffer.from(key, 'hex');
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+};
+export const sign = (identity:Identity, sessionId:string) => {
+  const payload = Buffer.from(JSON.stringify({ ...identity, sid:sessionId, exp: Date.now() + 12*60*60*1000 })).toString('base64url');
+  const sig = createHmac('sha256', secret).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+};
+export const authMiddleware = async (req:AuthedRequest,res:Response,next:NextFunction) => {
+  try {
+    if (!secret) return res.status(503).json({ok:false,message:'AUTH_TOKEN_SECRET belum diatur di server.'});
+    const token = (req.headers.authorization || '').replace(/^Bearer\s+/i,'') || readCookie(req, AUTH_COOKIE);
+    const [payload,sig] = token.split('.');
+    if (!payload || !sig) return res.status(401).json({ok:false,message:'Silakan login kembali.'});
+    const expected = createHmac('sha256',secret).update(payload).digest();
+    const actual = Buffer.from(sig,'base64url');
+    if (actual.length !== expected.length || !timingSafeEqual(actual,expected)) return res.status(401).json({ok:false,message:'Token tidak valid.'});
+    const data = JSON.parse(Buffer.from(payload,'base64url').toString());
+    const userId=Number(data.id);
+    if (!Number.isInteger(userId)||userId<=0||!data.exp||data.exp<Date.now()) return res.status(401).json({ok:false,message:'Sesi berakhir atau tidak valid. Silakan login kembali.'});
+    const sessionId=String(data.sid||'');
+    if(!/^[a-f0-9]{32}$/.test(sessionId)) return res.status(401).json({ok:false,message:'Sesi tidak valid. Silakan login kembali.'});
+    const [sessions]=await pool.execute<RowDataPacket[]>(`SELECT session_id FROM auth_sessions WHERE session_id=? AND user_id=? AND revoked_at IS NULL AND expires_at>CURRENT_TIMESTAMP LIMIT 1`,[sessionId,userId]);
+    if(!sessions.length) return res.status(401).json({ok:false,message:'Sesi telah berakhir atau dicabut. Silakan login kembali.'});
+    // Re-check account status and role from the database so disabled or changed
+    // accounts cannot keep using an old signed token until it expires.
+    const [users]=await pool.execute<RowDataPacket[]>(`SELECT id,username,role,distributor_id,is_active FROM users WHERE id=? LIMIT 1`,[userId]);
+    if(!users.length||Number(users[0].is_active)!==1) return res.status(401).json({ok:false,message:'Akun tidak aktif atau tidak ditemukan. Silakan login kembali.'});
+    const user=users[0];
+    if(String(user.role)!==String(data.role)||String(user.username)!==String(data.username)||Number(user.distributor_id||0)!==Number(data.distributorId||0)) return res.status(401).json({ok:false,message:'Data akun berubah. Silakan login kembali.'});
+    if(user.role==='DISTRIBUTOR'){
+      const [dist]=await pool.execute<RowDataPacket[]>(`SELECT id,is_active FROM distributors WHERE id=? LIMIT 1`,[user.distributor_id]);
+      if(!dist.length||Number(dist[0].is_active)!==1) return res.status(401).json({ok:false,message:'Distributor tidak aktif. Silakan hubungi pemilik.'});
+    }
+    req.identity = {id:Number(user.id),role:String(user.role),distributorId:user.distributor_id == null ? null : Number(user.distributor_id),username:String(user.username)};
+    req.sessionId=sessionId;
+    next();
+  } catch { return res.status(503).json({ok:false,message:'Validasi sesi gagal karena layanan autentikasi/database bermasalah.'}); }
+};
+export const ownerMiddleware = (req:AuthedRequest,res:Response,next:NextFunction) => {
+  if (req.identity?.role !== 'OWNER' && req.identity?.role !== 'ADMIN') return res.status(403).json({ok:false,message:'Akses khusus pemilik.'});
+  next();
+};
+export const distributor = (req:AuthedRequest,res:Response,next:NextFunction) => {
+  if (req.identity?.role !== 'DISTRIBUTOR' || !req.identity.distributorId) return res.status(403).json({ok:false,message:'Akses khusus distributor.'});
+  next();
+};
+export const code = (prefix:string) => `${prefix}-${new Date().toISOString().replace(/[-:.TZ]/g,'').slice(0,14)}-${randomBytes(3).toString('hex').toUpperCase()}`;
+export const assertAccountingPeriodOpen = async (conn:any,date:string):Promise<void> => {
+  const [guard]=await conn.execute("SELECT id FROM accounting_period_guard WHERE id=1 FOR UPDATE");
+  if(!(guard as RowDataPacket[]).length)throw new Error('Pengaman periode akuntansi belum tersedia; jalankan migration 010.');
+  const [periods]=await conn.execute("SELECT id,status FROM accounting_periods WHERE period_start<=? AND period_end>=? FOR UPDATE",[date,date]);
+  if((periods as RowDataPacket[]).some(p=>p.status==='CLOSED'))throw new Error('Periode akuntansi tanggal ini sudah ditutup. Posting transaksi tidak diperbolehkan.');
+};
+export async function accountId(conn:any, codeValue:string):Promise<number> {
+  const [rows] = await conn.execute('SELECT id FROM accounts WHERE account_code=? AND is_active=1 LIMIT 1',[codeValue]);
+  if (!(rows as RowDataPacket[]).length) throw new Error(`Akun ${codeValue} belum tersedia.`);
+  return Number((rows as RowDataPacket[])[0].id);
+}
+export async function journal(conn:any, date:string, sourceType:string, sourceId:number, description:string, lines:Array<{account:number;debit:number;credit:number;description:string}>, userId:number) {
+  const debit = money2(lines.reduce((s,l)=>s+l.debit,0));
+  const credit = money2(lines.reduce((s,l)=>s+l.credit,0));
+  if (Math.abs(debit-credit) > 0.01 || debit <= 0) throw new Error('Jurnal tidak seimbang atau bernilai nol.');
+  const journalCode = code('JU');
+  const [h] = await conn.execute(`INSERT INTO journal_entries (journal_code,journal_date,source_type,source_id,description,status,created_by_user_id) VALUES (?,?,?,?,?,'POSTED',?)`,[journalCode,date,sourceType,sourceId,description,userId]);
+  const journalId = Number((h as ResultSetHeader).insertId);
+  for (const line of lines) await conn.execute(`INSERT INTO journal_lines (journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,?,?)`,[journalId,line.account,line.debit,line.credit,line.description]);
+  await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'POST','JOURNAL_ENTRY',?,?)`,[userId,journalId,`Jurnal ${sourceType} untuk sumber ${sourceId}`]);
+  return journalId;
+}
+
+// First owner can only be initialized once and requires a server-side setup secret.
