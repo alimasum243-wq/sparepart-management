@@ -5,7 +5,7 @@ import { authMiddleware, ownerMiddleware } from '../../middleware/auth.js';
 import { pool } from '../../db.js';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
-const { rateLimit, rateKey, secret, AUTH_COOKIE, authCookieOptions, setAuthCookie, clearAuthCookie, hashPassword, verifyPassword, sign } = shared;
+const { authRate, rateLimit, rateKey, secret, AUTH_COOKIE, authCookieOptions, setAuthCookie, clearAuthCookie, hashPassword, verifyPassword, sign } = shared;
 const router = Router();
 
 router.post('/auth/owner-setup', async (req,res) => {
