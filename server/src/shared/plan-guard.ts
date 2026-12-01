@@ -48,14 +48,15 @@ export function tenantFeatureMiddleware(feature: PlanFeature): RequestHandler {
       if (rows[0].expires_at && new Date(rows[0].expires_at).getTime() < Date.now()) {
         return res.status(403).json({ ok: false, message: "Masa aktif paket tenant telah berakhir." });
       }
-      const plan = String(rows[0].plan_tier) as PlanTier;
+      const plan = String(rows[0].plan_tier);
+      if (!isPlanTier(plan)) return res.status(403).json({ ok: false, message: "Paket tenant tidak dikenal." });
       assertFeatureForPlan(plan, feature);
       return next();
     } catch (error) {
-      return res.status(403).json({
-        ok: false,
-        message: error instanceof Error ? error.message : "Fitur tidak tersedia pada paket tenant."
-      });
+      if (error instanceof PlanGuardError) {
+        return res.status(403).json({ ok: false, message: error.message });
+      }
+      return res.status(503).json({ ok: false, message: "Validasi paket tenant gagal. Coba lagi nanti." });
     }
   };
 }
