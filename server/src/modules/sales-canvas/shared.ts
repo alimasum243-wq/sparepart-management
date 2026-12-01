@@ -60,7 +60,9 @@ export const verifyPassword = (password:string, stored:string) => {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 };
 export const sign = (identity:Identity, sessionId:string) => {
-  const payload = Buffer.from(JSON.stringify({ ...identity, sid:sessionId, exp: Date.now() + 12*60*60*1000 })).toString('base64url');
+  // tenantId stays server-side; the signed browser token is not the tenant authority.
+  const { id, role, distributorId, username } = identity;
+  const payload = Buffer.from(JSON.stringify({ id, role, distributorId, username, sid:sessionId, exp: Date.now() + 12*60*60*1000 })).toString('base64url');
   const sig = createHmac('sha256', secret).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 };
