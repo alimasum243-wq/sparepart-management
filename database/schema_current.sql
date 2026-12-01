@@ -36,7 +36,9 @@ CREATE TABLE `accounting_periods` (
   `closed_at` timestamp NULL,
   `note` varchar(1000) NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_accounting_period_status_end` (`status`, `period_end`),
+  UNIQUE KEY `uq_accounting_period_start` (`period_start`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `accounts` (
@@ -46,7 +48,8 @@ CREATE TABLE `accounts` (
   `account_type` varchar(30) NOT NULL,
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_accounts_code` (`account_code`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `audit_logs` (
@@ -57,7 +60,9 @@ CREATE TABLE `audit_logs` (
   `entity_id` bigint NULL,
   `description` text NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_audit_entity` (`entity_type`, `entity_id`),
+  KEY `idx_audit_user` (`user_id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `audit_rule_settings` (
@@ -76,7 +81,10 @@ CREATE TABLE `auth_sessions` (
   `expires_at` datetime NOT NULL,
   `revoked_at` datetime NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`session_id`)
+  PRIMARY KEY (`session_id`),
+  KEY `idx_auth_sessions_expiry` (`expires_at`),
+  KEY `idx_auth_sessions_revoked` (`revoked_at`),
+  KEY `idx_auth_sessions_user` (`user_id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `bank_statement_imports` (
@@ -90,7 +98,10 @@ CREATE TABLE `bank_statement_imports` (
   `status` varchar(20) NOT NULL DEFAULT 'IMPORTED',
   `imported_by_user_id` bigint NULL,
   `imported_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_bank_statement_import_account_period` (`cash_account_id`, `statement_period_start`, `statement_period_end`),
+  UNIQUE KEY `uq_bank_statement_file_fingerprint` (`file_fingerprint`),
+  UNIQUE KEY `uq_bank_statement_import_code` (`import_code`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `bank_statement_rows` (
@@ -112,7 +123,12 @@ CREATE TABLE `bank_statement_rows` (
   `matched_at` timestamp NULL,
   `match_note` varchar(1000) NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_bank_statement_rows_source` (`matched_source_type`, `matched_source_id`),
+  KEY `idx_bank_statement_rows_status_date` (`import_id`, `match_status`, `transaction_date`),
+  UNIQUE KEY `uq_bank_statement_journal_match` (`matched_journal_entry_id`),
+  UNIQUE KEY `uq_bank_statement_row_fingerprint` (`import_id`, `row_fingerprint`),
+  UNIQUE KEY `uq_bank_statement_row_number` (`import_id`, `row_number`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `cash_accounts` (
@@ -124,7 +140,9 @@ CREATE TABLE `cash_accounts` (
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `ledger_account_id` bigint NULL,
   `source_type` varchar(20) NOT NULL DEFAULT 'GENERAL',
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_cash_accounts_ledger_account` (`ledger_account_id`),
+  UNIQUE KEY `uq_cash_account_code` (`account_code`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `cash_reconciliation_sessions` (
@@ -144,7 +162,10 @@ CREATE TABLE `cash_reconciliation_sessions` (
   `closed_by_user_id` bigint NULL,
   `notes` varchar(1000) NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_cash_reconciliation_account_status` (`cash_account_id`, `status`, `opened_at`),
+  KEY `idx_cash_reconciliation_date` (`opened_at`, `status`),
+  UNIQUE KEY `uq_cash_reconciliation_code` (`session_code`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `cash_transactions` (
@@ -161,7 +182,11 @@ CREATE TABLE `cash_transactions` (
   `created_by_user_id` bigint NULL,
   `posted_at` timestamp NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_cash_transaction_date_type` (`transaction_date`, `transaction_type`),
+  KEY `idx_cash_transaction_from` (`from_cash_account_id`),
+  KEY `idx_cash_transaction_to` (`to_cash_account_id`),
+  UNIQUE KEY `uq_cash_transaction_code` (`transaction_code`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `channel_cost_allocations` (
@@ -174,7 +199,9 @@ CREATE TABLE `channel_cost_allocations` (
   `updated_by_user_id` bigint NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_channel_cost_channel` (`channel`),
+  UNIQUE KEY `uq_channel_cost_expense_channel` (`expense_id`, `channel`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `consignment_deliveries` (
@@ -186,7 +213,10 @@ CREATE TABLE `consignment_deliveries` (
   `notes` text NULL,
   `created_by_user_id` bigint NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_consignment_distributor_date` (`distributor_id`, `delivery_date`),
+  KEY `idx_consignment_status` (`status`),
+  UNIQUE KEY `uq_consignment_delivery_code` (`delivery_code`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `consignment_delivery_items` (
@@ -198,7 +228,9 @@ CREATE TABLE `consignment_delivery_items` (
   `unit_cost_snapshot` decimal(15,2) NOT NULL DEFAULT 0,
   `distributor_price_snapshot` decimal(15,2) NOT NULL DEFAULT 0,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_consign_item_delivery` (`delivery_id`),
+  KEY `idx_consign_item_product` (`product_id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `consignment_delivery_print_logs` (
@@ -207,7 +239,9 @@ CREATE TABLE `consignment_delivery_print_logs` (
   `distributor_id` bigint NOT NULL,
   `user_id` bigint NULL,
   `printed_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_consignment_print_delivery` (`delivery_id`, `printed_at`),
+  KEY `idx_consignment_print_distributor` (`distributor_id`, `printed_at`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `distributor_consignment_return_request_items` (
@@ -220,7 +254,9 @@ CREATE TABLE `distributor_consignment_return_request_items` (
   `unit_cost_snapshot` decimal(15,2) NOT NULL DEFAULT 0,
   `distributor_price_snapshot` decimal(15,2) NOT NULL DEFAULT 0,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_consignment_return_item_product` (`product_id`),
+  UNIQUE KEY `uq_consignment_return_request_item` (`request_id`, `product_id`, `item_condition`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `distributor_consignment_return_requests` (
@@ -236,7 +272,10 @@ CREATE TABLE `distributor_consignment_return_requests` (
   `rejection_reason` varchar(1000) NULL,
   `posted_at` timestamp NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_consignment_return_distributor_status` (`distributor_id`, `status`, `request_date`),
+  KEY `idx_consignment_return_status_date` (`status`, `request_date`),
+  UNIQUE KEY `uq_consignment_return_request_code` (`request_code`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `distributor_payment_allocations` (
@@ -245,7 +284,9 @@ CREATE TABLE `distributor_payment_allocations` (
   `sales_report_id` bigint NOT NULL,
   `allocated_amount` decimal(18,2) NOT NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_dist_payment_alloc_payment` (`payment_submission_id`),
+  KEY `idx_dist_payment_alloc_report` (`sales_report_id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `distributor_payment_submissions` (
@@ -265,7 +306,9 @@ CREATE TABLE `distributor_payment_submissions` (
   `rejection_reason` text NULL,
   `journal_entry_id` bigint NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_distributor_payment_status` (`distributor_id`, `status`, `payment_date`),
+  UNIQUE KEY `uq_distributor_payment_code` (`submission_code`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `distributor_sales_report_items` (
@@ -280,7 +323,9 @@ CREATE TABLE `distributor_sales_report_items` (
   `cost_total` decimal(18,2) NOT NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `sales_moq_snapshot` decimal(18,3) NOT NULL DEFAULT 1,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_sales_report_item_product` (`product_id`),
+  KEY `idx_sales_report_item_report` (`report_id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `distributor_sales_report_print_logs` (
@@ -289,7 +334,10 @@ CREATE TABLE `distributor_sales_report_print_logs` (
   `print_number` int NOT NULL,
   `user_id` bigint NULL,
   `printed_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_sales_report_print_report` (`report_id`, `printed_at`),
+  KEY `idx_sales_report_print_user` (`user_id`, `printed_at`),
+  UNIQUE KEY `uq_sales_report_print_number` (`report_id`, `print_number`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `distributor_sales_reports` (
@@ -310,7 +358,9 @@ CREATE TABLE `distributor_sales_reports` (
   `print_requested_by_user_id` bigint NULL,
   `print_request_count` int NOT NULL DEFAULT 0,
   `due_date` date NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_distributor_report_status` (`distributor_id`, `status`, `report_date`),
+  UNIQUE KEY `uq_distributor_report_code` (`report_code`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `distributor_sales_return_items` (
@@ -326,7 +376,10 @@ CREATE TABLE `distributor_sales_return_items` (
   `refund_total` decimal(18,2) NOT NULL,
   `cost_total` decimal(18,2) NOT NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_distributor_return_item_report` (`sales_report_id`),
+  KEY `idx_distributor_return_item_report_item` (`sales_report_item_id`),
+  KEY `idx_distributor_return_item_return` (`distributor_sales_return_id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `distributor_sales_returns` (
@@ -340,7 +393,10 @@ CREATE TABLE `distributor_sales_returns` (
   `status` varchar(20) NULL DEFAULT 'POSTED',
   `notes` varchar(500) NULL,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_distributor_sales_return_date` (`return_date`),
+  KEY `idx_distributor_sales_return_report` (`sales_report_id`),
+  UNIQUE KEY `uq_distributor_sales_return_code` (`return_code`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `distributor_shortage_claim_items` (
@@ -354,7 +410,9 @@ CREATE TABLE `distributor_shortage_claim_items` (
   `charge_amount` decimal(15,2) NOT NULL DEFAULT 0,
   `decision_note` varchar(1000) NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_shortage_claim_item_claim` (`claim_id`),
+  KEY `idx_shortage_claim_item_product` (`product_id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `distributor_shortage_claims` (
@@ -374,7 +432,10 @@ CREATE TABLE `distributor_shortage_claims` (
   `settlement_status` varchar(20) NOT NULL DEFAULT 'UNSETTLED',
   `settled_amount` decimal(15,2) NOT NULL DEFAULT 0,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_shortage_claim_delivery` (`delivery_id`, `status`),
+  KEY `idx_shortage_claim_distributor_status` (`distributor_id`, `status`, `claim_date`),
+  UNIQUE KEY `uq_shortage_claim_code` (`claim_code`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `distributors` (
@@ -385,7 +446,8 @@ CREATE TABLE `distributors` (
   `address` text NULL,
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `distributor_code` (`distributor_code`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `expenses` (
@@ -402,7 +464,8 @@ CREATE TABLE `expenses` (
   `cancelled_at` timestamp NULL,
   `cancelled_by_user_id` bigint NULL,
   `cancellation_reason` text NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `expense_code` (`expense_code`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `inventory_adjustment_items` (
@@ -415,7 +478,9 @@ CREATE TABLE `inventory_adjustment_items` (
   `unit_cost` decimal(15,2) NOT NULL DEFAULT 0,
   `line_total` decimal(18,2) NOT NULL DEFAULT 0,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_inventory_adjustment_item_product` (`product_id`),
+  UNIQUE KEY `uq_inventory_adjustment_product` (`adjustment_id`, `product_id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `journal_entries` (
@@ -428,7 +493,10 @@ CREATE TABLE `journal_entries` (
   `status` varchar(20) NOT NULL DEFAULT 'POSTED',
   `created_by_user_id` bigint NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_journal_date` (`journal_date`),
+  KEY `idx_journal_source` (`source_type`, `source_id`),
+  UNIQUE KEY `uq_journal_code` (`journal_code`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `journal_lines` (
@@ -439,7 +507,9 @@ CREATE TABLE `journal_lines` (
   `credit` decimal(18,2) NOT NULL DEFAULT 0,
   `description` varchar(255) NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_journal_account` (`account_id`),
+  KEY `idx_journal_entry` (`journal_entry_id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `opening_balance_batches` (
@@ -454,7 +524,12 @@ CREATE TABLE `opening_balance_batches` (
   `status` varchar(20) NOT NULL DEFAULT 'POSTED',
   `created_by_user_id` bigint NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_opening_balance_batches_date` (`balance_date`),
+  UNIQUE KEY `uq_opening_balance_batch_code` (`batch_code`),
+  UNIQUE KEY `uq_opening_balance_cash_account` (`cash_account_id`),
+  UNIQUE KEY `uq_opening_balance_journal` (`journal_entry_id`),
+  UNIQUE KEY `uq_opening_balance_ledger_account` (`ledger_account_id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `opening_balances` (
@@ -467,7 +542,10 @@ CREATE TABLE `opening_balances` (
   `batch_id` bigint NULL,
   `journal_entry_id` bigint NULL,
   `created_by_user_id` bigint NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_opening_account` (`account_id`),
+  KEY `idx_opening_balances_journal` (`journal_entry_id`),
+  UNIQUE KEY `uq_opening_balance_batch_account` (`batch_id`, `account_id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `owner_setup_guard` (
@@ -488,7 +566,9 @@ CREATE TABLE `product_price_history` (
   `source` varchar(30) NOT NULL DEFAULT 'MANUAL',
   `changed_by_user_id` bigint NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_product_price_history_product_date` (`product_id`, `effective_date`),
+  KEY `idx_product_price_history_source` (`source`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `products` (
@@ -506,7 +586,10 @@ CREATE TABLE `products` (
   `average_cost` decimal(15,2) NOT NULL DEFAULT 0,
   `min_stock` decimal(15,3) NOT NULL DEFAULT 0,
   `sales_moq` decimal(18,3) NOT NULL DEFAULT 1,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `fk_products_supplier` (`supplier_id`),
+  UNIQUE KEY `sku` (`sku`),
+  CONSTRAINT `fk_products_supplier` FOREIGN KEY (`supplier_id`) REFERENCES `suppliers` (`id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `purchase_items` (
@@ -517,7 +600,11 @@ CREATE TABLE `purchase_items` (
   `quantity` decimal(15,3) NOT NULL,
   `unit_cost` decimal(15,2) NOT NULL,
   `line_total` decimal(15,2) NOT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_purchase_item_header` (`purchase_id`),
+  KEY `idx_purchase_item_product` (`product_id`),
+  CONSTRAINT `fk_purchase_item_header` FOREIGN KEY (`purchase_id`) REFERENCES `purchases` (`id`),
+  CONSTRAINT `fk_purchase_item_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `purchase_return_items` (
@@ -530,7 +617,9 @@ CREATE TABLE `purchase_return_items` (
   `unit_cost` decimal(15,2) NOT NULL,
   `line_total` decimal(18,2) NOT NULL,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_purchase_return_item_purchase_item` (`purchase_item_id`),
+  KEY `idx_purchase_return_item_return` (`purchase_return_id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `purchase_returns` (
@@ -544,7 +633,10 @@ CREATE TABLE `purchase_returns` (
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `payable_offset_amount` decimal(18,2) NOT NULL DEFAULT 0,
   `supplier_credit_amount` decimal(18,2) NOT NULL DEFAULT 0,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_purchase_return_date` (`return_date`),
+  KEY `idx_purchase_return_purchase` (`purchase_id`),
+  UNIQUE KEY `uq_purchase_return_code` (`return_code`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `purchases` (
@@ -567,7 +659,10 @@ CREATE TABLE `purchases` (
   `cancelled_by_user_id` bigint NULL,
   `cancellation_reason` text NULL,
   `cash_account_id` bigint NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_purchase_supplier` (`supplier_id`),
+  UNIQUE KEY `purchase_code` (`purchase_code`),
+  CONSTRAINT `fk_purchase_supplier` FOREIGN KEY (`supplier_id`) REFERENCES `suppliers` (`id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `retail_sale_items` (
@@ -583,7 +678,9 @@ CREATE TABLE `retail_sale_items` (
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `price_override_reason` varchar(500) NULL,
   `sku_snapshot` varchar(50) NOT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_retail_sale_item_product` (`product_id`),
+  KEY `idx_retail_sale_item_sale` (`sale_id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `retail_sale_print_logs` (
@@ -591,7 +688,9 @@ CREATE TABLE `retail_sale_print_logs` (
   `sale_id` bigint NOT NULL,
   `user_id` bigint NULL,
   `printed_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_retail_receipt_print_sale` (`sale_id`, `printed_at`),
+  KEY `idx_retail_receipt_print_user` (`user_id`, `printed_at`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `retail_sale_return_items` (
@@ -606,7 +705,9 @@ CREATE TABLE `retail_sale_return_items` (
   `refund_total` decimal(18,2) NOT NULL,
   `cost_total` decimal(18,2) NOT NULL,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_retail_sale_return_item_return` (`retail_sale_return_id`),
+  KEY `idx_retail_sale_return_item_sale_item` (`retail_sale_item_id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `retail_sale_returns` (
@@ -619,7 +720,10 @@ CREATE TABLE `retail_sale_returns` (
   `status` varchar(20) NULL DEFAULT 'POSTED',
   `notes` varchar(500) NULL,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_retail_sale_return_date` (`return_date`),
+  KEY `idx_retail_sale_return_sale` (`retail_sale_id`),
+  UNIQUE KEY `uq_retail_sale_return_code` (`return_code`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `retail_sales` (
@@ -633,7 +737,10 @@ CREATE TABLE `retail_sales` (
   `journal_entry_id` bigint NULL,
   `created_by_user_id` bigint NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_retail_sale_date` (`sale_date`),
+  KEY `idx_retail_sale_status` (`status`),
+  UNIQUE KEY `uq_retail_sale_code` (`sale_code`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `stock_locations` (
@@ -644,7 +751,10 @@ CREATE TABLE `stock_locations` (
   `distributor_id` bigint NULL,
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `fk_location_distributor` (`distributor_id`),
+  UNIQUE KEY `location_code` (`location_code`),
+  CONSTRAINT `fk_location_distributor` FOREIGN KEY (`distributor_id`) REFERENCES `distributors` (`id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `stock_movements` (
@@ -662,7 +772,14 @@ CREATE TABLE `stock_movements` (
   `created_by` varchar(100) NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `created_by_user_id` bigint NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `fk_movement_from` (`from_location_id`),
+  KEY `fk_movement_product` (`product_id`),
+  KEY `fk_movement_to` (`to_location_id`),
+  UNIQUE KEY `movement_code` (`movement_code`),
+  CONSTRAINT `fk_movement_from` FOREIGN KEY (`from_location_id`) REFERENCES `stock_locations` (`id`),
+  CONSTRAINT `fk_movement_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`),
+  CONSTRAINT `fk_movement_to` FOREIGN KEY (`to_location_id`) REFERENCES `stock_locations` (`id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `supplier_credit_notes` (
@@ -674,7 +791,10 @@ CREATE TABLE `supplier_credit_notes` (
   `remaining_amount` decimal(18,2) NOT NULL,
   `status` varchar(20) NOT NULL DEFAULT 'OPEN',
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_supplier_credit_supplier_status` (`supplier_id`, `status`),
+  UNIQUE KEY `uq_supplier_credit_code` (`credit_code`),
+  UNIQUE KEY `uq_supplier_credit_return` (`purchase_return_id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `supplier_credit_settlements` (
@@ -691,7 +811,12 @@ CREATE TABLE `supplier_credit_settlements` (
   `journal_entry_id` bigint NULL,
   `created_by_user_id` bigint NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_supplier_credit_settlement_date` (`settlement_date`),
+  KEY `idx_supplier_credit_settlement_note` (`credit_note_id`),
+  KEY `idx_supplier_credit_settlement_purchase` (`purchase_id`),
+  UNIQUE KEY `uq_supplier_credit_settlement_code` (`settlement_code`),
+  UNIQUE KEY `uq_supplier_credit_settlement_journal` (`journal_entry_id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `supplier_payment_allocations` (
@@ -700,7 +825,11 @@ CREATE TABLE `supplier_payment_allocations` (
   `purchase_id` bigint NOT NULL,
   `allocated_amount` decimal(15,2) NOT NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_allocation_payment` (`supplier_payment_id`),
+  KEY `idx_allocation_purchase` (`purchase_id`),
+  CONSTRAINT `fk_allocation_payment` FOREIGN KEY (`supplier_payment_id`) REFERENCES `supplier_payments` (`id`),
+  CONSTRAINT `fk_allocation_purchase` FOREIGN KEY (`purchase_id`) REFERENCES `purchases` (`id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `supplier_payments` (
@@ -718,7 +847,11 @@ CREATE TABLE `supplier_payments` (
   `cancelled_at` timestamp NULL,
   `cancelled_by_user_id` bigint NULL,
   `cancellation_reason` text NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `fk_supplier_payment_supplier` (`supplier_id`),
+  KEY `idx_supplier_payments_cash_account_id` (`cash_account_id`),
+  UNIQUE KEY `payment_code` (`payment_code`),
+  CONSTRAINT `fk_supplier_payment_supplier` FOREIGN KEY (`supplier_id`) REFERENCES `suppliers` (`id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `suppliers` (
@@ -727,5 +860,10 @@ CREATE TABLE `suppliers` (
   `supplier_name` varchar(150) NOT NULL,
   `phone` varchar(30) NULL,
   `address` text NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `supplier_code` (`supplier_code`)
 ) ENGINE=InnoDB;
+
+
+-- NOTE: STATISTICS also returned three unique indexes for table `users` (users.uq_users_distributor_id, users.uq_users_single_distributor_login, users.uq_users_username).
+-- The earlier COLUMNS export did not contain a `users` table definition, so its columns/table DDL are intentionally not fabricated here.
