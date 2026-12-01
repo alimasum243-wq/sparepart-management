@@ -11,10 +11,13 @@ The root build installs the locked server and client dependencies sequentially, 
 - Server: `npm prune --omit=dev` keeps only runtime dependencies.
 - Client: `client/node_modules` is removed because production serves the compiled static files in `client/dist`; it is not needed at runtime.
 - The compiled outputs `server/dist` and `client/dist` must remain available to the running service.
+- Vite production source maps are disabled to reduce generated artifact size.
 
 The `build:artifacts` script is used by GitHub Actions after dependencies have been installed. Enzonic should continue using the root `npm run build` command so its build environment installs dependencies itself. Do not change Enzonic's start command.
 
-GitHub Actions performs the server tests and compiles both apps on pull requests and pushes to main. The former duplicate build workflow has been consolidated into one CI workflow. Build dependencies are installed sequentially to avoid unnecessary peak memory use.
+GitHub Actions runs server tests and compiles both apps on pull requests and pushes to main. Documentation-only changes (`docs/**`, Markdown files and `AGENTS.md`) are excluded by workflow path filters; mixed changes that include application/code files still run CI.
+
+**Important deployment distinction:** this repository controls GitHub Actions CI only. Enzonic's own Git-connected auto-deploy trigger is configured in the Enzonic dashboard, not in this repository's workflow. The repository cannot guarantee that documentation-only commits will avoid an Enzonic deployment. If the Enzonic project supports path-based deploy exclusions, configure the same documentation patterns there; otherwise use a deployment branch/manual promotion policy. Verify the setting in Enzonic before assuming deploy quota is protected.
 
 The Express server serves `client/dist` and the API from the same origin.
 

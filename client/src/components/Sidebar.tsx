@@ -1,0 +1,31 @@
+
+import { LayoutDashboard, Package, ShoppingCart, Truck, ReceiptText, Wallet, Users, BarChart3, X, ShieldCheck, ChevronRight, ChevronDown, ClipboardList, History, RotateCcw } from 'lucide-react'
+
+const navGroups = [
+  {label:'Barang & Stok',items:[{label:'Produk & Persediaan',icon:Package},{label:'Kartu Stok',icon:ClipboardList},{label:'Histori Harga',icon:History},{label:'Stock Opname & Adjustment',icon:ClipboardList}]},
+  {label:'Pembelian',items:[{label:'Pembelian',icon:ShoppingCart},{label:'Retur Barang',icon:RotateCcw}]},
+  {label:'Sales',items:[{label:'Gudang Sales',icon:Truck},{label:'Retur Titipan',icon:RotateCcw},{label:'Penjualan',icon:ReceiptText},{label:'Aging Piutang',icon:BarChart3},{label:'Retur Pemasok',icon:Users},{label:'Klaim Kekurangan',icon:ClipboardList},{label:'Audit Kanal Penjualan',icon:BarChart3}]},
+  {label:'Penjualan Eceran',items:[{label:'Kasir Retail',icon:ReceiptText}]},
+  {label:'Keuangan',items:[{label:'Kas & Pengeluaran',icon:Wallet},{label:'Kas, Modal & Transfer',icon:Wallet},{label:'Rekonsiliasi Kas',icon:ClipboardList},{label:'Rekonsiliasi Bank',icon:Wallet}]},
+  {label:'Laporan',items:[{label:'Histori Transaksi',icon:History},{label:'Laporan',icon:BarChart3},{label:'Neraca',icon:BarChart3},{label:'Kontribusi Investor',icon:BarChart3}]},
+  {label:'Administrasi',items:[{label:'COA & Jurnal',icon:ClipboardList}]}
+]
+
+type Props = {
+  active:string; setActive:(value:string)=>void; menuOpen:boolean; setMenuOpen:(value:boolean)=>void;
+  expandedGroup:string; setExpandedGroup:(value:string)=>void;
+  pendingCounts:{sales:number;payments:number;claims:number}
+}
+export default function Sidebar({active,setActive,menuOpen,setMenuOpen,expandedGroup,setExpandedGroup,pendingCounts}:Props) {
+ return <>
+  <aside className={`sidebar ${menuOpen?'open':''}`}><div className="brand"><img className="sidebar-brand-logo" src="/brand/sparepart-enzonic.png" alt="Sparepart Enzonic" /><button className="mobile-close" onClick={()=>setMenuOpen(false)} aria-label="Tutup menu"><X size={20}/></button></div>
+   <div className="nav-caption">MENU UTAMA</div><nav className="nav-groups">
+    <button className={`nav-item nav-dashboard ${active==='Dashboard'?'selected':''}`} onClick={()=>{setActive('Dashboard');setMenuOpen(false)}}><LayoutDashboard size={18}/><span>Dashboard</span>{active==='Dashboard'&&<ChevronRight size={16} className="nav-arrow"/>}</button>
+    {navGroups.map(group=>{const open=expandedGroup===group.label;return <section className="nav-group" key={group.label}><button className={`nav-group-toggle ${group.items.some(item=>item.label===active)?'group-active':''}`} aria-expanded={open} onClick={()=>setExpandedGroup(open?'':group.label)}><span>{group.label}</span><ChevronDown size={15} className={open?'group-chevron expanded':'group-chevron'}/></button>{open&&<div className="nav-group-items">{group.items.map(item=>{const Icon=item.icon;return <button key={item.label} className={`nav-item ${active===item.label?'selected':''}`} onClick={()=>{setActive(item.label);setMenuOpen(false)}}><Icon size={17}/><span>{item.label}</span>{item.label==='Penjualan'&&pendingCounts.sales>0&&<span className="nav-badge">{pendingCounts.sales}</span>}{item.label==='Penjualan'&&pendingCounts.payments>0&&<span className="nav-badge payment-badge">{pendingCounts.payments}</span>}{item.label==='Klaim Kekurangan'&&pendingCounts.claims>0&&<span className="nav-badge">{pendingCounts.claims}</span>}{active===item.label&&<ChevronRight size={15} className="nav-arrow"/>}</button>})}</div>}</section>})}
+   </nav>
+   <div className="sidebar-bottom"><ShieldCheck size={16}/><span>Masuk sebagai pemilik</span></div>
+  </aside>
+  {menuOpen&&<button className="scrim" onClick={()=>setMenuOpen(false)} aria-label="Tutup navigasi"/>}
+ </>
+}
+
