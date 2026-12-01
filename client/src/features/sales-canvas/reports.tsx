@@ -4,11 +4,11 @@ import {
   Menu, X, ShieldCheck, Database, ChevronRight, ChevronDown, ClipboardList, Plus, Trash2,
   RefreshCw, Save, AlertCircle, CheckCircle2, LogOut, Pencil, Power, RotateCcw, History,
   Download, Eye, EyeOff, Search, Printer, FileText, Check, XCircle, Calendar, ArrowDown,
-  ArrowUp, Banknote, CircleDollarSign, Clock, User, UserRound, Settings, AlertTriangle
+  ArrowUp, Banknote, CircleDollarSign, Clock, UserRound, Settings, AlertTriangle
 } from 'lucide-react'
-import { request } from '../../services/api.js'
+import { API, request } from '../../services/api.js'
 import { today, money, csvCell, downloadCsv, escapeHtml, printHtml, datetimeLocalNow, datetimeLocalToUtcSql, displayUtcSqlDateTime } from '../../services/formatters.js'
-import type { User as AppUser, Product, Item, Options } from '../../services/types.js'
+import type { User, Supplier, Product, Location, Item, Options } from '../../services/types.js'
 
 export function ChannelAudit({token}:{token:string}){
  const [from,setFrom]=useState(()=>new Date(new Date().getFullYear(),new Date().getMonth(),1).toLocaleDateString('en-CA')),[to,setTo]=useState(today()),[zone,setZone]=useState(''),[data,setData]=useState<any|null>(null),[remittance,setRemittance]=useState<any|null>(null),[cashSources,setCashSources]=useState<any|null>(null),[costRows,setCostRows]=useState<any[]>([]),[stockAudit,setStockAudit]=useState<any[]>([]),[costExpenseId,setCostExpenseId]=useState(''),[costChannel,setCostChannel]=useState('RETAIL'),[costAmount,setCostAmount]=useState(''),[costNote,setCostNote]=useState(''),[costBusy,setCostBusy]=useState(false),[settings,setSettings]=useState<any>({retail_drop_threshold_percent:20,sales_rise_threshold_percent:20,rapid_sales_note_minutes:10}),[settingsBusy,setSettingsBusy]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState('');
