@@ -1,6 +1,6 @@
 -- TiDB Cloud production schema reference; exports supplied 2026-12-02.
 -- User identifies the column snapshot as production after migration 029.
--- 52 tables / 500 columns from INFORMATION_SCHEMA.COLUMNS.
+-- 53 tables / 510 columns from INFORMATION_SCHEMA.COLUMNS.
 -- Secondary and unique indexes are reconstructed from INFORMATION_SCHEMA.STATISTICS.
 -- 11 foreign-key constraints are reconstructed from the supplied KEY_COLUMN_USAGE rows.
 -- STATISTICS also lists three indexes for users, but users was absent from the COLUMNS
@@ -866,6 +866,19 @@ CREATE TABLE `suppliers` (
   UNIQUE KEY `supplier_code` (`supplier_code`)
 ) ENGINE=InnoDB;
 
-
--- NOTE: STATISTICS also returned three unique indexes for table `users` (users.uq_users_distributor_id, users.uq_users_single_distributor_login, users.uq_users_username).
--- The earlier COLUMNS export did not contain a `users` table definition, so its columns/table DDL are intentionally not fabricated here.
+CREATE TABLE `users` (
+  `id` bigint NOT NULL,
+  `username` varchar(100) NOT NULL,
+  `full_name` varchar(150) NOT NULL,
+  `role` varchar(30) NOT NULL DEFAULT 'STAFF',
+  `password_hash` varchar(255) NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `distributor_id` bigint NULL,
+  `email` varchar(190) NULL,
+  `phone` varchar(50) NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_users_distributor_id` (`distributor_id`),
+  UNIQUE KEY `uq_users_single_distributor_login` (`distributor_id`),
+  UNIQUE KEY `uq_users_username` (`username`)
+) ENGINE=InnoDB;
