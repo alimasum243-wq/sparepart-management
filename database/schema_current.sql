@@ -1,11 +1,13 @@
--- TiDB Cloud production column snapshot; export supplied 2026-12-02.
--- User identifies source as actual production schema after migration 029.
+-- TiDB Cloud production schema reference; exports supplied 2026-12-02.
+-- User identifies the column snapshot as production after migration 029.
 -- 52 tables / 500 columns from INFORMATION_SCHEMA.COLUMNS.
--- This DDL preserves columns, types, nullability, defaults and primary keys.
--- COLUMN_KEY UNI/MUL is not reconstructed here because COLUMNS does not expose
--- composite index membership/order. AUTO_INCREMENT, foreign keys, CHECKs,
--- generated expressions, collations and table options are also not provided.
--- This is a reference snapshot, NOT a safe migration or a complete mysqldump.
+-- Secondary and unique indexes are reconstructed from INFORMATION_SCHEMA.STATISTICS.
+-- 11 foreign-key constraints are reconstructed from the supplied KEY_COLUMN_USAGE rows.
+-- STATISTICS also lists three indexes for users, but users was absent from the COLUMNS
+-- export; its table definition and indexes are therefore not fabricated in this file.
+-- AUTO_INCREMENT, CHECKs, generated expressions, collations and table options are not
+-- available from these exports. This is a reference snapshot, NOT a safe migration
+-- or a complete mysqldump.
 --
 -- SaaS tenant_id candidates (future; NOT present today):
 -- business: users, distributors, suppliers, products, stock_locations,
