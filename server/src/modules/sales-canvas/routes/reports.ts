@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import * as shared from '../sales-canvas/shared.js';
-import type { AuthedRequest, Identity } from '../sales-canvas/shared.js';
-import { authMiddleware, ownerMiddleware, distributor } from '../../middleware/auth.js';
-import { pool } from '../../db.js';
-import { validBankBalanceSequence } from '../../audit-gap-simulation.js';
-import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, netChannelAuditMetrics, auditPercentageChange, possibleCannibalizationSignal, detectLappingRiskFlags, channelNetContribution, channelCostAllocationWithinSource, salesQuantityMeetsMoq, expectedPhysicalStockAfterPendingReports, stockOpnameVariance, salesPriceFromStockSnapshots, validUnitCost, validShortageClaimQty, rapidPrintWithinThreshold, validConsignmentReturnLine, consignmentReturnQtyWithinAvailable, safeOperationalMessage, locationAverageUnitCost, cashAccountSourceAllows, validCashLedgerAccount } from '../../validation.js';
+import * as shared from '../shared.js';
+import type { AuthedRequest, Identity } from '../shared.js';
+import { authMiddleware, ownerMiddleware, distributor } from '../../../middleware/auth.js';
+import { pool } from '../../../db.js';
+import { validBankBalanceSequence } from '../../../audit-gap-simulation.js';
+import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, netChannelAuditMetrics, auditPercentageChange, possibleCannibalizationSignal, detectLappingRiskFlags, channelNetContribution, channelCostAllocationWithinSource, salesQuantityMeetsMoq, expectedPhysicalStockAfterPendingReports, stockOpnameVariance, salesPriceFromStockSnapshots, validUnitCost, validShortageClaimQty, rapidPrintWithinThreshold, validConsignmentReturnLine, consignmentReturnQtyWithinAvailable, safeOperationalMessage, locationAverageUnitCost, cashAccountSourceAllows, validCashLedgerAccount } from '../../../validation.js';
 import { createHash, randomBytes } from 'node:crypto';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
