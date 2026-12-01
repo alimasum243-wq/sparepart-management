@@ -18,6 +18,8 @@ router.post('/auth/owner-setup', async (req,res) => {
   const conn=await pool.getConnection();
   try {
     await conn.beginTransaction();
+    const [tenantRows]=await conn.execute<RowDataPacket[]>(`SELECT id FROM tenants WHERE id=1 AND status='ACTIVE' FOR UPDATE`);
+    if(!tenantRows.length) throw new Error('Tenant utama belum tersedia atau tidak aktif. Periksa migration 030.');
     const [guard]=await conn.execute<RowDataPacket[]>(`SELECT id FROM owner_setup_guard WHERE id=1 FOR UPDATE`);
     if(!guard.length) throw new Error('Tabel pengaman setup pemilik belum siap. Jalankan migration 007.');
     const [existing] = await conn.execute<RowDataPacket[]>(`SELECT id FROM users WHERE tenant_id=1 AND password_hash IS NOT NULL LIMIT 1`);
@@ -38,7 +40,10 @@ router.post('/auth/login', async (req,res) => {
   if (!identifier || !password || identifier.length>190 || password.length>128) return res.status(400).json({ok:false,message:'Identitas login atau password tidak valid.'});
   try {
     const normalizedEmail = identifier.toLowerCase();
-    const [rows] = await pool.execute<RowDataPacket[]>(`SELECT id,tenant_id,username,full_name,role,distributor_id,password_hash,is_active FROM users WHERE username=? OR LOWER(email)=? OR phone=? LIMIT 2`,[identifier,normalizedEmail,identifier]);
+    const [rows] = await pool.execute<RowDataPacket[]>(`SELECT u.id,u.tenant_id,u.username,u.full_name,u.role,u.distributor_id,u.password_hash,u.is_active
+      FROM users u JOIN tenants t ON t.id=u.tenant_id AND t.status='ACTIVE'
+      WHERE (u.username=? OR LOWER(u.email)=? OR u.phone=?) AND (t.expires_at IS NULL OR t.expires_at>CURRENT_TIMESTAMP)
+      LIMIT 2`,[identifier,normalizedEmail,identifier]);
     const user = rows.length===1 ? rows[0] : null;
     if (!user || !user.is_active || !user.password_hash || !verifyPassword(password,String(user.password_hash))) return res.status(401).json({ok:false,message:rows.length>1?'Identitas login tidak unik. Hubungi administrator.':'Identitas atau password salah.'});
     if (!secret) return res.status(503).json({ok:false,message:'Server belum mengatur AUTH_TOKEN_SECRET.'});
