@@ -33,10 +33,23 @@ test("rejects missing or invalid authenticated tenant context", () => {
   for (const input of [
     { tenantId: 7 },
     { identity: { tenantId: 0 }, tenantId: 0 },
-    { identity: { tenantId: Number.NaN }, tenantId: Number.NaN }
+    { identity: { tenantId: -1 }, tenantId: -1 },
+    { identity: { tenantId: Number.NaN }, tenantId: Number.NaN },
+    { identity: { tenantId: Number.POSITIVE_INFINITY }, tenantId: Number.POSITIVE_INFINITY },
+    { identity: { tenantId: Number.MAX_SAFE_INTEGER + 1 }, tenantId: Number.MAX_SAFE_INTEGER + 1 }
   ]) {
     const result = invoke(input);
     assert.equal(result.nextCalled, false);
     assert.equal(result.statusCode, 401);
   }
+});
+
+test("does not trust a client-supplied tenant header over authenticated identity", () => {
+  const result = invoke({
+    identity: { tenantId: 7 },
+    tenantId: 7,
+    headers: { "x-tenant-id": "8" }
+  });
+  assert.equal(result.nextCalled, true);
+  assert.equal(result.req.tenantId, 7);
 });
