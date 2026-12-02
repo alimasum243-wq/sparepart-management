@@ -14,7 +14,7 @@
     "typecheck": "npm run typecheck --prefix server && npm run typecheck --prefix client",
     "format:write": "npx --yes prettier@3.5.3 --write server/src/modules/accounting/cash.ts server/src/modules/accounting/retail-sales.ts client/src/features/accounting/index.tsx client/src/features/sales-canvas/portal.tsx client/src/style.css",
     "format:check": "npx --yes prettier@3.5.3 --check server/src/modules/accounting/cash.ts server/src/modules/accounting/retail-sales.ts client/src/features/accounting/index.tsx client/src/features/sales-canvas/portal.tsx client/src/style.css",
-    "verify:fast": "npm run format:check && npm run typecheck && npm test --prefix server && npm run build:artifacts",
+    "verify:fast": "node --check server/scripts/migrate.mjs && node --check server/scripts/test-tenant-migrations.mjs && npm run format:check && npm run typecheck && npm test --prefix server && npm run build:artifacts",
     "verify:release": "npm run verify:fast && npm run test:e2e --prefix client"
   }
 }
