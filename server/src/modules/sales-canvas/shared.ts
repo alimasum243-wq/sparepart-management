@@ -75,7 +75,7 @@ export const authMiddleware = async (req:AuthedRequest,res:Response,next:NextFun
     if(!users.length||Number(users[0].is_active)!==1) return res.status(401).json({ok:false,message:'Akun tidak aktif atau tidak ditemukan. Silakan login kembali.'});
     const user=users[0],tenantId=Number(user.tenant_id);
     if(!Number.isSafeInteger(tenantId)||tenantId<=0) return res.status(401).json({ok:false,message:'Tenant akun tidak valid. Silakan hubungi administrator.'});
-    const [tenants]=await pool.execute<RowDataPacket[]>(`SELECT id FROM tenants WHERE id=? AND status='ACTIVE' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1`,[tenantId]);
+    const [tenants]=await pool.execute<RowDataPacket[]>(`SELECT id FROM tenants WHERE id=? AND status='ACTIVE' LIMIT 1`,[tenantId]);
     if(!tenants.length) return res.status(403).json({ok:false,message:'Tenant tidak aktif atau masa paket telah berakhir.'});
     const [sessions]=await pool.execute<RowDataPacket[]>(`SELECT session_id FROM auth_sessions WHERE session_id=? AND user_id=? AND tenant_id=? AND revoked_at IS NULL AND expires_at>CURRENT_TIMESTAMP LIMIT 1`,[sessionId,userId,tenantId]);
     if(!sessions.length) return res.status(401).json({ok:false,message:'Sesi telah berakhir atau dicabut. Silakan login kembali.'});
