@@ -5,33 +5,42 @@ import { fileURLToPath } from "node:url";
 import mysql from "mysql2/promise";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const host = process.env.TIDB_HOST || "127.0.0.1";
-const port = Number(process.env.TIDB_PORT || 4000);
-const user = process.env.TIDB_USER || "root";
-const password = process.env.TIDB_PASSWORD || "";
+const host = process.env.TEST_TIDB_HOST || process.env.TIDB_HOST;
+const port = Number(process.env.TEST_TIDB_PORT || process.env.TIDB_PORT || 4000);
+const user = process.env.TEST_TIDB_USER || process.env.TIDB_USER;
+const password = process.env.TEST_TIDB_PASSWORD ?? process.env.TIDB_PASSWORD;
 const database = "sparepart_tenant_migration_test";
+
+assert.ok(host, "TEST_TIDB_HOST is required.");
+assert.ok(user, "TEST_TIDB_USER is required.");
+assert.ok(password, "TEST_TIDB_PASSWORD is required.");
+assert.ok(Number.isInteger(port) && port > 0 && port <= 65535, "TEST_TIDB_PORT must be a valid TCP port.");
 
 async function connectWhenReady() {
   let lastError;
   for (let attempt = 0; attempt < 90; attempt += 1) {
     try {
-      return await mysql.createConnection({
-        host, port, user, password, connectTimeout: 3000, multipleStatements: true,
+      const connection = await mysql.createConnection({
+        host, port, user, password, database, connectTimeout: 5000, multipleStatements: true,
       });
+      const [rows] = await connection.query("SELECT DATABASE() AS database_name");
+      assert.equal(rows[0]?.database_name, database, "Refusing to run outside the isolated tenant test database.");
+      return connection;
     } catch (error) {
       lastError = error;
+      if (error?.code === "ERR_ASSERTION") throw error;
       await new Promise((resolve) => setTimeout(resolve, 2000));
     }
   }
-  throw new Error(`TiDB did not become ready: ${String(lastError)}`);
+  throw new Error(`Test TiDB did not become ready: ${String(lastError)}`);
 }
 
 function orderedSchemaStatements(schema) {
-  const tables = [...schema.matchAll(/CREATE TABLE `([^`]+)` \(([\s\S]*?)\) ENGINE=InnoDB[^;]*;/g)]
+  const tables = [...schema.matchAll(/CREATE TABLE `([^\`]+)` \\(([\\s\\S]*?)\\) ENGINE=InnoDB[^;]*;/g)]
     .map((match) => ({
       name: match[1],
       sql: match[0],
-      dependencies: [...match[2].matchAll(/REFERENCES `([^`]+)`/g)].map((item) => item[1]),
+      dependencies: [...match[2].matchAll(/REFERENCES `([^\`]+)`/g)].map((item) => item[1]),
     }));
   const pending = new Map(tables.map((table) => [
     table.name,
@@ -55,15 +64,8 @@ function orderedSchemaStatements(schema) {
   return ordered;
 }
 
-const admin = await connectWhenReady();
-let connection;
-try {
-  await admin.query(`CREATE DATABASE IF NOT EXISTS \`${database}\``);
-  connection = await mysql.createConnection({
-    host, port, user, password, database, connectTimeout: 5000, multipleStatements: true,
-  });
-
-  const schema = await readFile(path.join(root, "database/schema_current.sql"), "utf8");
+const connection = await connectWhenReady();
+try {  const schema = await readFile(path.join(root, "database/schema_current.sql"), "utf8");
   const operationsSource = await readFile(
     path.join(root, "server/src/modules/sales-canvas/routes/operations.ts"),
     "utf8",
@@ -334,6 +336,5 @@ try {
   console.log("PASS: all 43 tenant-scoped unique indexes exist; obsolete global unique indexes are absent.");
   console.log("PASS: tenant audit settings were provisioned for the existing tenant.");
 } finally {
-  if (connection) await connection.end();
-  await admin.end();
+  await connection.end();
 }
