@@ -33,8 +33,10 @@ npm run db:migrate -- apply
 2. Cocokkan struktur produksi dengan hasil migrasi historis satu per satu (minimal `SHOW CREATE TABLE`, kolom, indeks, dan objek terkait). Periksa juga migrasi yang pernah dijalankan manual.
 3. Pastikan tidak ada migrasi lama yang belum diterapkan atau perubahan manual yang belum tercermin di repository.
 4. Jalankan `status` terlebih dahulu. Baseline tidak boleh dijalankan hanya karena nomor migrasi sudah ada di GitHub.
-5. Hanya setelah Owner menyetujui bahwa skema produksi sesuai, jalankan perintah baseline. Perintah baseline tidak menjalankan SQL historis; ia hanya mencatat nama dan checksum file ke ledger.
-6. Periksa ulang `status` setelah baseline.
+5. Baseline harus menyebutkan nama file secara eksplisit. Jalankan hanya untuk file yang seluruh efeknya sudah diverifikasi di database. Jangan memakai daftar otomatis berdasarkan nomor.
+6. `008_inventory_adjustments.sql` diketahui belum sepenuhnya tercermin di produksi karena tabel induk `inventory_adjustments` pernah ditemukan tidak ada. Jangan baseline file 008 sebelum seluruh efeknya direkonsiliasi. Migration 031 yang membuat tabel tersebut tetap perlu review dan persetujuan tersendiri.
+7. Migration 031 belum boleh dicatat sebagai baseline karena belum dijalankan di produksi.
+8. Periksa ulang `status` setelah setiap batch baseline.
 
 Jangan menjalankan baseline pada produksi sebelum audit skema dan persetujuan Owner. Tool tidak dapat menyimpulkan bahwa migrasi historis benar-benar pernah diterapkan hanya dari keberadaan file.
 
@@ -55,4 +57,4 @@ DDL TiDB dapat melakukan commit secara otomatis dan sebagian perubahan dapat tet
 
 ## Ruang lingkup saat ini
 
-Folder `database/migrations/` berisi artefak SQL historis terpisah (termasuk `002_distributor_accounting_foundation.sql`) yang tidak otomatis dijalankan atau dimasukkan ke baseline. Status penerapannya harus direkonsiliasi terpisah sebelum dianggap tercakup ledger.\n\nPerubahan ini menyiapkan tata kelola dan alat pencatatan. Ia tidak menjalankan migrasi `030` atau `031`, tidak mengubah database produksi, tidak melakukan deploy, dan tidak membuktikan bahwa skema produksi sudah sinkron. Migrasi `031` tetap memerlukan audit TiDB dan persetujuan Owner tersendiri.
+Folder `database/migrations/` berisi artefak SQL historis terpisah (termasuk `002_distributor_accounting_foundation.sql`) yang tidak otomatis dijalankan atau dimasukkan ke baseline. Status penerapannya harus direkonsiliasi terpisah sebelum dianggap tercakup ledger.
