@@ -365,7 +365,7 @@ router.post("/api/opening-balances", async (req, res) => {
 
     await assertAccountingPeriodOpen(conn, date, tenantId);
     const [cash] = await conn.execute<RowDataPacket[]>(
-      `SELECT ca.id,ca.account_name,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.is_active=1 WHERE ca.id=? AND ca.tenant_id=? AND ca.is_active=1 FOR UPDATE`,
+      `SELECT ca.id,ca.account_name,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.tenant_id=ca.tenant_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.tenant_id=ca.tenant_id AND fallback.is_active=1 WHERE ca.id=? AND ca.tenant_id=? AND ca.is_active=1 FOR UPDATE`,
       [cashAccountId, tenantId],
     );
     if (!cash.length) throw new Error("Akun kas/bank tidak aktif atau tidak ditemukan.");
