@@ -9,9 +9,8 @@ export { assertFeatureForPlan, assertMonthlyTransactionQuota, assertUserQuota } 
 export type { PlanFeature, PlanTier } from "./plan-rules.js";
 
 async function loadActivePlan(conn: PoolConnection, tenantId: number): Promise<PlanTier> {
-  const [rows] = await conn.execute<RowDataPacket[]>(`SELECT plan_tier,status,expires_at FROM tenants WHERE id=? FOR UPDATE`, [tenantId]);
+  const [rows] = await conn.execute<RowDataPacket[]>(`SELECT plan_tier,status FROM tenants WHERE id=? FOR UPDATE`, [tenantId]);
   if (!rows.length || String(rows[0].status) !== "ACTIVE") throw new PlanGuardError("Tenant tidak ditemukan atau tidak aktif.");
-  if (rows[0].expires_at && new Date(rows[0].expires_at).getTime() < Date.now()) throw new PlanGuardError("Masa aktif paket tenant telah berakhir.");
   const plan = String(rows[0].plan_tier) as PlanTier;
   if (!isPlanTier(plan)) throw new PlanGuardError("Paket tenant tidak dikenal.");
   return plan;
@@ -75,14 +74,11 @@ export function tenantFeatureMiddleware(feature: PlanFeature): RequestHandler {
     if (!tenantId) return res.status(401).json({ ok: false, message: "Konteks tenant belum tervalidasi." });
     try {
       const [rows] = await pool.execute<RowDataPacket[]>(
-        `SELECT plan_tier,status,expires_at FROM tenants WHERE id=?`,
+        `SELECT plan_tier,status FROM tenants WHERE id=?`,
         [tenantId]
       );
       if (!rows.length || String(rows[0].status) !== "ACTIVE") {
         return res.status(403).json({ ok: false, message: "Tenant tidak aktif." });
-      }
-      if (rows[0].expires_at && new Date(rows[0].expires_at).getTime() < Date.now()) {
-        return res.status(403).json({ ok: false, message: "Masa aktif paket tenant telah berakhir." });
       }
       const plan = String(rows[0].plan_tier);
       if (!isPlanTier(plan)) return res.status(403).json({ ok: false, message: "Paket tenant tidak dikenal." });
