@@ -7,6 +7,7 @@ import {
   ArrowUp, Banknote, CircleDollarSign, Clock, UserRound, Settings, AlertTriangle
 } from 'lucide-react'
 import { API, request } from '../../services/api.js'
+import SearchableProductSelect from '../../components/SearchableProductSelect.js'
 import { today, money, csvCell, downloadCsv, escapeHtml, printHtml, datetimeLocalNow, datetimeLocalToUtcSql, displayUtcSqlDateTime } from '../../services/formatters.js'
 import type { User, Supplier, Product, Location, Item, Options } from '../../services/types.js'
 
@@ -39,7 +40,7 @@ export function Returns({token}:{token:string}){
  <label className="field">Nomor transaksi asal *<select value={sourceId} onChange={e=>{setSourceId(e.target.value);setLines([{item_id:'',quantity:'1'}])}} required><option value="">Pilih transaksi</option>{sources.map((x:any)=><option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
  <label className="field">Tanggal retur *<input type="date" value={date} onChange={e=>setDate(e.target.value)} required/></label></div>
  <h3>Barang yang diretur</h3>
- {lineDetails.map(({line,chosen},i)=><div className="item-fields" key={i}><label className="field">Produk *<select value={line.item_id} onChange={e=>setLines(a=>a.map((x,j)=>j===i?{...x,item_id:e.target.value}:x))} required><option value="">Pilih barang</option>{selected.map((x:any)=><option key={getItemId(x)} value={getItemId(x)} disabled={lines.some((l,j)=>j!==i&&l.item_id===getItemId(x))}>{x.product_name_snapshot} — sisa {Number(x.remaining_qty).toLocaleString('id-ID')}</option>)}</select></label>
+ {lineDetails.map(({line,chosen},i)=><div className="item-fields" key={i}><label className="field">Produk *<SearchableProductSelect products={selected.map((product:any)=>({id:getItemId(product),product_name:product.product_name_snapshot,sku:product.sku_snapshot,stock_qty:product.remaining_qty,unit:product.unit||'pcs'})).filter((product:any)=>!lines.some((line,j)=>j!==i&&line.item_id===String(product.id)))} value={line.item_id} onChange={value=>setLines(a=>a.map((x,j)=>j===i?{...x,item_id:value}:x))} required emptyLabel="Tidak ada barang tersisa pada transaksi ini" /></label>
  <label className="field">Jumlah *<input type="number" min="0.001" max={chosen?Number(chosen.remaining_qty):undefined} step="0.001" value={line.quantity} onChange={e=>setLines(a=>a.map((x,j)=>j===i?{...x,quantity:e.target.value}:x))} required/></label>
  <div className="field"><span>Nilai</span><strong>{chosen?money(Number(line.quantity||0)*Number(mode==='PURCHASE'?chosen.unit_cost:chosen.unit_price)):money(0)}</strong></div>
  <button type="button" className="remove-button" onClick={()=>setLines(a=>a.length===1?a:a.filter((_,j)=>j!==i))}>Hapus</button></div>)}
