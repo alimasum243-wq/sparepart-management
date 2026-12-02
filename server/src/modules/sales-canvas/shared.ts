@@ -34,13 +34,13 @@ export const authCookieOptions = `HttpOnly; Path=/; SameSite=Lax; Max-Age=${12*6
 export const setAuthCookie = (res:Response, token:string) => res.setHeader('Set-Cookie', `${AUTH_COOKIE}=${token}; ${authCookieOptions}`);
 export const clearAuthCookie = (res:Response) => res.setHeader('Set-Cookie', `${AUTH_COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
 export const readCookie = (req:Request, name:string) => String(req.headers.cookie || '').split(';').map(v=>v.trim()).find(v=>v.startsWith(`${name}=`))?.slice(name.length+1) || '';
-export const refreshProductAverageCost = async (conn:PoolConnection,productId:number):Promise<void> => {
+export const refreshProductAverageCost = async (conn:PoolConnection,productId:number,tenantId:number):Promise<void> => {
  const [rows]=await conn.execute<RowDataPacket[]>(`SELECT
   COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity ELSE 0 END),0) qty,
   COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0) value
-  FROM stock_movements WHERE product_id=?`,[productId]);
+  FROM stock_movements WHERE tenant_id=? AND product_id=?`,[tenantId,productId]);
  const qty=Number(rows[0]?.qty||0),value=Number(rows[0]?.value||0);
- await conn.execute(`UPDATE products SET average_cost=? WHERE id=?`,[qty>0?money2(value/qty):0,productId]);
+ await conn.execute(`UPDATE products SET average_cost=? WHERE id=? AND tenant_id=?`,[qty>0?money2(value/qty):0,productId,tenantId]);
 };
 export const dateOnly = (value:unknown):string => {
   if (value instanceof Date && !Number.isNaN(value.getTime())) return `${value.getUTCFullYear()}-${String(value.getUTCMonth()+1).padStart(2,'0')}-${String(value.getUTCDate()).padStart(2,'0')}`;
@@ -110,26 +110,26 @@ export const distributor = (req:AuthedRequest,res:Response,next:NextFunction) =>
   next();
 };
 export const code = (prefix:string) => `${prefix}-${new Date().toISOString().replace(/[-:.TZ]/g,'').slice(0,14)}-${randomBytes(3).toString('hex').toUpperCase()}`;
-export const assertAccountingPeriodOpen = async (conn:any,date:string):Promise<void> => {
+export const assertAccountingPeriodOpen = async (conn:any,date:string,tenantId:number):Promise<void> => {
   const [guard]=await conn.execute("SELECT id FROM accounting_period_guard WHERE id=1 FOR UPDATE");
   if(!(guard as RowDataPacket[]).length)throw new Error('Pengaman periode akuntansi belum tersedia; jalankan migration 010.');
-  const [periods]=await conn.execute("SELECT id,status FROM accounting_periods WHERE period_start<=? AND period_end>=? FOR UPDATE",[date,date]);
+  const [periods]=await conn.execute("SELECT id,status FROM accounting_periods WHERE tenant_id=? AND period_start<=? AND period_end>=? FOR UPDATE",[tenantId,date,date]);
   if((periods as RowDataPacket[]).some(p=>p.status==='CLOSED'))throw new Error('Periode akuntansi tanggal ini sudah ditutup. Posting transaksi tidak diperbolehkan.');
 };
-export async function accountId(conn:any, codeValue:string):Promise<number> {
-  const [rows] = await conn.execute('SELECT id FROM accounts WHERE account_code=? AND is_active=1 LIMIT 1',[codeValue]);
+export async function accountId(conn:any, codeValue:string,tenantId:number):Promise<number> {
+  const [rows] = await conn.execute('SELECT id FROM accounts WHERE tenant_id=? AND account_code=? AND is_active=1 LIMIT 1',[tenantId,codeValue]);
   if (!(rows as RowDataPacket[]).length) throw new Error(`Akun ${codeValue} belum tersedia.`);
   return Number((rows as RowDataPacket[])[0].id);
 }
-export async function journal(conn:any, date:string, sourceType:string, sourceId:number, description:string, lines:Array<{account:number;debit:number;credit:number;description:string}>, userId:number) {
+export async function journal(conn:any, date:string, sourceType:string, sourceId:number, description:string, lines:Array<{account:number;debit:number;credit:number;description:string}>, userId:number,tenantId:number) {
   const debit = money2(lines.reduce((s,l)=>s+l.debit,0));
   const credit = money2(lines.reduce((s,l)=>s+l.credit,0));
   if (Math.abs(debit-credit) > 0.01 || debit <= 0) throw new Error('Jurnal tidak seimbang atau bernilai nol.');
   const journalCode = code('JU');
-  const [h] = await conn.execute(`INSERT INTO journal_entries (journal_code,journal_date,source_type,source_id,description,status,created_by_user_id) VALUES (?,?,?,?,?,'POSTED',?)`,[journalCode,date,sourceType,sourceId,description,userId]);
+  const [h] = await conn.execute(`INSERT INTO journal_entries (tenant_id,journal_code,journal_date,source_type,source_id,description,status,created_by_user_id) VALUES (?,?,?,?,?,?, 'POSTED',?)`,[tenantId,journalCode,date,sourceType,sourceId,description,userId]);
   const journalId = Number((h as ResultSetHeader).insertId);
-  for (const line of lines) await conn.execute(`INSERT INTO journal_lines (journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,?,?)`,[journalId,line.account,line.debit,line.credit,line.description]);
-  await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'POST','JOURNAL_ENTRY',?,?)`,[userId,journalId,`Jurnal ${sourceType} untuk sumber ${sourceId}`]);
+  for (const line of lines) await conn.execute(`INSERT INTO journal_lines (tenant_id,journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,?,?,?)`,[tenantId,journalId,line.account,line.debit,line.credit,line.description]);
+  await conn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?,'POST','JOURNAL_ENTRY',?,?)`,[tenantId,userId,journalId,`Jurnal ${sourceType} untuk sumber ${sourceId}`]);
   return journalId;
 }
 
