@@ -41,6 +41,12 @@ npm run db:migrate -- apply
 
 Jangan menjalankan baseline pada produksi sebelum audit skema dan persetujuan Owner. Tool tidak dapat menyimpulkan bahwa migrasi historis benar-benar pernah diterapkan hanya dari keberadaan file.
 
+### Kompatibilitas ledger TiDB produksi
+
+Snapshot TiDB produksi memakai bentuk legacy `schema_migrations(version, checksum, applied_at, applied_by, notes)`. Runner membaca bentuk ini untuk `status` dan mendukung baseline eksplisit dengan menyimpan nama file pada kolom `version`. Runner **menolak `apply` otomatis** pada bentuk legacy karena ledger tersebut tidak memiliki status RUNNING/FAILED untuk mengamankan DDL TiDB yang dapat commit parsial.
+
+Jangan menambah atau mengganti kolom ledger produksi secara otomatis. Sebelum mengaktifkan `apply`, siapkan migrasi ledger tersendiri, verifikasi dampaknya, dan uji pada salinan database. Sampai saat itu, file bertanda REVIEW ONLY diterapkan manual setelah review, diverifikasi, lalu dicatat dengan baseline eksplisit. Baseline hanya mencatat; tidak menjalankan SQL.
+
 ## Menambahkan dan menerapkan migrasi baru
 
 1. Buat satu file baru di `server/migrations/` dengan nomor berikutnya yang belum digunakan, mulai `032`.
