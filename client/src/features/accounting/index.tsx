@@ -591,8 +591,16 @@ export function Dashboard({
     load();
   }, []);
   const pendingActions = [
-    { label: "Laporan penjualan menunggu", count: pendingCounts.sales, target: "Review & Setoran Sales" },
-    { label: "Setoran menunggu verifikasi", count: pendingCounts.payments, target: "Review & Setoran Sales" },
+    {
+      label: "Laporan penjualan menunggu",
+      count: pendingCounts.sales,
+      target: "Review & Setoran Sales",
+    },
+    {
+      label: "Setoran menunggu verifikasi",
+      count: pendingCounts.payments,
+      target: "Review & Setoran Sales",
+    },
     { label: "Klaim kekurangan menunggu", count: pendingCounts.claims, target: "Klaim Kekurangan" },
   ].filter((item) => item.count > 0);
   const cards: Array<{
@@ -739,8 +747,12 @@ export function Dashboard({
         ) : (
           <div className="pending-actions-list">
             {pendingActions.map((item) => (
-              <button type="button" className="pending-action" key={item.label}
-                onClick={() => onNavigate(item.target)}>
+              <button
+                type="button"
+                className="pending-action"
+                key={item.label}
+                onClick={() => onNavigate(item.target)}
+              >
                 <span>{item.label}</span>
                 <strong>{item.count}</strong>
                 <ChevronRight size={16} />
