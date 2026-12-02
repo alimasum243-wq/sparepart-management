@@ -478,7 +478,7 @@ router.post("/api/opening-balances", async (req, res) => {
       ],
     );
     await conn.execute(
-      `INSERT INTO opening_balances (tenant_id,account_id,balance_date,debit,credit,notes,batch_id,journal_entry_id,created_by_user_id) VALUES (?,?,?, ?,0,?,?,?,?)`,
+      `INSERT INTO opening_balances (tenant_id,account_id,balance_date,debit,credit,notes,batch_id,journal_entry_id,created_by_user_id) VALUES (?,?,?,0,?,?,?,?,?)`,
       [
         tenantId,
         Number(openingEquity[0].id),
