@@ -34,14 +34,14 @@ router.get("/api/retail/options", async (req, res) => {
            SUM(CASE WHEN to_location_id=? THEN quantity ELSE 0 END) -
            SUM(CASE WHEN from_location_id=? THEN quantity ELSE 0 END) AS stock_qty
          FROM stock_movements
-         WHERE to_location_id=? OR from_location_id=?
+         WHERE (to_location_id=? OR from_location_id=?) AND tenant_id=?
          GROUP BY product_id
        ) st ON st.product_id=p.id
        WHERE p.tenant_id=? AND p.is_active=1 ORDER BY p.product_name`,
-      [warehouseId,warehouseId,warehouseId,warehouseId]
+      [warehouseId,warehouseId,warehouseId,warehouseId,tenantId,tenantId]
     );
     const [accounts] = await pool.query<RowDataPacket[]>(
-      `SELECT id,account_name,account_type,source_type FROM cash_accounts WHERE is_active=1 AND source_type IN ('RETAIL','GENERAL') ORDER BY account_name`
+      `SELECT id,account_name,account_type,source_type FROM cash_accounts WHERE tenant_id=? AND is_active=1 AND source_type IN ('RETAIL','GENERAL') ORDER BY account_name`,[tenantId]
     );
     res.json({ok:true,products,accounts});
   } catch (error) {
@@ -69,7 +69,8 @@ router.post("/api/retail/sales", async (req,res) => {
   const conn=await pool.getConnection();
   try{
     await conn.beginTransaction();
-    await assertAccountingPeriodOpen(conn,saleDate);
+    await assertCanCreateTenantTransaction(conn,tenantId,saleDate);
+    await assertAccountingPeriodOpen(conn,saleDate,tenantId);
     const [cash]=await conn.execute<RowDataPacket[]>(
       `SELECT ca.id,ca.account_type,ca.source_type,COALESCE(mapped.id,fallback.id) ledger_id,COALESCE(mapped.account_code,fallback.account_code) ledger_code FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.tenant_id=ca.tenant_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.tenant_id=ca.tenant_id AND fallback.is_active=1 WHERE ca.id=? AND ca.tenant_id=? AND ca.is_active=1 AND ca.source_type IN ('RETAIL','GENERAL') FOR UPDATE`,[cashAccountId,tenantId]
     );
@@ -120,30 +121,30 @@ router.post("/api/retail/sales", async (req,res) => {
       const item=prepared[n];
       await conn.execute(
         `INSERT INTO retail_sale_items (tenant_id,sale_id,product_id,product_name_snapshot,sku_snapshot,quantity,unit_price,unit_cost,line_total,cost_total,retail_price_snapshot,price_override_reason)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-        [sale.insertId,item.productId,item.productName,item.skuSnapshot,item.quantity,item.unitPrice,item.unitCost,item.lineTotal,item.lineCost,item.retailPriceSnapshot,item.overrideReason||null]
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+        [tenantId,sale.insertId,item.productId,item.productName,item.skuSnapshot,item.quantity,item.unitPrice,item.unitCost,item.lineTotal,item.lineCost,item.retailPriceSnapshot,item.overrideReason||null]
       );
       if(item.overrideReason&&item.retailPriceSnapshot>0&&item.unitPrice<item.retailPriceSnapshot){await conn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?,'PRICE_OVERRIDE','RETAIL_SALE',?,?)`,[tenantId,(req as any).identity?.id||null,sale.insertId,`Override harga retail ${item.productName}; harga master ${item.retailPriceSnapshot}; harga transaksi ${item.unitPrice}; alasan: ${item.overrideReason}`]);}
       await conn.execute(
         `INSERT INTO stock_movements (tenant_id,movement_code,product_id,from_location_id,to_location_id,movement_type,quantity,unit_cost,reference_type,reference_id,note,created_by_user_id)
-         VALUES (?, ?, ?, NULL, 'RETAIL_SALE_OUT', ?, ?, 'RETAIL_SALE', ?, ?, ?)`,
-        [`${saleCode}-${n+1}`,item.productId,warehouseId,item.quantity,item.unitCost,sale.insertId,`Penjualan retail ${saleCode}`,(req as any).identity?.id || null]
+         VALUES (?,?,?,?,NULL,'RETAIL_SALE_OUT',?,?,'RETAIL_SALE',?,?,?)`,
+        [tenantId,`${saleCode}-${n+1}`,item.productId,warehouseId,item.quantity,item.unitCost,sale.insertId,`Penjualan retail ${saleCode}`,(req as any).identity?.id || null]
       );
     }
     for(const productId of prepared.map((item:any)=>Number(item.productId))) await refreshProductAverageCost(conn,productId,tenantId);
     const journalCode=`JRN-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
     const [journal]=await conn.execute<ResultSetHeader>(
       `INSERT INTO journal_entries (tenant_id,journal_code,journal_date,source_type,source_id,description,status,created_by_user_id)
-       VALUES (?,?, 'RETAIL_SALE', ?, ?, 'POSTED', ?)`,
-      [journalCode,saleDate,sale.insertId,`Penjualan retail ${saleCode}`,(req as any).identity?.id || null]
+       VALUES (?,?,?, 'RETAIL_SALE', ?, ?, 'POSTED', ?)`,
+      [tenantId,journalCode,saleDate,sale.insertId,`Penjualan retail ${saleCode}`,(req as any).identity?.id || null]
     );
     await conn.execute(
       `INSERT INTO journal_lines (tenant_id,journal_entry_id,account_id,debit,credit,description)
-       VALUES (?,?,?,0,'Penerimaan kas/bank retail'),(?,?,0,?,'Penjualan retail'),(?,?,?,0,'HPP penjualan retail'),(?,?,0,?,'Pengurangan persediaan retail')`,
-      [journal.insertId,cashAccount,subtotal,journal.insertId,revenueAccount,subtotal,journal.insertId,cogsAccount,costTotal,journal.insertId,inventoryAccount,costTotal]
+       VALUES (?,?,?, ?,0,'Penerimaan kas/bank retail'),(?,?,?,0,?,'Penjualan retail'),(?,?,?, ?,0,'HPP penjualan retail'),(?,?,?,0,?,'Pengurangan persediaan retail')`,
+      [tenantId,journal.insertId,cashAccount,subtotal,tenantId,journal.insertId,revenueAccount,subtotal,tenantId,journal.insertId,cogsAccount,costTotal,tenantId,journal.insertId,inventoryAccount,costTotal]
     );
     await conn.execute(`UPDATE retail_sales SET journal_entry_id=? WHERE id=? AND tenant_id=?`,[journal.insertId,sale.insertId,tenantId]);
-    await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,?,'POST','RETAIL_SALE',?,?)`,[tenantId,(req as any).identity?.id||null,sale.insertId,`Penjualan retail ${saleCode}; total ${subtotal}; HPP ${costTotal}`]);
+    await conn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?,'POST','RETAIL_SALE',?,?)`,[tenantId,(req as any).identity?.id||null,sale.insertId,`Penjualan retail ${saleCode}; total ${subtotal}; HPP ${costTotal}`]);
   await conn.commit();
     return res.status(201).json({ok:true,message:"Penjualan retail tersimpan; stok gudang dan jurnal sudah diperbarui.",sale:{id:sale.insertId,sale_code:saleCode,total:subtotal,cost_total:costTotal,gross_profit:Math.round((subtotal-costTotal)*100)/100}});
   }catch(error){
@@ -169,8 +170,8 @@ router.post('/api/expenses', async (req,res) => {
     const [result] = await conn.execute<ResultSetHeader>(`INSERT INTO expenses (tenant_id,expense_code,expense_date,category,description,amount,payment_method,cash_account_id,posted_at) VALUES (?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)`,[tenantId,expenseCode,data.expense_date,data.category,data.description||null,data.amount,data.payment_method,cashAccount[0].id]);
     const journalCode = `JU-${new Date().toISOString().replace(/[-:.TZ]/g,'').slice(0,14)}-${randomUUID().slice(0,6).toUpperCase()}`;
     const [j] = await conn.execute<ResultSetHeader>(`INSERT INTO journal_entries (tenant_id,journal_code,journal_date,source_type,source_id,description,status,created_by_user_id) VALUES (?,?,?, 'EXPENSE', ?, ?, 'POSTED', ?)`,[tenantId,journalCode,data.expense_date,result.insertId,`Pengeluaran ${data.category}`,(req as any).identity?.id || null]);
-    await conn.execute(`INSERT INTO journal_lines (tenant_id,journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,?,0,?), (?,?,?,0,?,?)`,[tenantId,j.insertId,expenseAccount[0].id,data.amount,data.category,j.insertId,cashAccount[0].ledger_id,data.amount,'Pengeluaran kas/bank']);
-    await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,?,'POST','EXPENSE',?,?)`,[tenantId,(req as any).identity?.id||null,result.insertId,`Pengeluaran ${expenseCode}; kategori ${data.category}; jumlah ${data.amount}`]);
+    await conn.execute(`INSERT INTO journal_lines (tenant_id,journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,?,0,?), (?,?,?,0,?,?)`,[tenantId,j.insertId,expenseAccount[0].id,data.amount,data.category,tenantId,j.insertId,cashAccount[0].ledger_id,data.amount,'Pengeluaran kas/bank']);
+    await conn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?,'POST','EXPENSE',?,?)`,[tenantId,(req as any).identity?.id||null,result.insertId,`Pengeluaran ${expenseCode}; kategori ${data.category}; jumlah ${data.amount}`]);
   await conn.commit(); return res.status(201).json({ok:true,message:'Pengeluaran dan jurnal berhasil dicatat.',expense_code:expenseCode});
   } catch(error) { await conn.rollback(); return res.status(400).json({ok:false,message:safeOperationalMessage(error,'Gagal mencatat pengeluaran.')}); }
   finally { conn.release(); }
