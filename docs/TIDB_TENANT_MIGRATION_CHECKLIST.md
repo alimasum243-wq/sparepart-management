@@ -196,11 +196,11 @@ Migration 033 juga mengganti indeks unik global untuk periode akuntansi, rekonsi
 ```sql
 SELECT 'accounting_periods.period_start' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, period_start FROM accounting_periods GROUP BY tenant_id, period_start HAVING COUNT(*) > 1) duplicates
 UNION ALL
-SELECT 'bank_statement_imports.file_fingerprint' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, file_fingerprint FROM bank_statement_imports GROUP BY tenant_id, file_fingerprint HAVING COUNT(*) > 1) duplicates
+SELECT 'bank_statement_imports.file_fingerprint' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, file_fingerprint FROM bank_statement_imports WHERE file_fingerprint IS NOT NULL GROUP BY tenant_id, file_fingerprint HAVING COUNT(*) > 1) duplicates
 UNION ALL
 SELECT 'bank_statement_imports.import_code' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, import_code FROM bank_statement_imports GROUP BY tenant_id, import_code HAVING COUNT(*) > 1) duplicates
 UNION ALL
-SELECT 'bank_statement_rows.matched_journal_entry_id' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, matched_journal_entry_id FROM bank_statement_rows GROUP BY tenant_id, matched_journal_entry_id HAVING COUNT(*) > 1) duplicates
+SELECT 'bank_statement_rows.matched_journal_entry_id' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, matched_journal_entry_id FROM bank_statement_rows WHERE matched_journal_entry_id IS NOT NULL GROUP BY tenant_id, matched_journal_entry_id HAVING COUNT(*) > 1) duplicates
 UNION ALL
 SELECT 'bank_statement_rows.import_id_row_fingerprint' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, import_id, row_fingerprint FROM bank_statement_rows GROUP BY tenant_id, import_id, row_fingerprint HAVING COUNT(*) > 1) duplicates
 UNION ALL
@@ -228,7 +228,7 @@ SELECT 'opening_balance_batches.batch_code' AS index_name, COUNT(*) AS duplicate
 UNION ALL
 SELECT 'opening_balance_batches.cash_account_id' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, cash_account_id FROM opening_balance_batches GROUP BY tenant_id, cash_account_id HAVING COUNT(*) > 1) duplicates
 UNION ALL
-SELECT 'opening_balance_batches.journal_entry_id' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, journal_entry_id FROM opening_balance_batches GROUP BY tenant_id, journal_entry_id HAVING COUNT(*) > 1) duplicates
+SELECT 'opening_balance_batches.journal_entry_id' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, journal_entry_id FROM opening_balance_batches WHERE journal_entry_id IS NOT NULL GROUP BY tenant_id, journal_entry_id HAVING COUNT(*) > 1) duplicates
 UNION ALL
 SELECT 'opening_balance_batches.ledger_account_id' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, ledger_account_id FROM opening_balance_batches GROUP BY tenant_id, ledger_account_id HAVING COUNT(*) > 1) duplicates
 UNION ALL
@@ -244,7 +244,7 @@ SELECT 'supplier_credit_notes.purchase_return_id' AS index_name, COUNT(*) AS dup
 UNION ALL
 SELECT 'supplier_credit_settlements.settlement_code' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, settlement_code FROM supplier_credit_settlements GROUP BY tenant_id, settlement_code HAVING COUNT(*) > 1) duplicates
 UNION ALL
-SELECT 'supplier_credit_settlements.journal_entry_id' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, journal_entry_id FROM supplier_credit_settlements GROUP BY tenant_id, journal_entry_id HAVING COUNT(*) > 1) duplicates
+SELECT 'supplier_credit_settlements.journal_entry_id' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, journal_entry_id FROM supplier_credit_settlements WHERE journal_entry_id IS NOT NULL GROUP BY tenant_id, journal_entry_id HAVING COUNT(*) > 1) duplicates
 UNION ALL
 SELECT 'supplier_payments.payment_code' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, payment_code FROM supplier_payments GROUP BY tenant_id, payment_code HAVING COUNT(*) > 1) duplicates;
 ```
