@@ -47,7 +47,7 @@ ALTER TABLE inventory_adjustments ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT 
 ALTER TABLE inventory_adjustments ADD INDEX IF NOT EXISTS idx_inventory_adjustments_tenant_id (tenant_id);
 ALTER TABLE inventory_adjustments DROP INDEX IF EXISTS uq_inventory_adjustment_code;
 ALTER TABLE inventory_adjustment_items ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
-ALTER TABLE inventory_adjustment_items ADD UNIQUE INDEX IF NOT EXISTS uq_inventory_adjustment_items_tenant_product (tenant_id, adjustment_id, product_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_inventory_adjustment_items_tenant_product ON inventory_adjustment_items (tenant_id, adjustment_id, product_id);
 ALTER TABLE inventory_adjustment_items DROP INDEX IF EXISTS uq_inventory_adjustment_product;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
@@ -154,15 +154,15 @@ ALTER TABLE channel_cost_allocations ADD INDEX IF NOT EXISTS idx_channel_cost_al
 -- Replace the known single-column business-code unique keys with per-tenant keys.
 -- DROP IF EXISTS makes this section re-runnable; confirm actual legacy index names
 -- against SHOW INDEX before execution in any environment.
-ALTER TABLE products ADD UNIQUE INDEX IF NOT EXISTS uq_products_tenant_sku (tenant_id, sku);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_products_tenant_sku ON products (tenant_id, sku);
 ALTER TABLE products DROP INDEX IF EXISTS sku;
-ALTER TABLE suppliers ADD UNIQUE INDEX IF NOT EXISTS uq_suppliers_tenant_code (tenant_id, supplier_code);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_suppliers_tenant_code ON suppliers (tenant_id, supplier_code);
 ALTER TABLE suppliers DROP INDEX IF EXISTS supplier_code;
-ALTER TABLE distributors ADD UNIQUE INDEX IF NOT EXISTS uq_distributors_tenant_code (tenant_id, distributor_code);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_distributors_tenant_code ON distributors (tenant_id, distributor_code);
 ALTER TABLE distributors DROP INDEX IF EXISTS distributor_code;
-ALTER TABLE accounts ADD UNIQUE INDEX IF NOT EXISTS uq_accounts_tenant_code (tenant_id, account_code);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_accounts_tenant_code ON accounts (tenant_id, account_code);
 ALTER TABLE accounts DROP INDEX IF EXISTS uq_accounts_code;
-ALTER TABLE cash_accounts ADD UNIQUE INDEX IF NOT EXISTS uq_cash_accounts_tenant_code (tenant_id, account_code);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_cash_accounts_tenant_code ON cash_accounts (tenant_id, account_code);
 ALTER TABLE cash_accounts DROP INDEX IF EXISTS uq_cash_account_code;
 
 -- inventory_adjustments is created above because it is absent from the production snapshot.
