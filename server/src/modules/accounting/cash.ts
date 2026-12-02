@@ -329,7 +329,7 @@ router.get("/api/opening-balances", async (req, res) => {
   const tenantId = Number((req as any).tenantId);
   try {
     const [items] = await pool.execute<RowDataPacket[]>(
-      `SELECT b.id,b.batch_code,b.cash_account_id,ca.account_name,ca.account_type,b.ledger_account_id,b.balance_date,b.amount,b.notes,b.journal_entry_id,je.journal_code,b.created_at FROM opening_balance_batches b JOIN cash_accounts ca ON ca.id=b.cash_account_id LEFT JOIN journal_entries je ON je.id=b.journal_entry_id WHERE b.tenant_id=? AND ca.tenant_id=b.tenant_id AND (je.tenant_id=b.tenant_id OR je.id IS NULL) AND b.status='POSTED' ORDER BY b.balance_date DESC,b.id DESC LIMIT 500`,
+      `SELECT b.id,b.batch_code,b.cash_account_id,ca.account_name,ca.account_type,b.ledger_account_id,b.balance_date,b.amount,b.notes,b.journal_entry_id,je.journal_code,b.created_at FROM opening_balance_batches b JOIN cash_accounts ca ON ca.id=b.cash_account_id LEFT JOIN journal_entries je ON je.id=b.journal_entry_id AND je.tenant_id=b.tenant_id WHERE b.tenant_id=? AND ca.tenant_id=b.tenant_id AND (je.tenant_id=b.tenant_id OR je.id IS NULL) AND b.status='POSTED' ORDER BY b.balance_date DESC,b.id DESC LIMIT 500`,
       [tenantId],
     );
     return res.json({ ok: true, items });
@@ -411,7 +411,7 @@ router.post("/api/opening-balances", async (req, res) => {
         "Akun ini sudah memiliki transaksi setoran modal. Jangan catat nominal yang sama lagi sebagai saldo awal.",
       );
     const [prior] = await conn.execute<RowDataPacket[]>(
-      `SELECT je.id FROM journal_entries je JOIN journal_lines jl ON jl.journal_entry_id=je.id WHERE jl.tenant_id=? AND je.tenant_id=? AND jl.account_id=? AND je.status='POSTED' AND je.journal_date<=? LIMIT 1 FOR UPDATE`,
+      `SELECT je.id FROM journal_entries je JOIN journal_lines jl ON jl.journal_entry_id=je.id AND jl.tenant_id=je.tenant_id WHERE jl.tenant_id=? AND je.tenant_id=? AND jl.account_id=? AND je.status='POSTED' AND je.journal_date<=? LIMIT 1 FOR UPDATE`,
       [tenantId, tenantId, ledgerId, date],
     );
     if (prior.length)
