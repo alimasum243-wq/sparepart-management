@@ -45,7 +45,7 @@ export default function App() {
        active==='Kartu Stok'?<StockCard token={token}/>:
        active==='Histori Harga'?<PriceHistory token={token}/>:
        active==='Pembelian'?<Purchases token={token}/>:
-       active==='Gudang Sales'?<AdminConsignments token={token}/>:active==='Pengembalian Stok Sales'?<AdminConsignmentReturns token={token}/>:
+       active==='Gudang Sales'?<AdminConsignments token={token} role={user.role}/>:active==='Pengembalian Stok Sales'?<AdminConsignmentReturns token={token}/>:
        active==='Kasir Retail'?<RetailSales token={token}/>:
        active==='Kas & Pengeluaran'?<Expenses token={token}/>:
        active==='Rekonsiliasi Kas'?<CashReconciliation token={token}/>:active==='Kas, Modal & Transfer'?<CashManagement token={token}/>:
