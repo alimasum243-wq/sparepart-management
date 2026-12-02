@@ -135,7 +135,7 @@ Indeks bisnis harus memakai pasangan `(tenant_id, kode)`, bukan hanya kode globa
 
 ## Catatan penting tentang ledger migrasi saat ini
 
-Struktur TiDB yang telah dilaporkan adalah `schema_migrations(version, checksum, applied_at, applied_by, notes)`. File `server/scripts/migrate.mjs` pada branch audit masih membaca kolom `migration_name/status/execution_type/started_at/error_text` dan tidak memuat implementasi perintah `apply` pada versi yang diperiksa. Karena itu **jangan jalankan perintah migrate/baseline/apply** sampai runner dan skema ledger diselaraskan. Untuk saat ini, eksekusi SQL manual hanya dilakukan setelah review dan persetujuan eksplisit; catat hasilnya agar ledger tidak dianggap sinkron sebelum direkonsiliasi.
+Struktur TiDB yang telah dilaporkan adalah `schema_migrations(version, checksum, applied_at, applied_by, notes)`. Runner sudah disesuaikan untuk membaca bentuk ledger legacy pada perintah `status` dan mencatat baseline eksplisit memakai kolom `version/checksum/applied_at/applied_by/notes`. Namun, **perintah `apply` otomatis tetap diblokir** pada ledger legacy karena belum ada pencatatan RUNNING/FAILED. Jangan jalankan `apply` di produksi. File bertanda REVIEW ONLY diterapkan manual setelah review, diverifikasi, lalu dicatat dengan baseline eksplisit. Baseline hanya mencatat dan tidak menjalankan SQL.
 
 ## Batas perubahan
 
