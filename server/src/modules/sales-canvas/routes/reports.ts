@@ -8,7 +8,6 @@ import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, netChannelA
 import { createHash, randomBytes } from 'node:crypto';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
-import { assertCanCreateTenantTransaction } from '../../../shared/plan-guard.js';
 const { todayJakarta, authRate, rateLimit, rateKey, secret, AUTH_COOKIE, authCookieOptions, setAuthCookie, clearAuthCookie, readCookie, refreshProductAverageCost, dateOnly, hashPassword, verifyPassword, sign, code, assertAccountingPeriodOpen, accountId, journal } = shared;
 
 const router = Router();
@@ -171,7 +170,7 @@ router.post('/distributor/payments',authMiddleware,distributor,async(req:AuthedR
  const conn=await pool.getConnection();
  try{
   await conn.beginTransaction();
-  await assertCanCreateTenantTransaction(conn,req.identity!.tenantId,dateOnly(payment_date));
+  
   await assertAccountingPeriodOpen(conn,dateOnly(payment_date),req.identity!.tenantId);
   const distributorId=req.identity!.distributorId!;
   // Serialize balance checks for this distributor to prevent concurrent submissions exceeding receivables.
