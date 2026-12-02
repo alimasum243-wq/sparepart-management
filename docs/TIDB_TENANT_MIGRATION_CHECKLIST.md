@@ -17,9 +17,11 @@ Dokumen ini untuk review dan eksekusi manual terkontrol. Tidak ada migrasi yang 
 
 ## Pemeriksaan sebelum Migration 031
 
-### Bersihkan placeholder ledger hanya setelah memeriksa isinya
+### Bersihkan catatan ledger lama sebelum baseline resmi
 
-Jangan langsung menghapus baris hanya berdasarkan asumsi. Periksa dulu:
+Database ini masih pada tahap persiapan fondasi tenant. Data operasional yang harus dipertahankan adalah pembelian, stok, kas, modal, dan jurnal; penghapusan baris ledger migrasi **tidak menghapus tabel maupun data tersebut**.
+
+Periksa dulu baris yang akan dibersihkan:
 ```sql
 SELECT version, checksum, applied_at, applied_by, notes
 FROM schema_migrations
@@ -28,13 +30,21 @@ WHERE checksum = 'BASELINE_MANUAL'
 ORDER BY version;
 ```
 
-Baris dengan `checksum='BASELINE_MANUAL'` bukan checksum file yang dapat diverifikasi. Setelah dipastikan bahwa baris tersebut memang placeholder dan bukan bukti migrasi yang perlu dipertahankan, hapus placeholder:
+Setelah backup database dipastikan tersedia, hapus placeholder checksum dan entri migrasi arsip 002 yang bukan bagian dari direktori migrasi resmi. Operasi ini hanya menghapus catatan di `schema_migrations`; tidak menjalankan DROP/TRUNCATE pada tabel bisnis:
 ```sql
 DELETE FROM schema_migrations
-WHERE checksum = 'BASELINE_MANUAL';
+WHERE checksum = 'BASELINE_MANUAL'
+   OR version = '002_distributor_accounting_foundation.sql';
 ```
 
-Jika `002_distributor_accounting_foundation.sql` masih tersisa dengan checksum selain `BASELINE_MANUAL`, jangan hapus otomatis. File tersebut berada di arsip `database/migrations`, bukan jalur resmi `server/migrations`; cocokkan efek SQL-nya dengan skema aktual dan rekonsiliasikan sebagai catatan arsip terpisah. Tujuannya agar tidak meninggalkan entri ORPHANED, tetapi juga tidak menghapus histori yang belum dipahami.
+Verifikasi keduanya sudah tidak tersisa:
+```sql
+SELECT version, checksum, applied_at, applied_by, notes
+FROM schema_migrations
+WHERE checksum = 'BASELINE_MANUAL'
+   OR version = '002_distributor_accounting_foundation.sql';
+```
+Hasil wajib 0 baris. Jangan hapus baris migrasi resmi lain secara massal.
 
 Setelah itu, baseline ulang **hanya file resmi 001–030 yang efeknya sudah dipastikan ada di database**, menggunakan checksum asli yang dihitung runner:
 ```bash
