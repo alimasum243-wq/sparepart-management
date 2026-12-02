@@ -102,6 +102,17 @@ try {
     "INSERT INTO tenants (id, tenant_code, business_name, plan_tier, status) VALUES (2, 'CI-002', 'Tenant CI 2', 'FREE', 'ACTIVE')",
   );
 
+  await connection.execute(
+    "INSERT INTO tenant_audit_rule_settings (tenant_id) VALUES (2)",
+  );
+  await assert.rejects(
+    () => connection.execute(
+      "INSERT INTO tenant_audit_rule_settings (tenant_id) VALUES (2)",
+    ),
+    (error) => error?.code === "ER_DUP_ENTRY" || error?.errno === 1062,
+    "Audit rules must be unique per tenant.",
+  );
+
   const sku = "CI-TENANT-SHARED-SKU";
   await connection.execute(
     "INSERT INTO products (id, tenant_id, sku, product_name) VALUES (990001, 1, ?, 'Tenant One Product')",
