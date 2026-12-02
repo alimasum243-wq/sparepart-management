@@ -1,4 +1,6 @@
 import { type Request, type Response, type NextFunction } from 'express';
+import { isTenantEnabled } from '../../middleware/tenant-access.js';
+export { isTenantEnabled } from '../../middleware/tenant-access.js';
 import { createHmac, createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import { pool } from '../../db.js';
@@ -21,6 +23,7 @@ export const rateLimit = (key:string, max:number, windowMs:number) => {
   return current.count>max;
 };
 export const rateKey=(req:Request)=>String(req.ip || req.socket.remoteAddress || 'unknown');
+
 
 export type Identity = { id:number; tenantId:number; role:string; distributorId:number|null; username:string };
 export type AuthedRequest = Request & { identity?: Identity; sessionId?: string; tenantId?: number };
@@ -56,7 +59,10 @@ export const sign = (identity:Identity, sessionId:string) => {
   return `${payload}.${sig}`;
 };
 export const authMiddleware = async (req:AuthedRequest,res:Response,next:NextFunction) => {
-  if (req.identity && req.tenantId) return next();
+  if (req.identity && req.tenantId) {
+    if (!isTenantEnabled(req.tenantId)) return res.status(403).json({ok:false,message:'Tenant ini belum diaktifkan. Isolasi data lintas tenant masih dalam tahap validasi.'});
+    return next();
+  }
   try {
     if (!secret) return res.status(503).json({ok:false,message:'AUTH_TOKEN_SECRET belum diatur di server.'});
     const token = (req.headers.authorization || '').replace(/^Bearer\s+/i,'') || readCookie(req, AUTH_COOKIE);
