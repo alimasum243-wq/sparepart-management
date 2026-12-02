@@ -1260,73 +1260,36 @@ export function TransactionHistory({ token }: { token: string }) {
   }
   async function printRetailHistoryReceipt(row: any) {
     setError("");
-    const w = window.open("", "_blank");
-    if (!w) {
-      setError("Izinkan pop-up browser untuk mencetak nota.");
-      return;
-    }
     try {
       const d = await request("/api/retail/sales/" + row.source_id + "/print-request", token, {
         method: "POST",
       });
       const items = d.items || [];
-      const rows = items
-        .map(
-          (x: any) =>
-            "<tr><td>" +
-            escapeHtml(x.product_name_snapshot) +
-            "<small>" +
-            escapeHtml(x.sku_snapshot || "") +
-            "</small></td><td>" +
-            Number(x.quantity).toLocaleString("id-ID") +
-            "</td><td>" +
-            money(x.unit_price) +
-            "</td><td>" +
-            money(x.line_total) +
-            "</td></tr>",
-        )
-        .join("");
+      const rows = items.map((item: any) =>
+        "<tr><td>" + escapeHtml(item.product_name_snapshot) + "<small>" +
+        escapeHtml(item.sku_snapshot || "") + "</small></td><td>" +
+        Number(item.quantity).toLocaleString("id-ID") + "</td><td>" +
+        money(item.unit_price) + "</td><td>" + money(item.line_total) + "</td></tr>",
+      ).join("");
       const override = items
-        .filter((x: any) => x.price_override_reason)
-        .map(
-          (x: any) =>
-            '<p class="note">Override harga ' +
-            escapeHtml(x.product_name_snapshot) +
-            ": " +
-            escapeHtml(x.price_override_reason) +
-            "</p>",
-        )
-        .join("");
+        .filter((item: any) => item.price_override_reason)
+        .map((item: any) =>
+          '<p class="note">Override harga ' + escapeHtml(item.product_name_snapshot) +
+          ": " + escapeHtml(item.price_override_reason) + "</p>",
+        ).join("");
       const html =
-        '<div class="print-brand" style="text-align:center;margin:0 0 16px"><img src="/brand/sparepart-enzonic.png" alt="Sparepart Enzonic" style="display:block;width:240px;max-width:70%;height:auto;margin:0 auto"/></div><h1>NOTA PENJUALAN ECER</h1><p class="meta">Sparepart Management · ' +
+        "<h1>NOTA PENJUALAN ECER</h1><p class=\"meta\">Sparepart Management · " +
         escapeHtml(String(d.sale.created_at || "")) +
-        "</p><p><strong>No. transaksi:</strong> " +
-        escapeHtml(d.sale.sale_code) +
-        "<br/><strong>Tanggal:</strong> " +
-        escapeHtml(String(d.sale.sale_date).slice(0, 10)) +
-        "<br/><strong>Penerimaan:</strong> " +
-        escapeHtml(d.sale.cash_account) +
-        "<br/><strong>Cetak ke-" +
-        d.print_count +
-        ":</strong> " +
+        "</p><p><strong>No. transaksi:</strong> " + escapeHtml(d.sale.sale_code) +
+        "<br/><strong>Tanggal:</strong> " + escapeHtml(String(d.sale.sale_date).slice(0, 10)) +
+        "<br/><strong>Penerimaan:</strong> " + escapeHtml(d.sale.cash_account) +
+        "<br/><strong>Cetak ke-" + d.print_count + ":</strong> " +
         escapeHtml(String(d.printed_at || "")) +
         "</p><table><thead><tr><th>Produk / SKU</th><th>Qty</th><th>Harga</th><th>Subtotal</th></tr></thead><tbody>" +
-        rows +
-        '</tbody></table><p class="total">TOTAL: ' +
-        money(d.sale.total) +
-        "</p>" +
-        override +
-        "<p>Terima kasih atas pembelian Anda.</p>";
-      w.document.write(
-        '<!doctype html><html><head><meta charset="utf-8"><title>Nota ' +
-          escapeHtml(d.sale.sale_code) +
-          '</title><style>body{font:14px Arial,sans-serif;color:#111;margin:24px}table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border:1px solid #bbb;padding:7px;text-align:left;font-size:12px}th{background:#eee}.meta{font-size:12px;color:#555;margin:8px 0 16px}.total{font-weight:bold;border-top:2px solid #222;padding-top:8px}.note{border:1px solid #888;padding:8px;margin:12px 0}.toolbar{margin-bottom:14px}@media print{.toolbar{display:none}body{margin:10mm}}</style></head><body><div class="toolbar"><button onclick="window.print()">Cetak / Simpan PDF</button></div>' +
-          html +
-          "</body></html>",
-      );
-      w.document.close();
+        rows + '</tbody></table><p class="total">TOTAL: ' + money(d.sale.total) +
+        "</p>" + override + "<p>Terima kasih atas pembelian Anda.</p>";
+      printHtml("Nota Penjualan " + d.sale.sale_code, html);
     } catch (e) {
-      w.close();
       setError(e instanceof Error ? e.message : "Gagal mencetak ulang nota retail");
     }
   }
