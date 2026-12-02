@@ -23,7 +23,7 @@ Perintah:
 ```bash
 cd server
 npm run db:migrate -- status
-npm run db:migrate -- baseline --through=031 --confirm-existing-schema
+npm run db:migrate -- baseline --files=001_application_foundation.sql,003_distributor_accounting.sql --confirm-existing-schema
 npm run db:migrate -- apply
 ```
 
@@ -55,4 +55,4 @@ DDL TiDB dapat melakukan commit secara otomatis dan sebagian perubahan dapat tet
 
 ## Ruang lingkup saat ini
 
-Perubahan ini menyiapkan tata kelola dan alat pencatatan. Ia tidak menjalankan migrasi `030` atau `031`, tidak mengubah database produksi, tidak melakukan deploy, dan tidak membuktikan bahwa skema produksi sudah sinkron. Migrasi `031` tetap memerlukan audit TiDB dan persetujuan Owner tersendiri.
+Folder `database/migrations/` berisi artefak SQL historis terpisah (termasuk `002_distributor_accounting_foundation.sql`) yang tidak otomatis dijalankan atau dimasukkan ke baseline. Status penerapannya harus direkonsiliasi terpisah sebelum dianggap tercakup ledger.\n\nPerubahan ini menyiapkan tata kelola dan alat pencatatan. Ia tidak menjalankan migrasi `030` atau `031`, tidak mengubah database produksi, tidak melakukan deploy, dan tidak membuktikan bahwa skema produksi sudah sinkron. Migrasi `031` tetap memerlukan audit TiDB dan persetujuan Owner tersendiri.
