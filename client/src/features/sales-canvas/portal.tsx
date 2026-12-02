@@ -155,11 +155,6 @@ export function DistributorPortal({
   ).sort((a: any, b: any) => String(b.delivery_date).localeCompare(String(a.delivery_date)));
   async function printDeliveryNote(note: any) {
     setError("");
-    const w = window.open("", "_blank");
-    if (!w) {
-      setError("Izinkan pop-up browser untuk mencetak nota.");
-      return;
-    }
     try {
       const log = await request(
         "/api/distributor/deliveries/" + note.id + "/print-request",
@@ -198,16 +193,9 @@ export function DistributorPortal({
         '</p><p class="note">Barang merupakan titipan dan bukan penjualan. Piutang timbul setelah penjualan dilaporkan dan disetujui pemilik.</p>' +
         (note.notes ? "<p>Catatan: " + escapeHtml(note.notes) + "</p>" : "") +
         '<p style="margin-top:40px">Distributor: ____________________ &nbsp;&nbsp; Pemilik: ____________________</p>';
-      w.document.write(
-        '<!doctype html><html><head><meta charset="utf-8"><title>' +
-          escapeHtml("Nota Titipan " + note.delivery_code) +
-          '</title><style>body{font:14px Arial,sans-serif;color:#111;margin:24px}h1{margin:0 0 10px}table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border:1px solid #bbb;padding:7px;text-align:left;font-size:12px}th{background:#eee}.meta{font-size:12px;color:#555;margin:8px 0 16px}.total{font-weight:bold;border-top:2px solid #222;padding-top:8px}.note{border:1px solid #888;padding:8px;margin:12px 0}.toolbar{margin-bottom:14px}@media print{.toolbar{display:none}body{margin:10mm}}</style></head><body><div class="toolbar"><button onclick="window.print()">Cetak / Simpan PDF</button></div>' +
-          html +
-          "</body></html>",
-      );
-      w.document.close();
+      printHtml("Nota Titipan " + note.delivery_code, html);
+
     } catch (e) {
-      w.close();
       setError(e instanceof Error ? e.message : "Gagal mencetak nota titipan");
     }
   }
@@ -285,14 +273,8 @@ export function DistributorPortal({
         '</p><p class="note">Laporan penjualan yang dikirim menunggu verifikasi pemilik. Hanya laporan disetujui yang menjadi penjualan/piutang final.</p>' +
         (note.notes ? "<p>Catatan: " + escapeHtml(note.notes) + "</p>" : "") +
         '<p style="margin-top:40px">Distributor: ____________________ &nbsp;&nbsp; Pemilik: ____________________</p>';
-      w.document.write(
-        '<!doctype html><html><head><meta charset="utf-8"><title>' +
-          escapeHtml("Nota " + note.report_code) +
-          '</title><style>body{font:14px Arial,sans-serif;color:#111;margin:24px}h1{margin:0 0 10px}table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border:1px solid #bbb;padding:7px;text-align:left;font-size:12px}th{background:#eee}.meta{font-size:12px;color:#555;margin:8px 0 16px}.total{font-weight:bold;border-top:2px solid #222;padding-top:8px}.note{border:1px solid #888;padding:8px;margin:12px 0}.toolbar{margin-bottom:14px}@media print{.toolbar{display:none}body{margin:10mm}}</style></head><body><div class="toolbar"><button onclick="window.print()">Cetak / Simpan PDF</button></div>' +
-          html +
-          "</body></html>",
-      );
-      w.document.close();
+      printHtml("Nota Laporan Penjualan " + note.report_code, html);
+
     } catch (e) {
       w.close();
       setError(e instanceof Error ? e.message : "Gagal mencetak nota laporan penjualan");
