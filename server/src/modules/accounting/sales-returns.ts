@@ -47,7 +47,7 @@ router.post("/api/returns/retail-sale",async(req,res)=>{
    refund=Math.round((refund+refundLine)*100)/100;cost=Math.round((cost+costLine)*100)/100;prepared.push({...item,line,refundLine,costLine});
   }
   if(!Number.isFinite(refund)||refund>9000000000000000||!Number.isFinite(cost)||cost>9000000000000000)throw new Error('Total retur penjualan melebihi batas nominal sistem.');
-  await assertCashBalance(conn,Number(cash[0].ledger_id),refund,'kas/bank untuk refund retur retail');
+  await assertCashBalance(conn,Number(cash[0].ledger_id),refund,'kas/bank untuk refund retur retail',tenantId);
   const code=`RJ-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
   const [ret]=await conn.execute<ResultSetHeader>(`INSERT INTO retail_sale_returns (tenant_id,return_code,retail_sale_id,return_date,refund_total,cost_total,status,notes) VALUES (?,?,?,?, ?,?,'POSTED',?)`,[tenantId,code,saleId,date,refund,cost,String(req.body?.notes||"").slice(0,500)||null]);
   for(let i=0;i<prepared.length;i++){
