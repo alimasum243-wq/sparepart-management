@@ -190,7 +190,7 @@ async function baseline() {
     for (const migration of selected) {
       if (migration.number > LEGACY_THROUGH + 1) {
         const missingDependencies = allMigrations
-          .filter((item) => item.number >= LEGACY_THROUGH + 1 && item.number < migration.number)
+          .filter((item) => item.number >= LEGACY_THROUGH && item.number < migration.number)
           .filter((item) => !selectedNames.has(item.name) && !byLedger.has(item.name));
         if (missingDependencies.length) {
           throw new Error(`Tidak dapat baseline ${migration.name}; migrasi sebelumnya belum tercatat: ${missingDependencies.map((item) => item.name).join(", ")}.`);
