@@ -208,13 +208,13 @@ const paymentAmount=money2(Number(p.amount));
 const [reportBalances]=await conn.execute<RowDataPacket[]>(`
  SELECT r.id,COALESCE(s.sales_total,0)-COALESCE(x.returned_total,0) sales_total,COALESCE(a.allocated_total,0) allocated_total
  FROM distributor_sales_reports r
- LEFT JOIN (SELECT report_id,SUM(line_total) sales_total FROM distributor_sales_report_items GROUP BY report_id) s ON s.report_id=r.id
- LEFT JOIN (SELECT sales_report_id,SUM(total) returned_total FROM distributor_sales_returns WHERE status='POSTED' GROUP BY sales_report_id) x ON x.sales_report_id=r.id
- LEFT JOIN (SELECT sales_report_id,SUM(allocated_amount) allocated_total FROM distributor_payment_allocations GROUP BY sales_report_id) a ON a.sales_report_id=r.id
+ LEFT JOIN (SELECT tenant_id,report_id,SUM(line_total) sales_total FROM distributor_sales_report_items WHERE tenant_id=? GROUP BY tenant_id,report_id) s ON s.report_id=r.id AND s.tenant_id=r.tenant_id
+ LEFT JOIN (SELECT tenant_id,sales_report_id,SUM(total) returned_total FROM distributor_sales_returns WHERE tenant_id=? AND status='POSTED' GROUP BY tenant_id,sales_report_id) x ON x.sales_report_id=r.id AND x.tenant_id=r.tenant_id
+ LEFT JOIN (SELECT tenant_id,sales_report_id,SUM(allocated_amount) allocated_total FROM distributor_payment_allocations WHERE tenant_id=? GROUP BY tenant_id,sales_report_id) a ON a.sales_report_id=r.id AND a.tenant_id=r.tenant_id
  WHERE r.tenant_id=? AND r.distributor_id=? AND r.status='APPROVED'
  ORDER BY r.report_date,r.id
  FOR UPDATE
-`,[req.identity!.tenantId,Number(p.distributor_id)]);
+`,[req.identity!.tenantId,req.identity!.tenantId,req.identity!.tenantId,req.identity!.tenantId,Number(p.distributor_id)]);
 // Backfill only the subledger allocation of historical verified payments that predate allocation support.
 const [legacyPayments]=await conn.execute<RowDataPacket[]>(`SELECT id,amount FROM distributor_payment_submissions WHERE tenant_id=? AND distributor_id=? AND status='VERIFIED' ORDER BY payment_date,id FOR UPDATE`,[req.identity!.tenantId,Number(p.distributor_id)]);
 const [existingAllocations]=await conn.execute<RowDataPacket[]>(`SELECT a.payment_submission_id,SUM(a.allocated_amount) allocated_total FROM distributor_payment_allocations a JOIN distributor_payment_submissions ps ON ps.id=a.payment_submission_id AND ps.tenant_id=a.tenant_id WHERE a.tenant_id=? AND ps.distributor_id=? AND ps.status='VERIFIED' GROUP BY a.payment_submission_id`,[req.identity!.tenantId,Number(p.distributor_id)]);
