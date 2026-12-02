@@ -1,6 +1,5 @@
 name: CI
-# Integration checks include an isolated TiDB migration compatibility run.
-# The isolated migration test verifies tenant-scoped indexes across all business domains.
+# Migration SQL is review-only and must not be executed automatically or in CI.
 
 on:
   pull_request:
@@ -49,27 +48,3 @@ jobs:
       - name: Build server and client
         run: npm run build:artifacts
 
-  tenant-migrations-tidb:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    services:
-      tidb:
-        image: pingcap/tidb:v8.5.3
-        ports:
-          - 4000:4000
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Install server dependencies
-        run: npm ci --prefix server
-      - name: Apply and verify tenant migrations on isolated TiDB
-        run: node server/scripts/test-tenant-migrations.mjs
-        env:
-          TIDB_HOST: 127.0.0.1
-          TIDB_PORT: 4000
-          TIDB_USER: root
-          TIDB_PASSWORD: ""
