@@ -1,4 +1,6 @@
 import { type Request, type Response, type NextFunction } from 'express';
+import { isTenantEnabled } from '../../middleware/tenant-access.js';
+export { isTenantEnabled } from '../../middleware/tenant-access.js';
 import { createHmac, createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
@@ -25,6 +27,7 @@ export const rateLimit = (key:string, max:number, windowMs:number) => {
   return current.count>max;
 };
 export const rateKey=(req:Request)=>String(req.ip || req.socket.remoteAddress || 'unknown');
+
 
 export type Identity = { id:number; tenantId:number; role:string; distributorId:number|null; username:string };
 export type AuthedRequest = Request & { identity?: Identity; sessionId?: string; tenantId?: number };
@@ -67,7 +70,10 @@ export const sign = (identity:Identity, sessionId:string) => {
   return `${payload}.${sig}`;
 };
 export const authMiddleware = async (req:AuthedRequest,res:Response,next:NextFunction) => {
-  if (req.identity && req.tenantId) return next();
+  if (req.identity && req.tenantId) {
+    if (!isTenantEnabled(req.tenantId)) return res.status(403).json({ok:false,message:'Tenant ini belum diaktifkan. Isolasi data lintas tenant masih dalam tahap validasi.'});
+    return next();
+  }
   try {
     if (!secret) return res.status(503).json({ok:false,message:'AUTH_TOKEN_SECRET belum diatur di server.'});
     const token = (req.headers.authorization || '').replace(/^Bearer\s+/i,'') || readCookie(req, AUTH_COOKIE);
@@ -86,6 +92,10 @@ export const authMiddleware = async (req:AuthedRequest,res:Response,next:NextFun
     if(!users.length||Number(users[0].is_active)!==1) return res.status(401).json({ok:false,message:'Akun tidak aktif atau tidak ditemukan. Silakan login kembali.'});
     const user=users[0],tenantId=Number(user.tenant_id);
     if(!Number.isSafeInteger(tenantId)||tenantId<=0) return res.status(401).json({ok:false,message:'Tenant akun tidak valid. Silakan hubungi administrator.'});
+    // SAFETY GATE: until every SQL path is tenant-scoped and cross-tenant tests pass,
+    // this production codebase deliberately serves tenant 1 only. Never expose
+    // tenant 2+ data through legacy queries that do not yet include tenant_id.
+    if (!isTenantEnabled(tenantId)) return res.status(403).json({ok:false,message:'Tenant ini belum diaktifkan. Isolasi data lintas tenant masih dalam tahap validasi.'});
     const [tenants]=await pool.execute<RowDataPacket[]>(`SELECT id FROM tenants WHERE id=? AND status='ACTIVE' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1`,[tenantId]);
     if(!tenants.length) return res.status(403).json({ok:false,message:'Tenant tidak aktif atau masa paket telah berakhir.'});
     const [sessions]=await pool.execute<RowDataPacket[]>(`SELECT session_id FROM auth_sessions WHERE session_id=? AND user_id=? AND tenant_id=? AND revoked_at IS NULL AND expires_at>CURRENT_TIMESTAMP LIMIT 1`,[sessionId,userId,tenantId]);
