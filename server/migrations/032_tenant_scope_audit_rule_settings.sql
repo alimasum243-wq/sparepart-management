@@ -1,21 +1,21 @@
 -- 032_tenant_scope_audit_rule_settings.sql
 -- Per-tenant audit thresholds. REVIEW ONLY: do not execute automatically or in CI.
 -- Run only after migration 031 has been reviewed and applied in the target database.
+-- This additive table avoids altering the legacy global audit_rule_settings primary key.
 
-ALTER TABLE audit_rule_settings
-  ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+CREATE TABLE IF NOT EXISTS tenant_audit_rule_settings (
+  tenant_id BIGINT NOT NULL,
+  retail_drop_threshold_percent DECIMAL(5,2) NOT NULL DEFAULT 20.00,
+  sales_rise_threshold_percent DECIMAL(5,2) NOT NULL DEFAULT 20.00,
+  rapid_sales_note_minutes INT NOT NULL DEFAULT 10,
+  updated_by_user_id BIGINT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (tenant_id),
+  KEY idx_tenant_audit_rule_settings_updated_by (updated_by_user_id)
+) ENGINE=InnoDB;
 
--- The legacy table used a global tinyint primary key (normally id=1).
--- Widen it before creating one settings row per tenant.
-ALTER TABLE audit_rule_settings
-  MODIFY COLUMN id BIGINT NOT NULL AUTO_INCREMENT;
-
-ALTER TABLE audit_rule_settings
-  ADD UNIQUE INDEX IF NOT EXISTS uq_audit_rule_settings_tenant_id (tenant_id);
-
--- Preserve existing tenant settings; create defaults for any tenant that does
--- not yet have its own row. Defaults match the legacy single-tenant settings.
-INSERT INTO audit_rule_settings (
+-- Preserve the legacy defaults and provision one row for every existing tenant.
+INSERT INTO tenant_audit_rule_settings (
   tenant_id,
   retail_drop_threshold_percent,
   sales_rise_threshold_percent,
@@ -24,10 +24,11 @@ INSERT INTO audit_rule_settings (
 )
 SELECT
   t.id,
-  20.00,
-  20.00,
-  10,
+  COALESCE(legacy.retail_drop_threshold_percent, 20.00),
+  COALESCE(legacy.sales_rise_threshold_percent, 20.00),
+  COALESCE(legacy.rapid_sales_note_minutes, 10),
   NULL
 FROM tenants t
-LEFT JOIN audit_rule_settings ars ON ars.tenant_id = t.id
-WHERE ars.id IS NULL;
+LEFT JOIN audit_rule_settings legacy ON legacy.id = 1
+LEFT JOIN tenant_audit_rule_settings current_settings ON current_settings.tenant_id = t.id
+WHERE current_settings.tenant_id IS NULL;
