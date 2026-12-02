@@ -6,7 +6,7 @@
 - `database/migrations/` adalah arsip/artefak historis. Jangan menjalankan isinya sebagai jalur migrasi kedua.
 - File migrasi historis `001`–`031` dipertahankan apa adanya. Jangan mengganti nama, mengurutkan ulang, mengedit, atau menjalankannya ulang untuk menghilangkan bentrokan nomor.
 - Bentrokan nomor `004` dan `005` merupakan warisan historis. Nama file lengkap menjadi identitas migrasi. Urutan deterministiknya berdasarkan nomor lalu nama file.
-- Semua migrasi baru wajib memakai nomor tiga digit unik mulai `032` dan nama deskriptif, misalnya `032_add_example_column.sql`.
+- Semua migrasi baru wajib memakai nomor tiga digit unik dan berurutan mulai `032` tanpa nomor lompat, serta nama deskriptif, misalnya `032_add_example_column.sql`.
 - Jangan menambahkan batas kuota transaksi FREE atau mengubah aturan operasional bisnis utama melalui pembenahan migrasi ini.
 
 ## Ledger `schema_migrations`
@@ -34,7 +34,7 @@ npm run db:migrate -- apply
 3. Pastikan tidak ada migrasi lama yang belum diterapkan atau perubahan manual yang belum tercermin di repository.
 4. Jalankan `status` terlebih dahulu. Baseline tidak boleh dijalankan hanya karena nomor migrasi sudah ada di GitHub.
 5. Baseline harus menyebutkan nama file secara eksplisit. Jalankan hanya untuk file yang seluruh efeknya sudah diverifikasi di database. Jangan memakai daftar otomatis berdasarkan nomor.
-6. `008_inventory_adjustments.sql` diketahui belum sepenuhnya tercermin di produksi karena tabel induk `inventory_adjustments` pernah ditemukan tidak ada. Jangan baseline file 008 sebelum seluruh efeknya direkonsiliasi. Migration 031 yang membuat tabel tersebut tetap perlu review dan persetujuan tersendiri.
+6. `008_inventory_adjustments.sql` diketahui belum sepenuhnya tercermin di produksi karena tabel induk `inventory_adjustments` pernah ditemukan tidak ada. Jangan baseline file 008 sebelum seluruh efeknya direkonsiliasi. Setelah verifikasi dan perbaikan manual, perintah baseline untuk file 008 juga wajib menyertakan `--confirm-008-reconciled`. Migration 031 yang membuat tabel tersebut tetap perlu review dan persetujuan tersendiri.
 7. Migration 031 belum boleh dicatat sebagai baseline karena belum dijalankan di produksi.
 8. Periksa ulang `status` setelah setiap batch baseline.
 
