@@ -1726,14 +1726,12 @@ function parseBankCsv(text: string) {
     if (m) return m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0");
     throw new Error("Tanggal CSV tidak terbaca: " + s);
   };
-  return records
-    .slice(1)
-    .map((r) => ({
-      transaction_date: date(r[dateIdx] || ""),
-      external_reference: refIdx < 0 ? "" : (r[refIdx] || "").trim(),
-      description: (r[descIdx] || "").trim(),
-      debit: num(r[debitIdx] || ""),
-      credit: num(r[creditIdx] || ""),
-      running_balance: balanceIdx < 0 || !(r[balanceIdx] || "").trim() ? null : num(r[balanceIdx]),
-    }));
+  return records.slice(1).map((r) => ({
+    transaction_date: date(r[dateIdx] || ""),
+    external_reference: refIdx < 0 ? "" : (r[refIdx] || "").trim(),
+    description: (r[descIdx] || "").trim(),
+    debit: num(r[debitIdx] || ""),
+    credit: num(r[creditIdx] || ""),
+    running_balance: balanceIdx < 0 || !(r[balanceIdx] || "").trim() ? null : num(r[balanceIdx]),
+  }));
 }

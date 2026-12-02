@@ -99,12 +99,10 @@ router.post("/api/retail/sales", async (req, res) => {
     rawItems.length < 1 ||
     rawItems.length > 100
   ) {
-    return res
-      .status(400)
-      .json({
-        ok: false,
-        message: "Tanggal, akun kas/bank, dan rincian barang wajib diisi dengan benar.",
-      });
+    return res.status(400).json({
+      ok: false,
+      message: "Tanggal, akun kas/bank, dan rincian barang wajib diisi dengan benar.",
+    });
   }
   const items = rawItems.map((x: any) => ({
     productId: Number(x.product_id),
@@ -128,21 +126,17 @@ router.post("/api/retail/sales", async (req, res) => {
         !hasAtMost2Decimals(x.unitPrice),
     )
   ) {
-    return res
-      .status(400)
-      .json({
-        ok: false,
-        message:
-          "Setiap barang wajib memiliki produk, jumlah positif, dan harga jual manual lebih dari nol.",
-      });
+    return res.status(400).json({
+      ok: false,
+      message:
+        "Setiap barang wajib memiliki produk, jumlah positif, dan harga jual manual lebih dari nol.",
+    });
   }
   if (new Set(items.map((x: any) => x.productId)).size !== items.length)
-    return res
-      .status(400)
-      .json({
-        ok: false,
-        message: "Produk yang sama tidak boleh dicantumkan dua kali; gabungkan jumlah dan harga.",
-      });
+    return res.status(400).json({
+      ok: false,
+      message: "Produk yang sama tidak boleh dicantumkan dua kali; gabungkan jumlah dan harga.",
+    });
   const totalQty = new Map<number, number>();
   for (const item of items)
     totalQty.set(item.productId, (totalQty.get(item.productId) || 0) + item.quantity);
@@ -372,27 +366,23 @@ router.post("/api/retail/sales", async (req, res) => {
       ],
     );
     await conn.commit();
-    return res
-      .status(201)
-      .json({
-        ok: true,
-        message: "Penjualan retail tersimpan; stok gudang dan jurnal sudah diperbarui.",
-        sale: {
-          id: sale.insertId,
-          sale_code: saleCode,
-          total: subtotal,
-          cost_total: costTotal,
-          gross_profit: Math.round((subtotal - costTotal) * 100) / 100,
-        },
-      });
+    return res.status(201).json({
+      ok: true,
+      message: "Penjualan retail tersimpan; stok gudang dan jurnal sudah diperbarui.",
+      sale: {
+        id: sale.insertId,
+        sale_code: saleCode,
+        total: subtotal,
+        cost_total: costTotal,
+        gross_profit: Math.round((subtotal - costTotal) * 100) / 100,
+      },
+    });
   } catch (error) {
     await conn.rollback();
-    return res
-      .status(400)
-      .json({
-        ok: false,
-        message: safeOperationalMessage(error, "Penjualan retail gagal disimpan."),
-      });
+    return res.status(400).json({
+      ok: false,
+      message: safeOperationalMessage(error, "Penjualan retail gagal disimpan."),
+    });
   } finally {
     conn.release();
   }
@@ -494,13 +484,11 @@ router.post("/api/expenses", async (req, res) => {
       ],
     );
     await conn.commit();
-    return res
-      .status(201)
-      .json({
-        ok: true,
-        message: "Pengeluaran dan jurnal berhasil dicatat.",
-        expense_code: expenseCode,
-      });
+    return res.status(201).json({
+      ok: true,
+      message: "Pengeluaran dan jurnal berhasil dicatat.",
+      expense_code: expenseCode,
+    });
   } catch (error) {
     await conn.rollback();
     return res

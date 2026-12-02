@@ -65,12 +65,10 @@ router.post(
       id = Number(req.params.id),
       reason = String(req.body?.reason || "").trim();
     if (!Number.isInteger(id) || id <= 0 || !validCashSessionCancelReason(reason))
-      return res
-        .status(400)
-        .json({
-          ok: false,
-          message: "ID dan alasan pembatalan minimal 10 karakter (maks. 1000) wajib diisi.",
-        });
+      return res.status(400).json({
+        ok: false,
+        message: "ID dan alasan pembatalan minimal 10 karakter (maks. 1000) wajib diisi.",
+      });
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
@@ -140,15 +138,13 @@ router.get(
         offset,
       });
     } catch (e) {
-      return res
-        .status(503)
-        .json({
-          ok: false,
-          message: safeOperationalMessage(
-            e,
-            "Tabel rekonsiliasi belum tersedia; jalankan migration 020 setelah audit schema.",
-          ),
-        });
+      return res.status(503).json({
+        ok: false,
+        message: safeOperationalMessage(
+          e,
+          "Tabel rekonsiliasi belum tersedia; jalankan migration 020 setelah audit schema.",
+        ),
+      });
     }
   },
 );
@@ -227,21 +223,17 @@ router.post(
         ],
       );
       await conn.commit();
-      return res
-        .status(201)
-        .json({
-          ok: true,
-          session: { id: ins.insertId, session_code: code, status: "OPEN", opened_at: openedAt },
-          message: "Sesi dibuka dengan waktu database; tidak ada jurnal yang dibuat.",
-        });
+      return res.status(201).json({
+        ok: true,
+        session: { id: ins.insertId, session_code: code, status: "OPEN", opened_at: openedAt },
+        message: "Sesi dibuka dengan waktu database; tidak ada jurnal yang dibuat.",
+      });
     } catch (e) {
       await conn.rollback();
-      return res
-        .status(400)
-        .json({
-          ok: false,
-          message: safeOperationalMessage(e, "Gagal membuka sesi rekonsiliasi."),
-        });
+      return res.status(400).json({
+        ok: false,
+        message: safeOperationalMessage(e, "Gagal membuka sesi rekonsiliasi."),
+      });
     } finally {
       conn.release();
     }
@@ -324,12 +316,10 @@ router.post(
       });
     } catch (e) {
       await conn.rollback();
-      return res
-        .status(400)
-        .json({
-          ok: false,
-          message: safeOperationalMessage(e, "Gagal menutup sesi rekonsiliasi."),
-        });
+      return res.status(400).json({
+        ok: false,
+        message: safeOperationalMessage(e, "Gagal menutup sesi rekonsiliasi."),
+      });
     } finally {
       conn.release();
     }
@@ -344,15 +334,13 @@ router.get("/api/opening-balances", async (req, res) => {
     );
     return res.json({ ok: true, items });
   } catch (e) {
-    return res
-      .status(503)
-      .json({
-        ok: false,
-        message: safeOperationalMessage(
-          e,
-          "Fitur Saldo Awal belum tersedia; jalankan migration 026_opening_cash_balances.sql.",
-        ),
-      });
+    return res.status(503).json({
+      ok: false,
+      message: safeOperationalMessage(
+        e,
+        "Fitur Saldo Awal belum tersedia; jalankan migration 026_opening_cash_balances.sql.",
+      ),
+    });
   }
 });
 router.post("/api/opening-balances", async (req, res) => {
@@ -511,25 +499,21 @@ router.post("/api/opening-balances", async (req, res) => {
       ],
     );
     await conn.commit();
-    return res
-      .status(201)
-      .json({
-        ok: true,
-        message: "Saldo awal kas/bank berhasil dicatat dan dijurnal.",
-        batch_code: batchCode,
-        journal_code: journalCode,
-        journal_entry_id: journalId,
-        amount,
-      });
+    return res.status(201).json({
+      ok: true,
+      message: "Saldo awal kas/bank berhasil dicatat dan dijurnal.",
+      batch_code: batchCode,
+      journal_code: journalCode,
+      journal_entry_id: journalId,
+      amount,
+    });
   } catch (e) {
     await conn.rollback();
     const duplicate = (e as { code?: string })?.code === "ER_DUP_ENTRY";
-    return res
-      .status(duplicate ? 409 : 400)
-      .json({
-        ok: false,
-        message: safeOperationalMessage(e, "Gagal mencatat saldo awal kas/bank."),
-      });
+    return res.status(duplicate ? 409 : 400).json({
+      ok: false,
+      message: safeOperationalMessage(e, "Gagal mencatat saldo awal kas/bank."),
+    });
   } finally {
     conn.release();
   }
@@ -606,14 +590,12 @@ router.post("/api/cash-accounts", async (req, res) => {
       ],
     );
     await conn.commit();
-    return res
-      .status(201)
-      .json({
-        ok: true,
-        message: "Akun kas/bank dibuat.",
-        id: ca.insertId,
-        account_code: String(code),
-      });
+    return res.status(201).json({
+      ok: true,
+      message: "Akun kas/bank dibuat.",
+      id: ca.insertId,
+      account_code: String(code),
+    });
   } catch (e) {
     await conn.rollback();
     return res
@@ -698,12 +680,10 @@ router.patch("/api/cash-accounts/:id/source", async (req, res) => {
     });
   } catch (e) {
     await conn.rollback();
-    return res
-      .status(400)
-      .json({
-        ok: false,
-        message: safeOperationalMessage(e, "Gagal mengubah kategori sumber akun."),
-      });
+    return res.status(400).json({
+      ok: false,
+      message: safeOperationalMessage(e, "Gagal mengubah kategori sumber akun."),
+    });
   } finally {
     conn.release();
   }
@@ -894,22 +874,18 @@ router.post("/api/cash-management", async (req, res) => {
       [tenantId, (req as any).identity?.id || null, tx.insertId, `${code} ${type} ${amt}`],
     );
     await conn.commit();
-    return res
-      .status(201)
-      .json({
-        ok: true,
-        message: "Transaksi kas/bank berhasil dicatat dan dijurnal.",
-        transaction_code: code,
-        journal_entry_id: journalId,
-      });
+    return res.status(201).json({
+      ok: true,
+      message: "Transaksi kas/bank berhasil dicatat dan dijurnal.",
+      transaction_code: code,
+      journal_entry_id: journalId,
+    });
   } catch (e) {
     await conn.rollback();
-    return res
-      .status(400)
-      .json({
-        ok: false,
-        message: safeOperationalMessage(e, "Gagal mencatat transaksi kas/bank."),
-      });
+    return res.status(400).json({
+      ok: false,
+      message: safeOperationalMessage(e, "Gagal mencatat transaksi kas/bank."),
+    });
   } finally {
     conn.release();
   }
