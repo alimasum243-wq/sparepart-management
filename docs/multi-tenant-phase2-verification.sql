@@ -74,7 +74,7 @@ WHERE TABLE_SCHEMA = DATABASE()
 
 SELECT t.id AS tenant_id, COUNT(ars.id) AS audit_rule_rows
 FROM tenants t
-LEFT JOIN audit_rule_settings ars ON ars.tenant_id = t.id
+LEFT JOIN tenant_audit_rule_settings ars ON ars.tenant_id = t.id
 GROUP BY t.id
 HAVING COUNT(ars.id) <> 1
 ORDER BY t.id;
