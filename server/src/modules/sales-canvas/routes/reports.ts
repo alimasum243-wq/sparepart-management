@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Response, type NextFunction } from 'express';
 import * as shared from '../shared.js';
 import type { AuthedRequest, Identity } from '../shared.js';
 import { authMiddleware, ownerMiddleware, distributor } from '../../../middleware/auth.js';
@@ -11,6 +11,14 @@ import type { PoolConnection } from 'mysql2/promise';
 const { todayJakarta, authRate, rateLimit, rateKey, secret, AUTH_COOKIE, authCookieOptions, setAuthCookie, clearAuthCookie, readCookie, refreshProductAverageCost, dateOnly, hashPassword, verifyPassword, sign, code, assertAccountingPeriodOpen, accountId, journal } = shared;
 
 const router = Router();
+
+const ownerApprovalOnly = (req: AuthedRequest, res: Response, next: NextFunction): void => {
+  if (req.identity?.role !== 'OWNER') {
+    res.status(403).json({ ok: false, message: 'Persetujuan laporan penjualan hanya dapat dilakukan oleh Owner.' });
+    return;
+  }
+  next();
+};
 
 router.get('/admin/receivables-aging',authMiddleware,ownerMiddleware,async(req:AuthedRequest,res)=>{
  const tenantId=req.identity!.tenantId;
@@ -122,7 +130,7 @@ router.get('/admin/audit/remittances',authMiddleware,ownerMiddleware,async(req:A
 });
 
 router.get('/admin/sales-reports',authMiddleware,ownerMiddleware,async(req:AuthedRequest,res)=>{const tenantId=req.identity!.tenantId;const [rows]=await pool.query<RowDataPacket[]>(`SELECT r.*,d.distributor_name,COALESCE(x.sales_total,0) sales_total,COALESCE(x.cost_total,0) cost_total FROM distributor_sales_reports r JOIN distributors d ON d.id=r.distributor_id AND d.tenant_id=r.tenant_id LEFT JOIN (SELECT tenant_id,report_id,SUM(line_total) sales_total,SUM(cost_total) cost_total FROM distributor_sales_report_items GROUP BY tenant_id,report_id) x ON x.report_id=r.id AND x.tenant_id=r.tenant_id WHERE r.tenant_id=? ORDER BY r.created_at DESC`,[tenantId]);res.json({ok:true,reports:rows});});
-router.post('/admin/sales-reports/:id/approve',authMiddleware,ownerMiddleware,async(req:AuthedRequest,res)=>{
+router.post('/admin/sales-reports/:id/approve',authMiddleware,ownerApprovalOnly,async(req:AuthedRequest,res)=>{
  const dueInput=req.body?.due_date; if(dueInput!=null&&!isDateOnly(String(dueInput)))return res.status(400).json({ok:false,message:'Tanggal jatuh tempo tidak valid.'});
  const conn=await pool.getConnection();try{await conn.beginTransaction();const id=Number(req.params.id);const [rs]=await conn.execute<RowDataPacket[]>(`SELECT * FROM distributor_sales_reports WHERE id=? AND tenant_id=? AND status='SUBMITTED' FOR UPDATE`,[id,req.identity!.tenantId]);if(!rs.length)throw new Error('Laporan tidak ditemukan atau sudah diproses.');const report=rs[0];await assertAccountingPeriodOpen(conn,dateOnly(report.report_date),req.identity!.tenantId);const [items]=await conn.execute<RowDataPacket[]>(`SELECT * FROM distributor_sales_report_items WHERE report_id=? AND tenant_id=?`,[id,req.identity!.tenantId]);if(!items.length)throw new Error('Laporan tidak memiliki rincian.');
   const [loc]=await conn.execute<RowDataPacket[]>(`SELECT id FROM stock_locations WHERE tenant_id=? AND distributor_id=? AND location_type='DISTRIBUTOR' AND is_active=1 LIMIT 1 FOR UPDATE`,[req.identity!.tenantId,report.distributor_id]);if(!loc.length)throw new Error('Lokasi stok distributor tidak ditemukan.');
