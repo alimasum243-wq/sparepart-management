@@ -127,7 +127,7 @@ router.post("/api/retail/sales", async (req,res) => {
         [`${saleCode}-${n+1}`,item.productId,warehouseId,item.quantity,item.unitCost,sale.insertId,`Penjualan retail ${saleCode}`,(req as any).identity?.id || null]
       );
     }
-    for(const productId of prepared.map((item:any)=>Number(item.productId))) await refreshProductAverageCost(conn,productId);
+    for(const productId of prepared.map((item:any)=>Number(item.productId))) await refreshProductAverageCost(conn,Number((req as any).identity?.tenantId),productId);
     const journalCode=`JRN-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
     const [journal]=await conn.execute<ResultSetHeader>(
       `INSERT INTO journal_entries (journal_code,journal_date,source_type,source_id,description,status,created_by_user_id)
