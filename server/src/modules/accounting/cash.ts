@@ -453,6 +453,7 @@ router.post("/api/opening-balances", async (req, res) => {
         ledgerId,
         amount,
         `Saldo awal ${cash[0].account_name}`,
+        tenantId,
         journalId,
         Number(openingEquity[0].id),
         amount,
