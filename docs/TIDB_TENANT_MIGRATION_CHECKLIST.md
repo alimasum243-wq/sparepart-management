@@ -1,0 +1,142 @@
+# Checklist persiapan migrasi tenant di TiDB
+
+Dokumen ini untuk review dan eksekusi manual terkontrol. Tidak ada migrasi yang dijalankan otomatis.
+
+## Urutan yang benar
+
+1. Backup database TiDB Cloud dan pastikan backup dapat dipulihkan.
+2. Pastikan Migration 030 dan histori sebelumnya sudah direkonsiliasi.
+3. Audit lalu terapkan `031_tenant_domain_isolation.sql`. Jangan lanjut bila ada DDL yang gagal di tengah.
+4. Verifikasi seluruh kolom `tenant_id` dan indeks yang dibuat Migration 031.
+5. Terapkan `032_tenant_scope_audit_rule_settings.sql`.
+6. Jalankan pemeriksaan duplikasi di bawah.
+7. Jika semua hasil duplikasi kosong dan nama indeks lama cocok, terapkan `033_tenant_scoped_business_code_indexes.sql`.
+8. Jalankan verifikasi akhir di bagian bawah.
+
+**Jangan jalankan 032 atau 033 sebelum 031 berhasil lengkap.** TiDB DDL dapat auto-commit; setelah kegagalan, periksa struktur aktual sebelum melanjutkan. Jangan mengulang seluruh file secara membabi buta.
+
+## Pemeriksaan sebelum Migration 031
+
+Pastikan tabel dan baseline saat ini:
+```sql
+SHOW CREATE TABLE schema_migrations;
+SELECT version, checksum, applied_at, applied_by, notes
+FROM schema_migrations
+ORDER BY version;
+SHOW CREATE TABLE tenants;
+SHOW CREATE TABLE tenant_settings;
+```
+
+Periksa semua nama indeks unik lama yang akan diganti:
+```sql
+SHOW INDEX FROM products;
+SHOW INDEX FROM stock_locations;
+SHOW INDEX FROM suppliers;
+SHOW INDEX FROM distributors;
+SHOW INDEX FROM accounts;
+SHOW INDEX FROM cash_accounts;
+SHOW INDEX FROM purchases;
+SHOW INDEX FROM retail_sales;
+SHOW INDEX FROM journal_entries;
+SHOW INDEX FROM expenses;
+SHOW INDEX FROM stock_movements;
+SHOW INDEX FROM consignment_deliveries;
+SHOW INDEX FROM distributor_sales_reports;
+SHOW INDEX FROM inventory_adjustments;
+```
+
+## Pemeriksaan setelah Migration 031
+
+Pastikan kolom tenant ada di tabel berikut:
+```sql
+SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT
+FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND COLUMN_NAME = 'tenant_id'
+ORDER BY TABLE_NAME;
+```
+
+Pastikan tenant lama tetap memiliki ID 1:
+```sql
+SELECT id, tenant_key, name, status FROM tenants ORDER BY id;
+SELECT tenant_id, COUNT(*) AS user_count FROM users GROUP BY tenant_id;
+SELECT tenant_id, COUNT(*) AS product_count FROM products GROUP BY tenant_id;
+```
+
+## Pemeriksaan duplikasi sebelum Migration 033
+
+Setiap query di bawah harus menghasilkan **nol baris**. Jika ada hasil, jangan jalankan Migration 033; periksa data dan tentukan kode unik yang benar per tenant.
+
+```sql
+SELECT tenant_id, sku, COUNT(*) AS duplicate_count
+FROM products GROUP BY tenant_id, sku HAVING COUNT(*) > 1;
+
+SELECT tenant_id, location_code, COUNT(*) AS duplicate_count
+FROM stock_locations GROUP BY tenant_id, location_code HAVING COUNT(*) > 1;
+
+SELECT tenant_id, supplier_code, COUNT(*) AS duplicate_count
+FROM suppliers GROUP BY tenant_id, supplier_code HAVING COUNT(*) > 1;
+
+SELECT tenant_id, distributor_code, COUNT(*) AS duplicate_count
+FROM distributors GROUP BY tenant_id, distributor_code HAVING COUNT(*) > 1;
+
+SELECT tenant_id, account_code, COUNT(*) AS duplicate_count
+FROM accounts GROUP BY tenant_id, account_code HAVING COUNT(*) > 1;
+
+SELECT tenant_id, account_code, COUNT(*) AS duplicate_count
+FROM cash_accounts GROUP BY tenant_id, account_code HAVING COUNT(*) > 1;
+
+SELECT tenant_id, purchase_code, COUNT(*) AS duplicate_count
+FROM purchases GROUP BY tenant_id, purchase_code HAVING COUNT(*) > 1;
+
+SELECT tenant_id, sale_code, COUNT(*) AS duplicate_count
+FROM retail_sales GROUP BY tenant_id, sale_code HAVING COUNT(*) > 1;
+
+SELECT tenant_id, journal_code, COUNT(*) AS duplicate_count
+FROM journal_entries GROUP BY tenant_id, journal_code HAVING COUNT(*) > 1;
+
+SELECT tenant_id, expense_code, COUNT(*) AS duplicate_count
+FROM expenses GROUP BY tenant_id, expense_code HAVING COUNT(*) > 1;
+
+SELECT tenant_id, movement_code, COUNT(*) AS duplicate_count
+FROM stock_movements GROUP BY tenant_id, movement_code HAVING COUNT(*) > 1;
+
+SELECT tenant_id, delivery_code, COUNT(*) AS duplicate_count
+FROM consignment_deliveries GROUP BY tenant_id, delivery_code HAVING COUNT(*) > 1;
+
+SELECT tenant_id, report_code, COUNT(*) AS duplicate_count
+FROM distributor_sales_reports GROUP BY tenant_id, report_code HAVING COUNT(*) > 1;
+
+SELECT tenant_id, adjustment_code, COUNT(*) AS duplicate_count
+FROM inventory_adjustments GROUP BY tenant_id, adjustment_code HAVING COUNT(*) > 1;
+```
+
+## Verifikasi setelah Migration 033
+
+Periksa indeks unik pengganti:
+```sql
+SHOW INDEX FROM products;
+SHOW INDEX FROM stock_locations;
+SHOW INDEX FROM suppliers;
+SHOW INDEX FROM distributors;
+SHOW INDEX FROM accounts;
+SHOW INDEX FROM cash_accounts;
+SHOW INDEX FROM purchases;
+SHOW INDEX FROM retail_sales;
+SHOW INDEX FROM journal_entries;
+SHOW INDEX FROM expenses;
+SHOW INDEX FROM stock_movements;
+SHOW INDEX FROM consignment_deliveries;
+SHOW INDEX FROM distributor_sales_reports;
+SHOW INDEX FROM inventory_adjustments;
+```
+
+Indeks bisnis harus memakai pasangan `(tenant_id, kode)`, bukan hanya kode global. Jangan menghapus tenant_id atau mengganti data tenant lama.
+
+## Catatan penting tentang ledger migrasi saat ini
+
+Struktur TiDB yang telah dilaporkan adalah `schema_migrations(version, checksum, applied_at, applied_by, notes)`. File `server/scripts/migrate.mjs` pada branch audit masih membaca kolom `migration_name/status/execution_type/started_at/error_text` dan tidak memuat implementasi perintah `apply` pada versi yang diperiksa. Karena itu **jangan jalankan perintah migrate/baseline/apply** sampai runner dan skema ledger diselaraskan. Untuk saat ini, eksekusi SQL manual hanya dilakukan setelah review dan persetujuan eksplisit; catat hasilnya agar ledger tidak dianggap sinkron sebelum direkonsiliasi.
+
+## Batas perubahan
+
+Migration 031–033 hanya menyiapkan isolasi tenant dan keunikan kode per tenant. Tidak membuat kuota paket FREE, tidak mengubah aturan pembelian tunai, tidak mengubah transaksi operasional, dan tidak memindahkan data Tenant 1.
