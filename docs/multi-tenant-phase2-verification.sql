@@ -65,11 +65,11 @@ FROM users u JOIN tenants t ON t.id=u.tenant_id
 ORDER BY u.tenant_id, u.id;
 
 
--- 8) Confirm audit rules are isolated and provisioned once per tenant (migration 032).
+-- 8) Confirm tenant audit settings are isolated and provisioned once per tenant (migration 032).
 SELECT TABLE_NAME, COLUMN_NAME
 FROM information_schema.COLUMNS
 WHERE TABLE_SCHEMA = DATABASE()
-  AND TABLE_NAME = 'audit_rule_settings'
+  AND TABLE_NAME = 'tenant_audit_rule_settings'
   AND COLUMN_NAME = 'tenant_id';
 
 SELECT t.id AS tenant_id, COUNT(ars.id) AS audit_rule_rows
@@ -82,7 +82,7 @@ ORDER BY t.id;
 SELECT INDEX_NAME, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS indexed_columns
 FROM information_schema.STATISTICS
 WHERE TABLE_SCHEMA = DATABASE()
-  AND TABLE_NAME = 'audit_rule_settings'
+  AND TABLE_NAME = 'tenant_audit_rule_settings'
   AND NON_UNIQUE = 0
 GROUP BY INDEX_NAME
 ORDER BY INDEX_NAME;
