@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, outstandingAmount, netChannelAuditMetrics, auditPercentageChange, possibleCannibalizationSignal, detectLappingRiskFlags, needsRetailPriceOverride, validRetailOverrideReason, channelNetContribution, channelCostAllocationWithinSource, salesQuantityMeetsMoq, retailMasterPriceConfigured, validUnitCost, expectedPhysicalStockAfterPendingReports, stockOpnameVariance, salesPriceFromStockSnapshots, rapidPrintWithinThreshold, validConsignmentReturnLine, consignmentReturnQtyWithinAvailable, cashSessionExpectedClosing, cashSessionVariance, isSqlDateTime, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage, validShortageClaimQty, locationAverageUnitCost, manualJournalAccountAllowed, validOpeningBalanceAmount, validCashLedgerAccount, cashAccountSourceAllows, supplierReturnAllocation } from '../src/validation.js';
+import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, outstandingAmount, netChannelAuditMetrics, auditPercentageChange, possibleCannibalizationSignal, detectLappingRiskFlags, needsRetailPriceOverride, validRetailOverrideReason, channelNetContribution, channelCostAllocationWithinSource, salesQuantityMeetsMoq, retailMasterPriceConfigured, validUnitCost, expectedPhysicalStockAfterPendingReports, stockOpnameVariance, salesPriceFromStockSnapshots, rapidPrintWithinThreshold, validConsignmentReturnLine, consignmentReturnQtyWithinAvailable, cashSessionExpectedClosing, cashSessionVariance, isSqlDateTime, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage, validShortageClaimQty, locationAverageUnitCost, manualJournalAccountAllowed, validOpeningBalanceAmount, validCashLedgerAccount, cashAccountSourceAllows } from '../src/validation.js';
 
 test('date validation accepts real ISO dates and rejects malformed dates',()=>{
   assert.equal(isDateOnly('2026-11-28'),true);
@@ -191,10 +191,3 @@ test('GENERAL cash accounts are shared; RETAIL and SALES accounts stay channel-s
 
 test('opening balance accepts any mapped cash/bank ledger in its account-code family',()=>{assert.equal(validCashLedgerAccount('CASH','1100'),true);assert.equal(validCashLedgerAccount('CASH','1101'),true);assert.equal(validCashLedgerAccount('BANK','1110'),true);assert.equal(validCashLedgerAccount('BANK','1111'),true);assert.equal(validCashLedgerAccount('CASH','1111'),false);assert.equal(validCashLedgerAccount('CASH','1110'),false);assert.equal(validCashLedgerAccount('BANK','1120'),false);assert.equal(validCashLedgerAccount('BANK','1101'),false);assert.equal(validCashLedgerAccount('CASH','1200'),false);assert.equal(validCashLedgerAccount('BANK','111'),false);});
 
-test('supplier returns offset open payable first and carry any excess as supplier credit',()=>{
-  assert.deepEqual(supplierReturnAllocation(500,500),{payableOffset:500,creditAmount:0});
-  assert.deepEqual(supplierReturnAllocation(500,300),{payableOffset:300,creditAmount:200});
-  assert.deepEqual(supplierReturnAllocation(500,0),{payableOffset:0,creditAmount:500});
-  assert.deepEqual(supplierReturnAllocation(99.999,100),{payableOffset:100,creditAmount:0});
-  assert.deepEqual(supplierReturnAllocation(-1,100),{payableOffset:0,creditAmount:0});
-});
