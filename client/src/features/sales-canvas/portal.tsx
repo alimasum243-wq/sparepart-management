@@ -228,11 +228,6 @@ export function DistributorPortal({
       setError("Laporan ditolak; cetak nota pengajuan ditolak tidak tersedia.");
       return;
     }
-    const w = window.open("", "_blank");
-    if (!w) {
-      setError("Izinkan pop-up browser untuk mencetak nota.");
-      return;
-    }
     try {
       const log = await request(
         "/api/distributor/sales-reports/" + note.id + "/print-request",
@@ -276,7 +271,6 @@ export function DistributorPortal({
       printHtml("Nota Laporan Penjualan " + note.report_code, html);
 
     } catch (e) {
-      w.close();
       setError(e instanceof Error ? e.message : "Gagal mencetak nota laporan penjualan");
     }
   }
