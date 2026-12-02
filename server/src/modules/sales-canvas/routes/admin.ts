@@ -90,6 +90,7 @@ router.post('/admin/consignments',authMiddleware,ownerMiddleware,async(req:Authe
  }catch(e){await conn.rollback();return res.status(400).json({ok:false,message:safeOperationalMessage(e,'Gagal mencatat titipan.')});}finally{conn.release();}
 });
 
+// Distributor API exposes distributor-price valuation only; HPP remains owner-only.
 router.get('/distributor/stock',authMiddleware,distributor,async(req:AuthedRequest,res)=>{
  try{const [rows]=await pool.execute<RowDataPacket[]>(`SELECT p.id product_id,p.sku,p.product_name,p.unit,p.distributor_price, SUM(CASE WHEN sm.to_location_id=sl.id THEN sm.quantity ELSE 0 END)-SUM(CASE WHEN sm.from_location_id=sl.id THEN sm.quantity ELSE 0 END) stock_qty, (SUM(CASE WHEN sm.to_location_id=sl.id THEN sm.quantity ELSE 0 END)-SUM(CASE WHEN sm.from_location_id=sl.id THEN sm.quantity ELSE 0 END))*COALESCE(p.distributor_price,0) stock_value FROM stock_locations sl JOIN stock_movements sm ON (sm.to_location_id=sl.id OR sm.from_location_id=sl.id) AND sm.tenant_id=sl.tenant_id JOIN products p ON p.id=sm.product_id AND p.tenant_id=sm.tenant_id WHERE sl.tenant_id=? AND sl.distributor_id=? AND sl.location_type='DISTRIBUTOR' GROUP BY p.id,p.sku,p.product_name,p.unit,p.distributor_price HAVING stock_qty>0 ORDER BY p.product_name`,[req.identity!.tenantId,req.identity!.distributorId]);return res.json({ok:true,items:rows});}catch(e){return res.status(500).json({ok:false,message:'Gagal memuat stok titipan.'});}
 });
