@@ -1,6 +1,5 @@
 import type { RowDataPacket } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
-import { pool } from "../db.js";
 import { money2 } from "../validation.js";
 
 export const todayJakarta = ():string => {
