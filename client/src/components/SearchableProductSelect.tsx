@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 type ProductOption = {
   id?: string | number;
@@ -29,6 +29,7 @@ export default function SearchableProductSelect({
   emptyLabel = "Produk tidak ditemukan",
 }: Props) {
   const listId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const selected = products.find((product) => String(product.id ?? product.product_id) === value);
   const selectedLabel = selected
     ? `${selected.sku ? `${selected.sku} · ` : ""}${selected.product_name}`
@@ -39,6 +40,10 @@ export default function SearchableProductSelect({
   useEffect(() => {
     if (!open) setQuery(selectedLabel);
   }, [selectedLabel, open]);
+
+  useEffect(() => {
+    inputRef.current?.setCustomValidity("");
+  }, [value]);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLocaleLowerCase("id-ID");
@@ -59,6 +64,7 @@ export default function SearchableProductSelect({
   return (
     <div className="searchable-select">
       <input
+        ref={inputRef}
         type="search"
         role="combobox"
         aria-label="Cari produk berdasarkan nama atau SKU"
@@ -72,6 +78,7 @@ export default function SearchableProductSelect({
         autoComplete="off"
         onFocus={() => setOpen(true)}
         onChange={(event) => {
+          event.currentTarget.setCustomValidity("");
           setQuery(event.target.value);
           setOpen(true);
           if (value) onChange("");
