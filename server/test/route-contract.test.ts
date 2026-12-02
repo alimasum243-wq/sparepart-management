@@ -97,3 +97,12 @@ test("opening balance offset to equity 3900 is stored on the credit side", () =>
     /account_id,balance_date,debit,credit,notes,batch_id,journal_entry_id,created_by_user_id\) VALUES \(\?,\?,\?,0,\?,\?,\?,\?,\?\)/,
   );
 });
+
+test("only OWNER may approve a Sales report", () => {
+  const source = readFileSync("src/modules/sales-canvas/routes/reports.ts", "utf8");
+  assert.match(source, /req\.identity\?\.role !== 'OWNER'/);
+  assert.match(
+    source,
+    /router\.post\('\/admin\/sales-reports\/:id\/approve',authMiddleware,ownerApprovalOnly,/,
+  );
+});
