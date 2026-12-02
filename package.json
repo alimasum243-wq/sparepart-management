@@ -11,6 +11,8 @@
     "build:artifacts": "npm run build --prefix server && npm run build --prefix client",
     "start": "npm start --prefix server",
     "lint": "npm run lint --prefix server && npm run lint --prefix client",
-    "typecheck": "npm run typecheck --prefix server && npm run typecheck --prefix client"
+    "typecheck": "npm run typecheck --prefix server && npm run typecheck --prefix client",
+    "format:write": "npx --yes prettier@3.5.3 --write server/src/modules/accounting/cash.ts server/src/modules/accounting/retail-sales.ts client/src/features/accounting/index.tsx client/src/features/sales-canvas/portal.tsx client/src/style.css",
+    "format:check": "npx --yes prettier@3.5.3 --check server/src/modules/accounting/cash.ts server/src/modules/accounting/retail-sales.ts client/src/features/accounting/index.tsx client/src/features/sales-canvas/portal.tsx client/src/style.css"
   }
 }
