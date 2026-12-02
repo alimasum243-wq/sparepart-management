@@ -1516,170 +1516,168 @@ export function DistributorShortageClaims({
   }
   return (
     <section className="panel purchase-panel">
-        <div className="section-head">
-          <div>
-            <span className="eyebrow">KLAIM STOK</span>
-            <h2>Laporkan barang kurang / hilang</h2>
-            <p>Ajukan klaim untuk diperiksa owner. Klaim belum mengubah stok atau tagihan.</p>
-          </div>
+      <div className="section-head">
+        <div>
+          <span className="eyebrow">KLAIM STOK</span>
+          <h2>Laporkan barang kurang / hilang</h2>
+          <p>Ajukan klaim untuk diperiksa owner. Klaim belum mengubah stok atau tagihan.</p>
         </div>
-        {error && <div className="form-alert error-alert">{error}</div>}
-        {message && <div className="form-alert success-alert">{message}</div>}
-        <form onSubmit={submit}>
-          <div className="form-grid">
-            <label className="field">
-              Tanggal klaim *
-              <input
-                type="date"
-                value={claimDate}
-                onChange={(e) => setClaimDate(e.target.value)}
-                required
-              />
-            </label>
-            <label className="field">
-              Nota titipan *
-              <select
-                value={deliveryId}
-                onChange={(e) => {
-                  setDeliveryId(e.target.value);
-                  setItems([{ product_id: "", quantity: "1", note: "" }]);
-                }}
-                required
-              >
-                <option value="">Pilih nota titipan</option>
-                {deliveries.map((d: any) => (
-                  <option key={d.id} value={d.id}>
-                    {d.delivery_code} · {String(d.delivery_date).slice(0, 10)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field full-field">
-              Referensi bukti foto / dokumen (URL atau keterangan)
-              <input
-                maxLength={1000}
-                value={evidence}
-                onChange={(e) => setEvidence(e.target.value)}
-                placeholder="Link foto atau lokasi bukti"
-              />
-            </label>
-            <label className="field full-field">
-              Catatan
-              <input
-                maxLength={1000}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Jelaskan barang yang kurang"
-              />
-            </label>
-          </div>
-          {items.map((it: any, i: number) => (
-            <div className="purchase-item" key={i}>
-              <div className="item-topline">
-                <strong>Item klaim {i + 1}</strong>
-                <button
-                  type="button"
-                  className="remove-button"
-                  disabled={items.length === 1}
-                  onClick={() => setItems((a) => a.filter((_, j) => j !== i))}
-                >
-                  Hapus
-                </button>
-              </div>
-              <div className="form-grid">
-                <label className="field">
-                  Barang *
-                  <SearchableProductSelect
-                    products={(delivery?.items || []).map((product: any) => ({
-                      ...product,
-                      product_name: product.product_name || product.product_name_snapshot,
-                    }))}
-                    value={it.product_id}
-                    onChange={(value) =>
-                      setItems((a) => a.map((x, j) => (j === i ? { ...x, product_id: value } : x)))
-                    }
-                    required
-                  />
-                </label>
-                <label className="field">
-                  Jumlah kurang *
-                  <input
-                    type="number"
-                    min="0.001"
-                    step="0.001"
-                    max={availableQty(it.product_id) || 1000000}
-                    value={it.quantity}
-                    onChange={(e) =>
-                      setItems((a) =>
-                        a.map((x, j) => (j === i ? { ...x, quantity: e.target.value } : x)),
-                      )
-                    }
-                    required
-                  />
-                </label>
-                <label className="field full-field">
-                  Catatan item
-                  <input
-                    maxLength={500}
-                    value={it.note}
-                    onChange={(e) =>
-                      setItems((a) =>
-                        a.map((x, j) => (j === i ? { ...x, note: e.target.value } : x)),
-                      )
-                    }
-                  />
-                </label>
-              </div>
-            </div>
-          ))}
-          <div className="form-actions">
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={() => setItems((a) => [...a, { product_id: "", quantity: "1", note: "" }])}
+      </div>
+      {error && <div className="form-alert error-alert">{error}</div>}
+      {message && <div className="form-alert success-alert">{message}</div>}
+      <form onSubmit={submit}>
+        <div className="form-grid">
+          <label className="field">
+            Tanggal klaim *
+            <input
+              type="date"
+              value={claimDate}
+              onChange={(e) => setClaimDate(e.target.value)}
+              required
+            />
+          </label>
+          <label className="field">
+            Nota titipan *
+            <select
+              value={deliveryId}
+              onChange={(e) => {
+                setDeliveryId(e.target.value);
+                setItems([{ product_id: "", quantity: "1", note: "" }]);
+              }}
+              required
             >
-              Tambah item
-            </button>
-            <button className="primary-button" disabled={busy}>
-              {busy ? "Mengirim..." : "Ajukan klaim"}
-            </button>
+              <option value="">Pilih nota titipan</option>
+              {deliveries.map((d: any) => (
+                <option key={d.id} value={d.id}>
+                  {d.delivery_code} · {String(d.delivery_date).slice(0, 10)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field full-field">
+            Referensi bukti foto / dokumen (URL atau keterangan)
+            <input
+              maxLength={1000}
+              value={evidence}
+              onChange={(e) => setEvidence(e.target.value)}
+              placeholder="Link foto atau lokasi bukti"
+            />
+          </label>
+          <label className="field full-field">
+            Catatan
+            <input
+              maxLength={1000}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Jelaskan barang yang kurang"
+            />
+          </label>
+        </div>
+        {items.map((it: any, i: number) => (
+          <div className="purchase-item" key={i}>
+            <div className="item-topline">
+              <strong>Item klaim {i + 1}</strong>
+              <button
+                type="button"
+                className="remove-button"
+                disabled={items.length === 1}
+                onClick={() => setItems((a) => a.filter((_, j) => j !== i))}
+              >
+                Hapus
+              </button>
+            </div>
+            <div className="form-grid">
+              <label className="field">
+                Barang *
+                <SearchableProductSelect
+                  products={(delivery?.items || []).map((product: any) => ({
+                    ...product,
+                    product_name: product.product_name || product.product_name_snapshot,
+                  }))}
+                  value={it.product_id}
+                  onChange={(value) =>
+                    setItems((a) => a.map((x, j) => (j === i ? { ...x, product_id: value } : x)))
+                  }
+                  required
+                />
+              </label>
+              <label className="field">
+                Jumlah kurang *
+                <input
+                  type="number"
+                  min="0.001"
+                  step="0.001"
+                  max={availableQty(it.product_id) || 1000000}
+                  value={it.quantity}
+                  onChange={(e) =>
+                    setItems((a) =>
+                      a.map((x, j) => (j === i ? { ...x, quantity: e.target.value } : x)),
+                    )
+                  }
+                  required
+                />
+              </label>
+              <label className="field full-field">
+                Catatan item
+                <input
+                  maxLength={500}
+                  value={it.note}
+                  onChange={(e) =>
+                    setItems((a) => a.map((x, j) => (j === i ? { ...x, note: e.target.value } : x)))
+                  }
+                />
+              </label>
+            </div>
           </div>
-        </form>
-        <h3>Histori klaim</h3>
-        {claims.length === 0 ? (
-          <p className="muted">Belum ada klaim.</p>
-        ) : (
-          <div className="product-table-wrap">
-            <table className="product-table">
-              <thead>
-                <tr>
-                  <th>Tanggal</th>
-                  <th>Nomor</th>
-                  <th>Barang</th>
-                  <th>Qty klaim</th>
-                  <th>Status</th>
-                  <th>Qty disetujui</th>
-                  <th>Charge</th>
-                  <th>Alasan</th>
+        ))}
+        <div className="form-actions">
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => setItems((a) => [...a, { product_id: "", quantity: "1", note: "" }])}
+          >
+            Tambah item
+          </button>
+          <button className="primary-button" disabled={busy}>
+            {busy ? "Mengirim..." : "Ajukan klaim"}
+          </button>
+        </div>
+      </form>
+      <h3>Histori klaim</h3>
+      {claims.length === 0 ? (
+        <p className="muted">Belum ada klaim.</p>
+      ) : (
+        <div className="product-table-wrap">
+          <table className="product-table">
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th>Nomor</th>
+                <th>Barang</th>
+                <th>Qty klaim</th>
+                <th>Status</th>
+                <th>Qty disetujui</th>
+                <th>Charge</th>
+                <th>Alasan</th>
+              </tr>
+            </thead>
+            <tbody>
+              {claims.map((x: any, i: number) => (
+                <tr key={x.id + "-" + i}>
+                  <td>{String(x.claim_date).slice(0, 10)}</td>
+                  <td>{x.claim_code}</td>
+                  <td>{x.product_name_snapshot}</td>
+                  <td>{Number(x.quantity_claimed)}</td>
+                  <td>{x.status}</td>
+                  <td>{x.quantity_approved || 0}</td>
+                  <td>{money(x.charge_amount || 0)}</td>
+                  <td>{x.rejection_reason || "—"}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {claims.map((x: any, i: number) => (
-                  <tr key={x.id + "-" + i}>
-                    <td>{String(x.claim_date).slice(0, 10)}</td>
-                    <td>{x.claim_code}</td>
-                    <td>{x.product_name_snapshot}</td>
-                    <td>{Number(x.quantity_claimed)}</td>
-                    <td>{x.status}</td>
-                    <td>{x.quantity_approved || 0}</td>
-                    <td>{money(x.charge_amount || 0)}</td>
-                    <td>{x.rejection_reason || "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }
