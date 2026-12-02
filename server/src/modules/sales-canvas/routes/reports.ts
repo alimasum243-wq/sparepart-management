@@ -22,15 +22,15 @@ router.put('/admin/audit/settings',authMiddleware,ownerMiddleware,async(req:Auth
 // Owner assigns nominal operating-expense amounts to channels for management analysis only.
 // This does not post or change general-ledger journals.
 router.get('/admin/audit/channel-costs',authMiddleware,ownerMiddleware,async(req,res)=>{
- const from=String(req.query.from||''),to=String(req.query.to||'');
+ const tenantId=req.identity!.tenantId,from=String(req.query.from||''),to=String(req.query.to||'');
  if(!isDateOnly(from)||!isDateOnly(to)||from>to)return res.status(400).json({ok:false,message:'Rentang tanggal tidak valid.'});
  try{
   const [rows]=await pool.execute<RowDataPacket[]>(`SELECT e.id,e.expense_code,e.expense_date,e.category,e.description,e.amount,
     COALESCE(a.retail_alloc,0) retail_alloc,COALESCE(a.sales_alloc,0) sales_alloc,
     GREATEST(0,ROUND(e.amount-COALESCE(a.retail_alloc,0)-COALESCE(a.sales_alloc,0),2)) unallocated
-    FROM expenses e LEFT JOIN (SELECT expense_id,SUM(CASE WHEN channel='RETAIL' THEN allocation_amount ELSE 0 END) retail_alloc,
-    SUM(CASE WHEN channel='SALES' THEN allocation_amount ELSE 0 END) sales_alloc FROM channel_cost_allocations GROUP BY expense_id) a ON a.expense_id=e.id
-    WHERE e.posted_at IS NOT NULL AND e.expense_date BETWEEN ? AND ? ORDER BY e.expense_date DESC,e.id DESC`,[from,to]);
+    FROM expenses e LEFT JOIN (SELECT tenant_id,expense_id,SUM(CASE WHEN channel='RETAIL' THEN allocation_amount ELSE 0 END) retail_alloc,
+    SUM(CASE WHEN channel='SALES' THEN allocation_amount ELSE 0 END) sales_alloc FROM channel_cost_allocations GROUP BY tenant_id,expense_id) a ON a.expense_id=e.id AND a.tenant_id=e.tenant_id
+    WHERE e.tenant_id=? AND e.posted_at IS NOT NULL AND e.expense_date BETWEEN ? AND ? ORDER BY e.expense_date DESC,e.id DESC`,[tenantId,from,to]);
   return res.json({ok:true,period:{from,to},expenses:rows});
  }catch(e){return res.status(503).json({ok:false,message:'Alokasi biaya kanal belum tersedia; jalankan migration 015.'});}
 });
@@ -38,13 +38,13 @@ router.post('/admin/audit/channel-costs',authMiddleware,ownerMiddleware,async(re
  const expenseId=Number(req.body?.expense_id),channel=String(req.body?.channel||'').toUpperCase(),amount=Number(req.body?.allocation_amount),note=String(req.body?.allocation_note||'').trim();
  if(!Number.isInteger(expenseId)||expenseId<=0||!['RETAIL','SALES'].includes(channel)||!Number.isFinite(amount)||amount<0||amount>1000000000000||!hasAtMost2Decimals(amount)||note.length>500)return res.status(400).json({ok:false,message:'Biaya, kanal, nominal (maks. dua desimal), dan catatan tidak valid.'});
  const conn=await pool.getConnection();try{await conn.beginTransaction();
-  const [expenses]=await conn.execute<RowDataPacket[]>(`SELECT id,expense_code,expense_date,category,amount FROM expenses WHERE id=? AND posted_at IS NOT NULL FOR UPDATE`,[expenseId]);
+  const [expenses]=await conn.execute<RowDataPacket[]>(`SELECT id,expense_code,expense_date,category,amount FROM expenses WHERE id=? AND tenant_id=? AND posted_at IS NOT NULL FOR UPDATE`,[expenseId,req.identity!.tenantId]);
   if(!expenses.length)throw new Error('Pengeluaran posted tidak ditemukan.');
-  const [allocs]=await conn.execute<RowDataPacket[]>(`SELECT channel,allocation_amount FROM channel_cost_allocations WHERE expense_id=? FOR UPDATE`,[expenseId]);
+  const [allocs]=await conn.execute<RowDataPacket[]>(`SELECT channel,allocation_amount FROM channel_cost_allocations WHERE expense_id=? AND tenant_id=? FOR UPDATE`,[expenseId,req.identity!.tenantId]);
   const current=Number(allocs.find(a=>String(a.channel)===channel)?.allocation_amount||0),other=allocs.filter(a=>String(a.channel)!==channel).reduce((sum,a)=>sum+Number(a.allocation_amount||0),0);
   if(!channelCostAllocationWithinSource(Number(expenses[0].amount),other,amount))throw new Error('Total alokasi Ecer dan Sales tidak boleh melebihi nilai pengeluaran sumber; nominal harus dua desimal.');
-  await conn.execute(`INSERT INTO channel_cost_allocations (expense_id,channel,allocation_amount,allocation_note,created_by_user_id,updated_by_user_id) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE allocation_amount=VALUES(allocation_amount),allocation_note=VALUES(allocation_note),updated_by_user_id=VALUES(updated_by_user_id)`,[expenseId,channel,amount,note||null,req.identity!.id,req.identity!.id]);
-  await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'ALLOCATE','CHANNEL_COST',?,?)`,[req.identity!.id,expenseId,`Alokasi biaya ${expenses[0].expense_code} ${channel}: ${current} -> ${amount}; sumber ${expenses[0].amount}; catatan: ${note||'—'}`]);
+  await conn.execute(`INSERT INTO channel_cost_allocations (tenant_id,expense_id,channel,allocation_amount,allocation_note,created_by_user_id,updated_by_user_id) VALUES (?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE allocation_amount=VALUES(allocation_amount),allocation_note=VALUES(allocation_note),updated_by_user_id=VALUES(updated_by_user_id)`,[req.identity!.tenantId,expenseId,channel,amount,note||null,req.identity!.id,req.identity!.id]);
+  await conn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?,'ALLOCATE','CHANNEL_COST',?,?)`,[req.identity!.tenantId,req.identity!.id,expenseId,`Alokasi biaya ${expenses[0].expense_code} ${channel}: ${current} -> ${amount}; sumber ${expenses[0].amount}; catatan: ${note||'—'}`]);
   await conn.commit();return res.json({ok:true,message:'Alokasi biaya kanal tersimpan; tidak mengubah jurnal akuntansi.'});
  }catch(e){await conn.rollback();return res.status(400).json({ok:false,message:safeOperationalMessage(e,'Gagal menyimpan alokasi biaya.')});}finally{conn.release();}
 });
