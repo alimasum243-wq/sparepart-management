@@ -37,15 +37,17 @@ router.post('/auth/login', async (req,res) => {
   if(rateLimit(loginKey,8,15*60*1000)) return res.status(429).json({ok:false,message:'Terlalu banyak percobaan login. Tunggu 15 menit sebelum mencoba kembali.'});
   const identifier = String(req.body?.identifier ?? req.body?.username ?? '').trim();
   const password = String(req.body?.password ?? '');
-  if (!identifier || !password || identifier.length>190 || password.length>128) return res.status(400).json({ok:false,message:'Identitas login atau password tidak valid.'});
+  const tenantCode = String(req.body?.tenant_code ?? '').trim().toUpperCase();
+  if (!identifier || !password || identifier.length>190 || password.length>128 || tenantCode.length>30 || (tenantCode && !/^[A-Z0-9_-]{3,30}$/.test(tenantCode))) return res.status(400).json({ok:false,message:'Identitas login, kode usaha, atau password tidak valid.'});
   try {
     const normalizedEmail = identifier.toLowerCase();
     const [rows] = await pool.execute<RowDataPacket[]>(`SELECT u.id,u.tenant_id,u.username,u.full_name,u.role,u.distributor_id,u.password_hash,u.is_active
       FROM users u JOIN tenants t ON t.id=u.tenant_id AND t.status='ACTIVE'
       WHERE (u.username=? OR LOWER(u.email)=? OR u.phone=?)
-      LIMIT 2`,[identifier,normalizedEmail,identifier]);
+        AND (?='' OR t.tenant_code=?)
+      LIMIT 2`,[identifier,normalizedEmail,identifier,tenantCode,tenantCode]);
     const user = rows.length===1 ? rows[0] : null;
-    if (!user || !user.is_active || !user.password_hash || !verifyPassword(password,String(user.password_hash))) return res.status(401).json({ok:false,message:rows.length>1?'Identitas login tidak unik. Hubungi administrator.':'Identitas atau password salah.'});
+    if (!user || !user.is_active || !user.password_hash || !verifyPassword(password,String(user.password_hash))) return res.status(401).json({ok:false,message:rows.length>1?'Identitas digunakan di lebih dari satu usaha. Masukkan kode usaha untuk memilih akun yang benar.':'Identitas atau password salah, atau kode usaha tidak cocok.'});
     if (!secret) return res.status(503).json({ok:false,message:'Server belum mengatur AUTH_TOKEN_SECRET.'});
     const identity:Identity = {id:Number(user.id),tenantId:Number(user.tenant_id),username:String(user.username),role:String(user.role),distributorId:user.distributor_id==null?null:Number(user.distributor_id)};
     const sessionId=randomBytes(16).toString('hex');
