@@ -46,6 +46,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { API, request } from "../../services/api.js";
+import SearchableProductSelect from "../../components/SearchableProductSelect.js";
 import { parseBankCsv } from "../../services/bank-csv.js";
 import {
   today,
@@ -806,10 +807,10 @@ export function RetailSales({ token }: { token: string }) {
           <div className="item-fields" key={i}>
             <label className="field">
               Produk *
-              <select
+              <SearchableProductSelect
+                products={products.filter((product) => Number(product.stock_qty || 0) > 0)}
                 value={it.product_id}
-                onChange={(e) => {
-                  const pid = e.target.value;
+                onChange={(pid) => {
                   const product = products.find((p) => String(p.id) === pid);
                   setItems((a) =>
                     a.map((x, j) =>
@@ -828,15 +829,8 @@ export function RetailSales({ token }: { token: string }) {
                   );
                 }}
                 required
-              >
-                <option value="">Pilih produk</option>
-                {products.map((p) => (
-                  <option key={p.id} value={p.id} disabled={Number(p.stock_qty || 0) <= 0}>
-                    {p.product_name} — stok {Number(p.stock_qty || 0).toLocaleString("id-ID")}{" "}
-                    {p.unit || "pcs"}
-                  </option>
-                ))}
-              </select>
+                emptyLabel="Tidak ada produk dengan stok tersedia"
+              />
             </label>
             <label className="field">
               Jumlah *
