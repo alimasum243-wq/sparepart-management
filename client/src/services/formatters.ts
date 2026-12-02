@@ -3,7 +3,24 @@ export const money = (n:number) => new Intl.NumberFormat('id-ID',{style:'currenc
 export const csvCell = (v:unknown) => { const s=String(v??''); const safe=typeof v==='string'&&/^[=+\-@\t\r]/.test(s.trimStart())?`'${s}`:s; return `"${safe.replaceAll('"','""')}"`; }
 export const downloadCsv = (filename:string,csv:string) => { const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8;'})); const a=document.createElement('a'); a.href=url; a.download=filename; a.click(); URL.revokeObjectURL(url); }
 export const escapeHtml = (value:unknown) => String(value??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
-export const printHtml = (title:string,body:string) => { const w=window.open('','_blank'); if(!w){alert('Izinkan pop-up untuk mencetak dokumen.');return;} w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>body{font:14px Arial,sans-serif;color:#111;margin:24px}h1,h2{margin:0 0 8px}p{margin:4px 0 12px}.meta{font-size:12px;color:#555;margin-bottom:16px}table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border:1px solid #bbb;padding:7px;text-align:left;font-size:12px}th{background:#eee}.total{font-weight:bold;border-top:2px solid #222;padding-top:8px}.note{border:1px solid #888;padding:8px;margin:12px 0}.toolbar{margin-bottom:14px}.print-brand{margin:0 0 16px;text-align:center}.print-brand img{width:min(240px,70%);height:auto}@media print{.toolbar{display:none}body{margin:10mm}}</style></head><body><div class="toolbar"><button onclick="window.print()">Cetak / Simpan PDF</button></div><div class="print-brand" style="text-align:center;margin:0 0 16px"><img src="/brand/sparepart-enzonic.png" alt="Sparepart Enzonic" style="display:block;width:240px;max-width:70%;height:auto;margin:0 auto"/></div>${body}</body></html>`);w.document.close();};
+export const printHtml = (title: string, body: string) => {
+  document.querySelector(".print-document")?.remove();
+  const previousTitle = document.title;
+  const printRoot = document.createElement("main");
+  printRoot.className = "print-document";
+  printRoot.innerHTML = `<div class="print-brand"><img src="/brand/sparepart-enzonic.png" alt="Sparepart Enzonic" /></div>${body}`;
+  const cleanup = () => {
+    printRoot.remove();
+    document.body.classList.remove("is-printing");
+    document.title = previousTitle;
+    window.removeEventListener("afterprint", cleanup);
+  };
+  document.body.appendChild(printRoot);
+  document.body.classList.add("is-printing");
+  document.title = title;
+  window.addEventListener("afterprint", cleanup, { once: true });
+  window.print();
+};
 export const today = () => new Date().toLocaleDateString('en-CA')
 export const datetimeLocalNow=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}
 export const datetimeLocalToUtcSql=(value:string)=>new Date(value).toISOString().slice(0,19).replace('T',' ')
