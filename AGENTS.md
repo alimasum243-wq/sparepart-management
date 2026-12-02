@@ -21,7 +21,7 @@
 - `server/src/distributor.ts`: compatibility router composing auth and Sales routes.
 - `server/src/middleware/`: authentication/role exports and trusted tenant request context.
 - `server/src/shared/plan-guard.ts`: SaaS plan quotas and tenant feature guards.
-- `server/migrations/030_multi_tenant_foundation.sql`: additive tenant foundation for users, auth sessions and audit logs.
+- `server/migrations/`: canonical ordered migration directory. Historical filenames are immutable; new migrations start at `032` with unique three-digit numbers.\n- `server/scripts/migrate.mjs`: guarded migration status, explicit per-file baseline and apply runner; never run against production without backup and Owner approval.\n- `server/migrations/030_multi_tenant_foundation.sql`: additive tenant foundation for users, auth sessions and audit logs.
 - `server/src/modules/auth/`: owner setup, login, logout and session routes.
 - `server/src/modules/sales-canvas/`: Sales, consignment, receivables, payments, claims and audit routes split by responsibility.
 - `server/src/db.ts`: TiDB connection pool.
@@ -44,7 +44,7 @@
 
 ## Engineering rules
 - Never rerun database migration `027`, or change/apply production schema, without explicit Owner confirmation and a verified backup/plan.
-- Do not edit historical migrations to represent a new production change. New schema work requires a separately reviewed additive migration and explicit approval.
+- Do not edit historical migrations to represent a new production change. New schema work requires a separately reviewed additive migration and explicit approval.\n- Use `docs/MIGRATION_GOVERNANCE.md` for migration operations. Never bulk-baseline historical migrations: record only explicitly named files after verifying every schema effect. Migration 008 is known to need reconciliation because production previously lacked `inventory_adjustments`; migration 031 has not been applied to production.
 - Keep every new or refactored source file focused and normally within 250–300 lines. Split by feature/domain rather than creating giant files.
 - Target modular domains: `auth`, `inventory`, `sales-canvas`, `purchasing`, and `accounting`.
 - Prepare every new database query/repository method for multi-tenancy: require a trusted `tenant_id` context and scope reads, writes, joins, updates and deletes by tenant. Never trust a client-supplied tenant identifier.
