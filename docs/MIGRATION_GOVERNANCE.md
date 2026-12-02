@@ -4,9 +4,10 @@
 
 - Direktori migrasi resmi untuk perubahan baru adalah `server/migrations/`.
 - `database/migrations/` adalah arsip/artefak historis. Jangan menjalankan isinya sebagai jalur migrasi kedua.
-- File migrasi historis `001`–`031` dipertahankan apa adanya. Jangan mengganti nama, mengurutkan ulang, mengedit, atau menjalankannya ulang untuk menghilangkan bentrokan nomor.
+- Migrasi historis `001`–`030` dipertahankan apa adanya. Jangan mengganti nama, mengurutkan ulang, mengedit, atau menjalankannya ulang untuk menghilangkan bentrokan nomor.
+- `031_tenant_domain_isolation.sql` adalah migrasi baru khusus Phase 2, berstatus REVIEW ONLY dan wajib diterapkan manual setelah backup serta review; jangan menganggapnya sudah tercatat atau diterapkan hanya karena ada di repository.
 - Bentrokan nomor `004` dan `005` merupakan warisan historis. Nama file lengkap menjadi identitas migrasi. Urutan deterministiknya berdasarkan nomor lalu nama file.
-- Semua migrasi baru wajib memakai nomor tiga digit unik dan berurutan mulai `032` tanpa nomor lompat, serta nama deskriptif, misalnya `032_add_example_column.sql`.
+- Migrasi Phase 2 berikutnya bernomor `032` dan `033`; migrasi baru setelah batch ini harus memakai nomor tiga digit berikutnya yang unik dan berurutan, tanpa nomor lompat.
 - Jangan menambahkan batas kuota transaksi FREE atau mengubah aturan operasional bisnis utama melalui pembenahan migrasi ini.
 
 ## Ledger `schema_migrations`
