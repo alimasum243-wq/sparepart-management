@@ -4,7 +4,6 @@ import { randomUUID } from "node:crypto";
 import type { RowDataPacket, ResultSetHeader } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 import { pool } from "../../db.js";
-import { assertCanCreateTenantTransaction } from "../../shared/plan-guard.js";
 import { authMiddleware, ownerMiddleware } from "../../distributor.js";
 import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, needsRetailPriceOverride, validRetailOverrideReason, salesQuantityMeetsMoq, validUnitCost, cashSessionExpectedClosing, cashSessionVariance, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage, locationAverageUnitCost, manualJournalAccountAllowed, validOpeningBalanceAmount, validCashLedgerAccount } from "../../validation.js";
 import { todayJakarta, getWarehouseLocationId, stockBalanceAtLocation, refreshProductAverageCost, assertAccountingPeriodOpen, purchaseReturnMigrationStatus, assertCashBalance } from "../shared.js";
@@ -55,7 +54,7 @@ router.post("/api/purchases", async (req, res) => {
 
   try {
     await connection.beginTransaction();
-    await assertCanCreateTenantTransaction(connection,tenantId,data.purchase_date);
+    
     await assertAccountingPeriodOpen(connection,data.purchase_date,tenantId);
 
     // Pastikan supplier tersedia.
