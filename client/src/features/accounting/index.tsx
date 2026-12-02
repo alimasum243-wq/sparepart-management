@@ -588,17 +588,83 @@ export function Dashboard({
   useEffect(() => {
     load();
   }, []);
-  const cards: Array<{ label: string; value: any; target: string; Icon: LucideIcon; tone: string }> = [
-    { label: "Penjualan retail hari ini", value: summary?.retail_sales_today, target: "Kasir Retail", Icon: ReceiptText, tone: "blue" },
-    { label: "Pembelian bulan ini", value: summary?.purchases_month, target: "Pembelian", Icon: ShoppingCart, tone: "violet" },
-    { label: "Piutang retur pemasok", value: summary?.supplier_credit_receivables, target: "Piutang Retur Pemasok", Icon: RotateCcw, tone: "amber" },
-    { label: "Piutang distributor tersisa", value: summary?.distributor_receivables, target: "Aging Piutang", Icon: Users, tone: "orange" },
-    { label: "Pengeluaran bulan ini", value: summary?.expenses_month, target: "Kas & Pengeluaran", Icon: Wallet, tone: "rose" },
-    { label: "Laba bersih bulan ini", value: summary?.net_profit_month, target: "Laporan", Icon: BarChart3, tone: "green" },
-    { label: "Nilai persediaan total", value: summary?.inventory_value, target: "Produk & Persediaan", Icon: Package, tone: "teal" },
-    { label: "Persediaan gudang", value: summary?.warehouse_inventory_value, target: "Produk & Persediaan", Icon: Package, tone: "blue" },
-    { label: "Persediaan titipan sales", value: summary?.consignment_inventory_value, target: "Gudang Sales", Icon: Truck, tone: "violet" },
-    { label: "Persediaan barang rusak", value: summary?.damaged_inventory_value, target: "Stock Opname & Adjustment", Icon: AlertTriangle, tone: "amber" },
+  const cards: Array<{
+    label: string;
+    value: any;
+    target: string;
+    Icon: LucideIcon;
+    tone: string;
+  }> = [
+    {
+      label: "Penjualan retail hari ini",
+      value: summary?.retail_sales_today,
+      target: "Kasir Retail",
+      Icon: ReceiptText,
+      tone: "blue",
+    },
+    {
+      label: "Pembelian bulan ini",
+      value: summary?.purchases_month,
+      target: "Pembelian",
+      Icon: ShoppingCart,
+      tone: "violet",
+    },
+    {
+      label: "Piutang retur pemasok",
+      value: summary?.supplier_credit_receivables,
+      target: "Piutang Retur Pemasok",
+      Icon: RotateCcw,
+      tone: "amber",
+    },
+    {
+      label: "Piutang distributor tersisa",
+      value: summary?.distributor_receivables,
+      target: "Aging Piutang",
+      Icon: Users,
+      tone: "orange",
+    },
+    {
+      label: "Pengeluaran bulan ini",
+      value: summary?.expenses_month,
+      target: "Kas & Pengeluaran",
+      Icon: Wallet,
+      tone: "rose",
+    },
+    {
+      label: "Laba bersih bulan ini",
+      value: summary?.net_profit_month,
+      target: "Laporan",
+      Icon: BarChart3,
+      tone: "green",
+    },
+    {
+      label: "Nilai persediaan total",
+      value: summary?.inventory_value,
+      target: "Produk & Persediaan",
+      Icon: Package,
+      tone: "teal",
+    },
+    {
+      label: "Persediaan gudang",
+      value: summary?.warehouse_inventory_value,
+      target: "Produk & Persediaan",
+      Icon: Package,
+      tone: "blue",
+    },
+    {
+      label: "Persediaan titipan sales",
+      value: summary?.consignment_inventory_value,
+      target: "Gudang Sales",
+      Icon: Truck,
+      tone: "violet",
+    },
+    {
+      label: "Persediaan barang rusak",
+      value: summary?.damaged_inventory_value,
+      target: "Stock Opname & Adjustment",
+      Icon: AlertTriangle,
+      tone: "amber",
+    },
   ];
   return (
     <>
@@ -634,13 +700,22 @@ export function Dashboard({
       {error && <div className="form-alert error-alert">{error}</div>}
       <div className="status-grid dashboard-card-grid">
         {cards.map(({ label, value, target, Icon, tone }) => (
-          <button type="button" className="status-card dashboard-card" key={label}
-            onClick={() => onNavigate(target)} aria-label={`Buka ${label}`}>
-            <div className={`status-icon ${tone}`}><Icon size={20} /></div>
+          <button
+            type="button"
+            className="status-card dashboard-card"
+            key={label}
+            onClick={() => onNavigate(target)}
+            aria-label={`Buka ${label}`}
+          >
+            <div className={`status-icon ${tone}`}>
+              <Icon size={20} />
+            </div>
             <div className="dashboard-card-copy">
               <span>{label}</span>
               <strong>{value === undefined ? "Memuat…" : money(Number(value))}</strong>
-              <small>Lihat detail <ChevronRight size={12} /></small>
+              <small>
+                Lihat detail <ChevronRight size={12} />
+              </small>
             </div>
           </button>
         ))}
@@ -1265,29 +1340,53 @@ export function TransactionHistory({ token }: { token: string }) {
         method: "POST",
       });
       const items = d.items || [];
-      const rows = items.map((item: any) =>
-        "<tr><td>" + escapeHtml(item.product_name_snapshot) + "<small>" +
-        escapeHtml(item.sku_snapshot || "") + "</small></td><td>" +
-        Number(item.quantity).toLocaleString("id-ID") + "</td><td>" +
-        money(item.unit_price) + "</td><td>" + money(item.line_total) + "</td></tr>",
-      ).join("");
+      const rows = items
+        .map(
+          (item: any) =>
+            "<tr><td>" +
+            escapeHtml(item.product_name_snapshot) +
+            "<small>" +
+            escapeHtml(item.sku_snapshot || "") +
+            "</small></td><td>" +
+            Number(item.quantity).toLocaleString("id-ID") +
+            "</td><td>" +
+            money(item.unit_price) +
+            "</td><td>" +
+            money(item.line_total) +
+            "</td></tr>",
+        )
+        .join("");
       const override = items
         .filter((item: any) => item.price_override_reason)
-        .map((item: any) =>
-          '<p class="note">Override harga ' + escapeHtml(item.product_name_snapshot) +
-          ": " + escapeHtml(item.price_override_reason) + "</p>",
-        ).join("");
+        .map(
+          (item: any) =>
+            '<p class="note">Override harga ' +
+            escapeHtml(item.product_name_snapshot) +
+            ": " +
+            escapeHtml(item.price_override_reason) +
+            "</p>",
+        )
+        .join("");
       const html =
-        "<h1>NOTA PENJUALAN ECER</h1><p class=\"meta\">Sparepart Management · " +
+        '<h1>NOTA PENJUALAN ECER</h1><p class="meta">Sparepart Management · ' +
         escapeHtml(String(d.sale.created_at || "")) +
-        "</p><p><strong>No. transaksi:</strong> " + escapeHtml(d.sale.sale_code) +
-        "<br/><strong>Tanggal:</strong> " + escapeHtml(String(d.sale.sale_date).slice(0, 10)) +
-        "<br/><strong>Penerimaan:</strong> " + escapeHtml(d.sale.cash_account) +
-        "<br/><strong>Cetak ke-" + d.print_count + ":</strong> " +
+        "</p><p><strong>No. transaksi:</strong> " +
+        escapeHtml(d.sale.sale_code) +
+        "<br/><strong>Tanggal:</strong> " +
+        escapeHtml(String(d.sale.sale_date).slice(0, 10)) +
+        "<br/><strong>Penerimaan:</strong> " +
+        escapeHtml(d.sale.cash_account) +
+        "<br/><strong>Cetak ke-" +
+        d.print_count +
+        ":</strong> " +
         escapeHtml(String(d.printed_at || "")) +
         "</p><table><thead><tr><th>Produk / SKU</th><th>Qty</th><th>Harga</th><th>Subtotal</th></tr></thead><tbody>" +
-        rows + '</tbody></table><p class="total">TOTAL: ' + money(d.sale.total) +
-        "</p>" + override + "<p>Terima kasih atas pembelian Anda.</p>";
+        rows +
+        '</tbody></table><p class="total">TOTAL: ' +
+        money(d.sale.total) +
+        "</p>" +
+        override +
+        "<p>Terima kasih atas pembelian Anda.</p>";
       printHtml("Nota Penjualan " + d.sale.sale_code, html);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal mencetak ulang nota retail");

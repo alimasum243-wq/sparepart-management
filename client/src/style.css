@@ -2152,7 +2152,6 @@ footer span {
   }
 }
 
-
 /* UX refresh: searchable product picker and dashboard actions */
 .searchable-select {
   position: relative;
@@ -2168,7 +2167,9 @@ footer span {
   background: #fff;
   padding: 0 12px;
   color: #24364d;
-  font: 500 13px "DM Sans", sans-serif;
+  font:
+    500 13px "DM Sans",
+    sans-serif;
   outline: none;
 }
 .searchable-select > input:focus {
@@ -2222,7 +2223,10 @@ footer span {
   color: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
 }
 .dashboard-card:hover {
   border-color: #b8c9dc;
@@ -2245,13 +2249,30 @@ footer span {
   font-size: 10px;
   font-weight: 700;
 }
-.status-icon.violet { background: #f1edfb; color: #7254a5; }
-.status-icon.amber { background: #fff5df; color: #a87516; }
-.status-icon.orange { background: #fff0e7; color: #b9652a; }
-.status-icon.rose { background: #fff0f2; color: #b34e65; }
-.status-icon.green { background: #eaf6ef; color: #23845a; }
-.status-icon.teal { background: #e8f6f5; color: #247c78; }
-
+.status-icon.violet {
+  background: #f1edfb;
+  color: #7254a5;
+}
+.status-icon.amber {
+  background: #fff5df;
+  color: #a87516;
+}
+.status-icon.orange {
+  background: #fff0e7;
+  color: #b9652a;
+}
+.status-icon.rose {
+  background: #fff0f2;
+  color: #b34e65;
+}
+.status-icon.green {
+  background: #eaf6ef;
+  color: #23845a;
+}
+.status-icon.teal {
+  background: #e8f6f5;
+  color: #247c78;
+}
 
 .portal-tabs {
   position: sticky;
@@ -2296,7 +2317,6 @@ footer span {
   }
 }
 
-
 .print-document {
   display: none;
 }
@@ -2317,17 +2337,49 @@ footer span {
     padding: 10mm !important;
     color: #111 !important;
     background: #fff !important;
-    font: 12px Arial, sans-serif !important;
+    font:
+      12px Arial,
+      sans-serif !important;
   }
   .print-document h1,
-  .print-document h2 { margin: 0 0 8px; }
-  .print-document p { margin: 4px 0 12px; }
-  .print-document table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  .print-document h2 {
+    margin: 0 0 8px;
+  }
+  .print-document p {
+    margin: 4px 0 12px;
+  }
+  .print-document table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+  }
   .print-document th,
-  .print-document td { border: 1px solid #bbb; padding: 7px; text-align: left; font-size: 11px; }
-  .print-document th { background: #eee !important; }
-  .print-document .print-brand { margin: 0 0 16px; text-align: center; }
-  .print-document .print-brand img { width: 240px; max-width: 70%; height: auto; }
-  .print-document .total { font-weight: bold; border-top: 2px solid #222; padding-top: 8px; }
-  .print-document .note { border: 1px solid #888; padding: 8px; margin: 12px 0; }
+  .print-document td {
+    border: 1px solid #bbb;
+    padding: 7px;
+    text-align: left;
+    font-size: 11px;
+  }
+  .print-document th {
+    background: #eee !important;
+  }
+  .print-document .print-brand {
+    margin: 0 0 16px;
+    text-align: center;
+  }
+  .print-document .print-brand img {
+    width: 240px;
+    max-width: 70%;
+    height: auto;
+  }
+  .print-document .total {
+    font-weight: bold;
+    border-top: 2px solid #222;
+    padding-top: 8px;
+  }
+  .print-document .note {
+    border: 1px solid #888;
+    padding: 8px;
+    margin: 12px 0;
+  }
 }
