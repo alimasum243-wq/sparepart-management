@@ -40,7 +40,8 @@ Lihat [Checklist Kesiapan Produksi](docs/PRODUCTION_READINESS_EXECUTION_PLAN.md)
 - [Checklist kesiapan produksi dan pengujian](docs/PRODUCTION_READINESS_EXECUTION_PLAN.md)
 - [Audit integritas transaksi TiDB](docs/TIDB_TRANSACTION_INTEGRITY_AUDIT.sql)
 - [Pemeriksaan awal skema TiDB](docs/TIDB_PREFLIGHT_AUDIT.sql)
-- [Dokumen serah-terima audit migrasi](docs/TIDB_MIGRATION_AUDIT_HANDOFF.md)\n- [Tata kelola migrasi dan ledger schema_migrations](docs/MIGRATION_GOVERNANCE.md)
+- [Dokumen serah-terima audit migrasi](docs/TIDB_MIGRATION_AUDIT_HANDOFF.md)
+- [Tata kelola migrasi dan ledger schema_migrations](docs/MIGRATION_GOVERNANCE.md)
 
 ## Catatan penting
 
