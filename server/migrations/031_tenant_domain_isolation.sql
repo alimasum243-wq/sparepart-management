@@ -23,10 +23,32 @@ CREATE TABLE IF NOT EXISTS inventory_adjustments (
   KEY idx_inventory_adjustment_tenant_date (tenant_id, adjustment_date, status),
   KEY idx_inventory_adjustment_tenant_location (tenant_id, location_id)
 ) ENGINE=InnoDB;
+
+-- The legacy migration 008 may be absent or only partially reflected in the
+-- production schema. Ensure the child table exists before altering/indexing it.
+CREATE TABLE IF NOT EXISTS inventory_adjustment_items (
+  id BIGINT NOT NULL AUTO_INCREMENT,
+  tenant_id BIGINT NOT NULL DEFAULT 1,
+  adjustment_id BIGINT NOT NULL,
+  product_id BIGINT NOT NULL,
+  system_qty DECIMAL(15,3) NOT NULL DEFAULT 0,
+  counted_qty DECIMAL(15,3) NULL,
+  quantity DECIMAL(15,3) NOT NULL,
+  unit_cost DECIMAL(15,2) NOT NULL DEFAULT 0,
+  line_total DECIMAL(18,2) NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_inventory_adjustment_items_tenant_product (tenant_id, adjustment_id, product_id),
+  KEY idx_inventory_adjustment_item_product (tenant_id, product_id),
+  KEY idx_inventory_adjustment_items_tenant_id (tenant_id)
+) ENGINE=InnoDB;
+
 ALTER TABLE inventory_adjustments ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE inventory_adjustments ADD INDEX IF NOT EXISTS idx_inventory_adjustments_tenant_id (tenant_id);
 ALTER TABLE inventory_adjustments DROP INDEX IF EXISTS uq_inventory_adjustment_code;
 ALTER TABLE inventory_adjustment_items ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE inventory_adjustment_items ADD UNIQUE INDEX IF NOT EXISTS uq_inventory_adjustment_items_tenant_product (tenant_id, adjustment_id, product_id);
+ALTER TABLE inventory_adjustment_items DROP INDEX IF EXISTS uq_inventory_adjustment_product;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE distributors ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
