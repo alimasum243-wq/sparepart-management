@@ -149,6 +149,20 @@ try {
     (error) => error?.code === "ER_DUP_ENTRY" || error?.errno === 1062,
     "A duplicate username inside one tenant must be rejected.",
   );
+  const [tenantOneLogin] = await connection.execute(
+    `SELECT u.id FROM users u JOIN tenants t ON t.id=u.tenant_id
+     WHERE (u.username=? OR LOWER(u.email)=? OR u.phone=?)
+       AND (?='' OR t.tenant_code=?)`,
+    ["ci-shared-user", "ci-shared-user", "ci-shared-user", "UMI-001", "UMI-001"],
+  );
+  const [tenantTwoLogin] = await connection.execute(
+    `SELECT u.id FROM users u JOIN tenants t ON t.id=u.tenant_id
+     WHERE (u.username=? OR LOWER(u.email)=? OR u.phone=?)
+       AND (?='' OR t.tenant_code=?)`,
+    ["ci-shared-user", "ci-shared-user", "ci-shared-user", "CI-002", "CI-002"],
+  );
+  assert.equal(tenantOneLogin.length, 1, "Tenant code must resolve a shared login identifier to Tenant 1.");
+  assert.equal(tenantTwoLogin.length, 1, "Tenant code must resolve a shared login identifier to Tenant 2.");
 
   const [uniqueIndexes] = await connection.execute(
     "SELECT TABLE_NAME, INDEX_NAME, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS indexed_columns FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND NON_UNIQUE=0 GROUP BY TABLE_NAME, INDEX_NAME",
@@ -211,7 +225,7 @@ try {
   assert.equal(Number(settings[0].found), 1, "Migration 032 must provision Tenant 1 audit settings.");
 
   console.log("PASS: 48 Phase 2 tables have tenant_id.");
-  console.log("PASS: identical product SKU and username can exist across tenants, but not within one tenant.");
+  console.log("PASS: identical product SKU and username can exist across tenants, while tenant code resolves the correct login.");
   console.log("PASS: all 15 tenant-scoped business-code and username unique indexes exist; legacy global indexes are absent.");
   console.log("PASS: tenant audit settings were provisioned for the existing tenant.");
 } finally {
