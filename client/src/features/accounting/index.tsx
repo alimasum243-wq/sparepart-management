@@ -568,11 +568,13 @@ export function Dashboard({
   user,
   token,
   onNavigate,
+  pendingCounts,
 }: {
   apiStatus: string;
   user: User;
   token: string;
   onNavigate: (page: string) => void;
+  pendingCounts: { sales: number; payments: number; claims: number };
 }) {
   const [summary, setSummary] = useState<any | null>(null);
   const [error, setError] = useState("");
@@ -588,6 +590,11 @@ export function Dashboard({
   useEffect(() => {
     load();
   }, []);
+  const pendingActions = [
+    { label: "Laporan penjualan menunggu", count: pendingCounts.sales, target: "Review & Setoran Sales" },
+    { label: "Setoran menunggu verifikasi", count: pendingCounts.payments, target: "Review & Setoran Sales" },
+    { label: "Klaim kekurangan menunggu", count: pendingCounts.claims, target: "Klaim Kekurangan" },
+  ].filter((item) => item.count > 0);
   const cards: Array<{
     label: string;
     value: any;
@@ -720,6 +727,28 @@ export function Dashboard({
           </button>
         ))}
       </div>
+      <section className="panel pending-actions">
+        <div className="section-head">
+          <div>
+            <h2>Perlu Tindakan Hari Ini</h2>
+            <p>Proses yang masih menunggu pemeriksaan atau persetujuan.</p>
+          </div>
+        </div>
+        {pendingActions.length === 0 ? (
+          <p className="muted">Tidak ada proses tertunda yang perlu ditindaklanjuti.</p>
+        ) : (
+          <div className="pending-actions-list">
+            {pendingActions.map((item) => (
+              <button type="button" className="pending-action" key={item.label}
+                onClick={() => onNavigate(item.target)}>
+                <span>{item.label}</span>
+                <strong>{item.count}</strong>
+                <ChevronRight size={16} />
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
       <section className="panel next-panel">
         <div>
           <span className="eyebrow">STATUS SISTEM</span>
