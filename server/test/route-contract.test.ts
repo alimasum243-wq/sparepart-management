@@ -78,3 +78,11 @@ test("API route method/path contract remains unchanged", () => {
   }).sort();
   assert.deepEqual(actual, [...expected].sort());
 });
+
+test("factory purchase returns always create supplier receivable 1210, never offset supplier payable", () => {
+  const source = readFileSync("src/modules/purchasing/purchase-returns.ts", "utf8");
+  assert.match(source, /account_code='1210'/);
+  assert.match(source, /const payableOffset=0,creditAmount=total/);
+  assert.match(source, /Piutang Retur Pemasok 1210/);
+  assert.doesNotMatch(source, /supplierReturnAllocation|payableOffset=money2\(/);
+});
