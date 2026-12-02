@@ -1,0 +1,111 @@
+import { useEffect, useMemo, useState } from "react";
+
+type ProductOption = {
+  id?: string | number;
+  product_id?: string | number;
+  product_name: string;
+  sku?: string | null;
+  stock_qty?: number | string;
+  unit?: string | null;
+};
+
+type Props = {
+  products: ProductOption[];
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  required?: boolean;
+  disabled?: boolean;
+  emptyLabel?: string;
+};
+
+export default function SearchableProductSelect({
+  products,
+  value,
+  onChange,
+  placeholder = "Cari nama barang atau SKU…",
+  required = false,
+  disabled = false,
+  emptyLabel = "Produk tidak ditemukan",
+}: Props) {
+  const selected = products.find((product) => String(product.id ?? product.product_id) === value);
+  const selectedLabel = selected
+    ? `${selected.sku ? `${selected.sku} · ` : ""}${selected.product_name}`
+    : "";
+  const [query, setQuery] = useState(selectedLabel);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    setQuery(selectedLabel);
+  }, [selectedLabel]);
+
+  const filtered = useMemo(() => {
+    const term = query.trim().toLocaleLowerCase("id-ID");
+    if (!term || term === selectedLabel.toLocaleLowerCase("id-ID")) return products.slice(0, 30);
+    return products
+      .filter((product) =>
+        `${product.sku ?? ""} ${product.product_name}`.toLocaleLowerCase("id-ID").includes(term),
+      )
+      .slice(0, 30);
+  }, [products, query, selectedLabel]);
+
+  function choose(product: ProductOption) {
+    onChange(String(product.id ?? product.product_id));
+    setQuery(`${product.sku ? `${product.sku} · ` : ""}${product.product_name}`);
+    setOpen(false);
+  }
+
+  return (
+    <div className="searchable-select">
+      <input
+        type="search"
+        role="combobox"
+        aria-label="Cari produk berdasarkan nama atau SKU"
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-controls="product-search-options"
+        value={query}
+        placeholder={placeholder}
+        required={required && !value}
+        disabled={disabled}
+        autoComplete="off"
+        onFocus={() => setOpen(true)}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setOpen(true);
+          if (value) onChange("");
+        }}
+        onBlur={() => window.setTimeout(() => setOpen(false), 140)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setOpen(false);
+          if (event.key === "Enter" && open && filtered.length === 1) {
+            event.preventDefault();
+            choose(filtered[0]);
+          }
+        }}
+      />
+      {open && !disabled && (
+        <div className="searchable-options" id="product-search-options" role="listbox">
+          {filtered.length ? filtered.map((product) => (
+            <button
+              type="button"
+              role="option"
+              aria-selected={String(product.id ?? product.product_id) === value}
+              key={String(product.id ?? product.product_id)}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => choose(product)}
+            >
+              <span>{product.product_name}</span>
+              <small>
+                {product.sku || "Tanpa SKU"}
+                {product.stock_qty !== undefined
+                  ? ` · Stok ${Number(product.stock_qty).toLocaleString("id-ID")} ${product.unit || "pcs"}`
+                  : ""}
+              </small>
+            </button>
+          )) : <p>{emptyLabel}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
