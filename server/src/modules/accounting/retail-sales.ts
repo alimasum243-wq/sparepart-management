@@ -79,7 +79,7 @@ router.post("/api/retail/sales", async (req,res) => {
     const cashCode=String(cash[0].account_type).toUpperCase()==="BANK"?"1110":"1100";
     const accountCodes=["4100","5100","1300"];
     const [accounts]=await conn.query<RowDataPacket[]>(
-      `SELECT id,account_code FROM accounts WHERE tenant_id=? AND account_code IN (?,?,?,?) AND is_active=1`,[tenantId,...accountCodes]
+      `SELECT id,account_code FROM accounts WHERE tenant_id=? AND account_code IN (?,?,?) AND is_active=1`,[tenantId,...accountCodes]
     );
     const accountId=(code:string)=>Number(accounts.find((a:any)=>String(a.account_code)===code)?.id||0);
     const cashAccount=Number(cash[0].ledger_id||accountId(cashCode)),revenueAccount=accountId("4100"),cogsAccount=accountId("5100"),inventoryAccount=accountId("1300");
@@ -97,7 +97,7 @@ router.post("/api/retail/sales", async (req,res) => {
           COALESCE(SUM(CASE WHEN to_location_id=? THEN quantity*unit_cost ELSE 0 END),0)-
           COALESCE(SUM(CASE WHEN from_location_id=? THEN quantity*unit_cost ELSE 0 END),0) AS stock_value
          FROM stock_movements WHERE tenant_id=? AND product_id=? AND (to_location_id=? OR from_location_id=?)`,
-        [warehouseId,warehouseId,warehouseId,warehouseId,item.productId,warehouseId,warehouseId]
+        [warehouseId,warehouseId,warehouseId,warehouseId,tenantId,item.productId,warehouseId,warehouseId]
       );
       const available=Number(stocks[0]?.stock_qty||0);
       if((totalQty.get(item.productId)||0)>available) throw new Error(`Stok gudang ${products[0].product_name} tidak cukup. Tersedia ${available} ${products[0].unit||"pcs"}.`);
@@ -113,7 +113,7 @@ router.post("/api/retail/sales", async (req,res) => {
     const saleCode=`RTL-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
     const [sale]=await conn.execute<ResultSetHeader>(
       `INSERT INTO retail_sales (tenant_id,sale_code,sale_date,cash_account_id,subtotal,total,status,created_by_user_id)
-       VALUES (?,?,?,?,?,'POSTED',?)`,
+       VALUES (?,?,?,?,?,?,'POSTED',?)`,
       [tenantId,saleCode,saleDate,cashAccountId,subtotal,subtotal,(req as any).identity?.id||null]
     );
     for(let n=0;n<prepared.length;n++){
