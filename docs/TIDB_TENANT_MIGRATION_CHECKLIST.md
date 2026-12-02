@@ -188,6 +188,67 @@ GROUP BY tenant_id, adjustment_id, product_id
 HAVING COUNT(*) > 1;
 ```
 
+
+### Pemeriksaan tambahan seluruh indeks tenant-scoped
+
+Migration 033 juga mengganti indeks unik global untuk periode akuntansi, rekonsiliasi bank/kas, setoran Sales, retur, klaim, saldo awal, dan penyelesaian retur pemasok. Jalankan pemeriksaan gabungan ini bersama query sebelumnya. **Setiap nilai `duplicate_groups` wajib 0**:
+
+```sql
+SELECT 'accounting_periods.period_start' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, period_start FROM accounting_periods GROUP BY tenant_id, period_start HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'bank_statement_imports.file_fingerprint' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, file_fingerprint FROM bank_statement_imports GROUP BY tenant_id, file_fingerprint HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'bank_statement_imports.import_code' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, import_code FROM bank_statement_imports GROUP BY tenant_id, import_code HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'bank_statement_rows.matched_journal_entry_id' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, matched_journal_entry_id FROM bank_statement_rows GROUP BY tenant_id, matched_journal_entry_id HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'bank_statement_rows.import_id_row_fingerprint' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, import_id, row_fingerprint FROM bank_statement_rows GROUP BY tenant_id, import_id, row_fingerprint HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'bank_statement_rows.import_id_row_number' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, import_id, `row_number` FROM bank_statement_rows GROUP BY tenant_id, import_id, `row_number` HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'cash_reconciliation_sessions.session_code' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, session_code FROM cash_reconciliation_sessions GROUP BY tenant_id, session_code HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'cash_transactions.transaction_code' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, transaction_code FROM cash_transactions GROUP BY tenant_id, transaction_code HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'channel_cost_allocations.expense_id_channel' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, expense_id, channel FROM channel_cost_allocations GROUP BY tenant_id, expense_id, channel HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'distributor_consignment_return_request_items.request_id_product_id_item_condition' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, request_id, product_id, item_condition FROM distributor_consignment_return_request_items GROUP BY tenant_id, request_id, product_id, item_condition HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'distributor_consignment_return_requests.request_code' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, request_code FROM distributor_consignment_return_requests GROUP BY tenant_id, request_code HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'distributor_payment_submissions.submission_code' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, submission_code FROM distributor_payment_submissions GROUP BY tenant_id, submission_code HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'distributor_sales_report_print_logs.report_id_print_number' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, report_id, print_number FROM distributor_sales_report_print_logs GROUP BY tenant_id, report_id, print_number HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'distributor_sales_returns.return_code' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, return_code FROM distributor_sales_returns GROUP BY tenant_id, return_code HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'distributor_shortage_claims.claim_code' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, claim_code FROM distributor_shortage_claims GROUP BY tenant_id, claim_code HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'opening_balance_batches.batch_code' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, batch_code FROM opening_balance_batches GROUP BY tenant_id, batch_code HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'opening_balance_batches.cash_account_id' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, cash_account_id FROM opening_balance_batches GROUP BY tenant_id, cash_account_id HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'opening_balance_batches.journal_entry_id' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, journal_entry_id FROM opening_balance_batches GROUP BY tenant_id, journal_entry_id HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'opening_balance_batches.ledger_account_id' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, ledger_account_id FROM opening_balance_batches GROUP BY tenant_id, ledger_account_id HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'opening_balances.batch_id_account_id' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, batch_id, account_id FROM opening_balances GROUP BY tenant_id, batch_id, account_id HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'purchase_returns.return_code' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, return_code FROM purchase_returns GROUP BY tenant_id, return_code HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'retail_sale_returns.return_code' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, return_code FROM retail_sale_returns GROUP BY tenant_id, return_code HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'supplier_credit_notes.credit_code' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, credit_code FROM supplier_credit_notes GROUP BY tenant_id, credit_code HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'supplier_credit_notes.purchase_return_id' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, purchase_return_id FROM supplier_credit_notes GROUP BY tenant_id, purchase_return_id HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'supplier_credit_settlements.settlement_code' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, settlement_code FROM supplier_credit_settlements GROUP BY tenant_id, settlement_code HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'supplier_credit_settlements.journal_entry_id' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, journal_entry_id FROM supplier_credit_settlements GROUP BY tenant_id, journal_entry_id HAVING COUNT(*) > 1) duplicates
+UNION ALL
+SELECT 'supplier_payments.payment_code' AS index_name, COUNT(*) AS duplicate_groups FROM (SELECT tenant_id, payment_code FROM supplier_payments GROUP BY tenant_id, payment_code HAVING COUNT(*) > 1) duplicates;
+```
+
 ## Verifikasi setelah Migration 033
 
 Periksa indeks unik pengganti:
