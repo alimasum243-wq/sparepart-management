@@ -48,6 +48,36 @@ Pastikan hasilnya tidak menyisakan `CHECKSUM_MISMATCH` atau `ORPHANED` untuk fil
 
 Query pemeriksaan harus mencakup seluruh tabel yang disentuh 031, tabel sumber 032, dan tabel induk tenant. Migration 031 membuat `inventory_adjustments` bila belum ada, tetapi tidak membuat `inventory_adjustment_items`; tabel anak itu wajib sudah tersedia. Tambahkan pula `tenants` ke daftar preflight karena 032 menggunakannya.
 
+Gunakan query preflight berikut. Daftar ini sudah dicocokkan dengan seluruh target `ALTER TABLE` pada 031; `tenants` ditambahkan karena menjadi sumber data untuk 032. Hasil wajib 0 baris:
+```sql
+SELECT expected.table_name,
+       CASE WHEN actual.TABLE_NAME IS NULL THEN 'MISSING' ELSE 'PRESENT' END AS status
+FROM (
+  SELECT 'inventory_adjustments' table_name UNION ALL SELECT 'inventory_adjustment_items'
+  UNION ALL SELECT 'products' UNION ALL SELECT 'suppliers' UNION ALL SELECT 'distributors'
+  UNION ALL SELECT 'stock_locations' UNION ALL SELECT 'stock_movements' UNION ALL SELECT 'product_price_history'
+  UNION ALL SELECT 'purchases' UNION ALL SELECT 'purchase_items' UNION ALL SELECT 'purchase_returns' UNION ALL SELECT 'purchase_return_items'
+  UNION ALL SELECT 'supplier_payments' UNION ALL SELECT 'supplier_payment_allocations'
+  UNION ALL SELECT 'supplier_credit_notes' UNION ALL SELECT 'supplier_credit_settlements'
+  UNION ALL SELECT 'retail_sales' UNION ALL SELECT 'retail_sale_items' UNION ALL SELECT 'retail_sale_print_logs'
+  UNION ALL SELECT 'retail_sale_returns' UNION ALL SELECT 'retail_sale_return_items'
+  UNION ALL SELECT 'consignment_deliveries' UNION ALL SELECT 'consignment_delivery_items' UNION ALL SELECT 'consignment_delivery_print_logs'
+  UNION ALL SELECT 'distributor_sales_reports' UNION ALL SELECT 'distributor_sales_report_items' UNION ALL SELECT 'distributor_sales_report_print_logs'
+  UNION ALL SELECT 'distributor_sales_returns' UNION ALL SELECT 'distributor_sales_return_items'
+  UNION ALL SELECT 'distributor_payment_submissions' UNION ALL SELECT 'distributor_payment_allocations'
+  UNION ALL SELECT 'distributor_shortage_claims' UNION ALL SELECT 'distributor_shortage_claim_items'
+  UNION ALL SELECT 'distributor_consignment_return_requests' UNION ALL SELECT 'distributor_consignment_return_request_items'
+  UNION ALL SELECT 'accounts' UNION ALL SELECT 'cash_accounts' UNION ALL SELECT 'journal_entries' UNION ALL SELECT 'journal_lines'
+  UNION ALL SELECT 'expenses' UNION ALL SELECT 'opening_balances' UNION ALL SELECT 'opening_balance_batches'
+  UNION ALL SELECT 'accounting_periods' UNION ALL SELECT 'cash_transactions' UNION ALL SELECT 'cash_reconciliation_sessions'
+  UNION ALL SELECT 'bank_statement_imports' UNION ALL SELECT 'bank_statement_rows' UNION ALL SELECT 'channel_cost_allocations'
+  UNION ALL SELECT 'audit_rule_settings' UNION ALL SELECT 'tenants'
+) expected
+LEFT JOIN information_schema.TABLES actual
+  ON actual.TABLE_SCHEMA = DATABASE() AND actual.TABLE_NAME = expected.table_name
+WHERE actual.TABLE_NAME IS NULL;
+```
+
 ```sql
 SHOW CREATE TABLE schema_migrations;
 SELECT version, checksum, applied_at, applied_by, notes
