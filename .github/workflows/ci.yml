@@ -35,6 +35,10 @@ jobs:
         run: npm ci --prefix server
       - name: Install client dependencies
         run: npm ci --prefix client
-      - name: Run fast verification suite
-        run: npm run verify:fast
+      - name: Install Playwright test runner
+        run: npm install --no-save --package-lock=false @playwright/test@1.55.0 --prefix client
+      - name: Install Playwright Chromium
+        run: npx --prefix client playwright install --with-deps chromium
+      - name: Run release verification suite
+        run: npm run verify:release
 
