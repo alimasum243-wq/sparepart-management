@@ -34,14 +34,6 @@ export const authCookieOptions = `HttpOnly; Path=/; SameSite=Lax; Max-Age=${12*6
 export const setAuthCookie = (res:Response, token:string) => res.setHeader('Set-Cookie', `${AUTH_COOKIE}=${token}; ${authCookieOptions}`);
 export const clearAuthCookie = (res:Response) => res.setHeader('Set-Cookie', `${AUTH_COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
 export const readCookie = (req:Request, name:string) => String(req.headers.cookie || '').split(';').map(v=>v.trim()).find(v=>v.startsWith(`${name}=`))?.slice(name.length+1) || '';
-export const refreshProductAverageCost = async (conn:PoolConnection,productId:number):Promise<void> => {
- const [rows]=await conn.execute<RowDataPacket[]>(`SELECT
-  COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity ELSE 0 END),0) qty,
-  COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0) value
-  FROM stock_movements WHERE product_id=?`,[productId]);
- const qty=Number(rows[0]?.qty||0),value=Number(rows[0]?.value||0);
- await conn.execute(`UPDATE products SET average_cost=? WHERE id=?`,[qty>0?money2(value/qty):0,productId]);
-};
 export const dateOnly = (value:unknown):string => {
   if (value instanceof Date && !Number.isNaN(value.getTime())) return `${value.getUTCFullYear()}-${String(value.getUTCMonth()+1).padStart(2,'0')}-${String(value.getUTCDate()).padStart(2,'0')}`;
   const match = String(value ?? '').match(/^(\d{4}-\d{2}-\d{2})/);
