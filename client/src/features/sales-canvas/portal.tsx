@@ -45,6 +45,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { API, request } from "../../services/api.js";
+import SearchableProductSelect from "../../components/SearchableProductSelect.js";
 import {
   today,
   money,
@@ -727,22 +728,17 @@ export function DistributorPortal({
           <div className="item-fields" key={i}>
             <label className="field">
               Barang *
-              <select
+              <SearchableProductSelect
+                products={stock}
                 value={it.product_id}
-                onChange={(e) =>
+                onChange={(value) =>
                   setSaleItems((a) =>
-                    a.map((x, j) => (j === i ? { ...x, product_id: e.target.value } : x)),
+                    a.map((x, j) => (j === i ? { ...x, product_id: value } : x)),
                   )
                 }
                 required
-              >
-                <option value="">Pilih stok</option>
-                {stock.map((p) => (
-                  <option key={p.product_id} value={p.product_id}>
-                    {p.product_name} — tersedia {Number(p.stock_qty)} {p.unit || "pcs"}
-                  </option>
-                ))}
-              </select>
+                emptyLabel="Stok produk tidak ditemukan"
+              />
             </label>
             <label className="field">
               Jumlah terjual *
@@ -1556,22 +1552,19 @@ export function DistributorShortageClaims({
             <div className="form-grid">
               <label className="field">
                 Barang *
-                <select
+                <SearchableProductSelect
+                  products={(delivery?.items || []).map((product: any) => ({
+                    ...product,
+                    product_name: product.product_name || product.product_name_snapshot,
+                  }))}
                   value={it.product_id}
-                  onChange={(e) =>
+                  onChange={(value) =>
                     setItems((a) =>
-                      a.map((x, j) => (j === i ? { ...x, product_id: e.target.value } : x)),
+                      a.map((x, j) => (j === i ? { ...x, product_id: value } : x)),
                     )
                   }
                   required
-                >
-                  <option value="">Pilih produk</option>
-                  {(delivery?.items || []).map((p: any) => (
-                    <option key={p.product_id} value={p.product_id}>
-                      {p.product_name || p.product_name_snapshot}
-                    </option>
-                  ))}
-                </select>
+                />
               </label>
               <label className="field">
                 Jumlah kurang *
