@@ -615,46 +615,45 @@ export function DistributorPortal({
           Retur pending: <strong>{Number(summary.pending_return_count || 0)}</strong>
         </span>
       </div>
-<nav className="portal-tabs" role="tablist" aria-label="Menu portal sales">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "stock"}
-            className={activeTab === "stock" ? "active" : ""}
-            onClick={() => setActiveTab("stock")}
-          >
-            Stok & Histori
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "sales"}
-            className={activeTab === "sales" ? "active" : ""}
-            onClick={() => setActiveTab("sales")}
-          >
-            Laporan Penjualan
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "payments"}
-            className={activeTab === "payments" ? "active" : ""}
-            onClick={() => setActiveTab("payments")}
-          >
-            Setoran
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "returns"}
-            className={activeTab === "returns" ? "active" : ""}
-            onClick={() => setActiveTab("returns")}
-          >
-            Retur & Klaim
-          </button>
-        </nav>
+      <nav className="portal-tabs" role="tablist" aria-label="Menu portal sales">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "stock"}
+          className={activeTab === "stock" ? "active" : ""}
+          onClick={() => setActiveTab("stock")}
+        >
+          Stok & Histori
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "sales"}
+          className={activeTab === "sales" ? "active" : ""}
+          onClick={() => setActiveTab("sales")}
+        >
+          Laporan Penjualan
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "payments"}
+          className={activeTab === "payments" ? "active" : ""}
+          onClick={() => setActiveTab("payments")}
+        >
+          Setoran
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "returns"}
+          className={activeTab === "returns" ? "active" : ""}
+          onClick={() => setActiveTab("returns")}
+        >
+          Retur & Klaim
+        </button>
+      </nav>
       <div className="portal-tab-panel" hidden={activeTab !== "stock"}>
-        
         <section className="panel purchase-panel">
           <div className="section-head">
             <div>
