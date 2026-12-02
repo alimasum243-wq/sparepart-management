@@ -175,23 +175,23 @@ router.post('/distributor/payments',authMiddleware,distributor,async(req:AuthedR
   await assertAccountingPeriodOpen(conn,dateOnly(payment_date),req.identity!.tenantId);
   const distributorId=req.identity!.distributorId!;
   // Serialize balance checks for this distributor to prevent concurrent submissions exceeding receivables.
-  const [locked]=await conn.execute<RowDataPacket[]>(`SELECT id FROM distributors WHERE id=? AND is_active=1 FOR UPDATE`,[distributorId]);
+  const [locked]=await conn.execute<RowDataPacket[]>(`SELECT id FROM distributors WHERE id=? AND tenant_id=? AND is_active=1 FOR UPDATE`,[distributorId,req.identity!.tenantId]);
   if(!locked.length)throw new Error('Distributor tidak aktif atau tidak ditemukan.');
   const [availableRows]=await conn.execute<RowDataPacket[]>(`
    SELECT GREATEST(
-    COALESCE((SELECT SUM(i.line_total) FROM distributor_sales_reports r JOIN distributor_sales_report_items i ON i.report_id=r.id WHERE r.distributor_id=? AND r.status='APPROVED'),0)
-    -COALESCE((SELECT SUM(total) FROM distributor_sales_returns WHERE distributor_id=? AND status='POSTED'),0)
-    -COALESCE((SELECT SUM(a.allocated_amount) FROM distributor_payment_allocations a JOIN distributor_payment_submissions p ON p.id=a.payment_submission_id WHERE p.distributor_id=? AND p.status='VERIFIED'),0)
-    -COALESCE((SELECT SUM(amount) FROM distributor_payment_submissions WHERE distributor_id=? AND status='PENDING'),0),0
+    COALESCE((SELECT SUM(i.line_total) FROM distributor_sales_reports r JOIN distributor_sales_report_items i ON i.report_id=r.id WHERE r.tenant_id=? AND r.distributor_id=? AND r.status='APPROVED'),0)
+    -COALESCE((SELECT SUM(total) FROM distributor_sales_returns WHERE tenant_id=? AND distributor_id=? AND status='POSTED'),0)
+    -COALESCE((SELECT SUM(a.allocated_amount) FROM distributor_payment_allocations a JOIN distributor_payment_submissions p ON p.id=a.payment_submission_id AND p.tenant_id=a.tenant_id WHERE a.tenant_id=? AND p.distributor_id=? AND p.status='VERIFIED'),0)
+    -COALESCE((SELECT SUM(amount) FROM distributor_payment_submissions WHERE tenant_id=? AND distributor_id=? AND status='PENDING'),0),0
    ) available_amount
-  `,[distributorId,distributorId,distributorId,distributorId]);
+  `,[req.identity!.tenantId,distributorId,req.identity!.tenantId,distributorId,req.identity!.tenantId,distributorId,req.identity!.tenantId,distributorId]);
   const availableAmount=money2(Number(availableRows[0]?.available_amount||0));
   if(paymentAmount>availableAmount+0.009)throw new Error(`Nominal setoran melebihi sisa piutang yang belum dibayar (Rp${availableAmount.toLocaleString('id-ID')}). Setoran sebagian diperbolehkan; kelebihan tidak dapat diajukan.`);
   if(availableAmount<=0)throw new Error('Tidak ada piutang terbuka yang dapat disetori saat ini.');
   // A distributor can only remit against approved, unpaid sales reports; no advance balance is supported.
   const paymentCode=code('BYR');
-  const [r]=await conn.execute<ResultSetHeader>(`INSERT INTO distributor_payment_submissions (submission_code,distributor_id,payment_date,amount,payment_method,proof_reference,notes,status,submitted_by_user_id) VALUES (?,?,?,?,?,?,?,'PENDING',?)`,[paymentCode,distributorId,payment_date,money2(paymentAmount),paymentMethod,proof_reference||null,notes||null,req.identity!.id]);
-  await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'SUBMIT','DISTRIBUTOR_PAYMENT',?,?)`,[req.identity!.id,r.insertId,`Pembayaran ${paymentCode} diajukan; nominal ${money2(paymentAmount)}; metode ${paymentMethod}`]);
+  const [r]=await conn.execute<ResultSetHeader>(`INSERT INTO distributor_payment_submissions (tenant_id,submission_code,distributor_id,payment_date,amount,payment_method,proof_reference,notes,status,submitted_by_user_id) VALUES (?,?,?,?,?,?,?,?,'PENDING',?)`,[req.identity!.tenantId,paymentCode,distributorId,payment_date,money2(paymentAmount),paymentMethod,proof_reference||null,notes||null,req.identity!.id]);
+  await conn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?,'SUBMIT','DISTRIBUTOR_PAYMENT',?,?)`,[req.identity!.tenantId,req.identity!.id,r.insertId,`Pembayaran ${paymentCode} diajukan; nominal ${money2(paymentAmount)}; metode ${paymentMethod}`]);
   await conn.commit();
   return res.status(201).json({ok:true,message:'Bukti pembayaran terkirim dan menunggu verifikasi pemilik.',submission:{id:r.insertId,submission_code:paymentCode,status:'PENDING'}});
  }catch(e){
