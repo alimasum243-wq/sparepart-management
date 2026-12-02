@@ -242,7 +242,7 @@ router.post("/api/purchases", async (req, res) => {
     );
     await connection.execute(
       `INSERT INTO journal_lines (tenant_id,journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,?,0,?), (?,?,?,0,?,?)`,
-      [tenantId,journalResult.insertId,inventoryAccounts[0].id,subtotal,'Penambahan persediaan',journalResult.insertId,cashLedgerId,subtotal,`Pembayaran dari ${data.payment_method.toLowerCase()}`]
+      [tenantId,journalResult.insertId,inventoryAccounts[0].id,subtotal,'Penambahan persediaan',tenantId,journalResult.insertId,cashLedgerId,subtotal,`Pembayaran dari ${data.payment_method.toLowerCase()}`]
     );
 
     {
