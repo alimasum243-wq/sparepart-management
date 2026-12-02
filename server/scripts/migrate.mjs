@@ -128,19 +128,31 @@ async function status() {
 }
 
 async function baseline() {
-  if (option("through") !== "031" || !args.includes("--confirm-existing-schema")) {
-    throw new Error("Baseline wajib eksplisit: npm run db:migrate -- baseline --through=031 --confirm-existing-schema");
+  const requestedFiles = (option("files") || "").split(",").map((name) => name.trim()).filter(Boolean);
+  if (requestedFiles.length === 0) {
+    throw new Error("Baseline wajib menyebut file yang telah diverifikasi: --files=001_application_foundation.sql,003_distributor_accounting.sql");
   }
-  const migrations = (await readMigrations()).filter((item) => item.number <= LEGACY_THROUGH);
-  if (migrations.length === 0) throw new Error("Tidak ditemukan migrasi historis untuk baseline.");
+  if (!args.includes("--confirm-existing-schema")) {
+    throw new Error("Tambahkan --confirm-existing-schema setelah audit struktur database dan persetujuan Owner.");
+  }
+  const allMigrations = await readMigrations();
+  const byName = new Map(allMigrations.map((item) => [item.name, item]));
+  const selected = requestedFiles.map((name) => {
+    const migration = byName.get(name);
+    if (!migration) throw new Error(`File migrasi tidak ditemukan: ${name}`);
+    if (migration.number > LEGACY_THROUGH) throw new Error(`File ${name} bukan migrasi historis; migrasi baru harus dijalankan melalui apply.`);
+    return migration;
+  });
+  if (new Set(requestedFiles).size !== requestedFiles.length) throw new Error("Daftar --files berisi nama duplikat.");
+
   const connection = await mysql.createConnection(dbConfig());
   try {
     await acquireLock(connection);
     await ensureLedger(connection);
     const ledger = await getLedger(connection);
-    const byName = new Map(ledger.map((row) => [row.migration_name, row]));
-    for (const migration of migrations) {
-      const existing = byName.get(migration.name);
+    const byLedger = new Map(ledger.map((row) => [row.migration_name, row]));
+    for (const migration of selected) {
+      const existing = byLedger.get(migration.name);
       if (existing) {
         if (existing.checksum !== migration.checksum) {
           throw new Error(`Checksum ledger berbeda untuk ${migration.name}; hentikan dan audit sebelum melanjutkan.`);
@@ -153,81 +165,10 @@ async function baseline() {
       );
       console.log(`BASELINED ${migration.name}`);
     }
-    console.log("Baseline selesai. Perintah ini hanya mencatat migrasi; tidak menjalankan file SQL historis.");
+    console.log("Baseline selesai. Hanya file yang disebutkan dan telah diverifikasi yang dicatat; SQL tidak dijalankan.");
   } finally {
     await releaseLock(connection);
     await connection.end();
   }
 }
 
-async function applyPending() {
-  const migrations = await readMigrations();
-  validateNewMigrationNumbers(migrations);
-  const unnumberedLegacy = migrations.filter((item) => item.number <= LEGACY_THROUGH);
-  const connection = await mysql.createConnection(dbConfig());
-  try {
-    await acquireLock(connection);
-    await ensureLedger(connection);
-    const ledger = await getLedger(connection);
-    const byName = new Map(ledger.map((row) => [row.migration_name, row]));
-
-    for (const migration of unnumberedLegacy) {
-      const row = byName.get(migration.name);
-      if (!row) {
-        throw new Error(`Migrasi historis ${migration.name} belum tercatat. Jangan apply otomatis; verifikasi DB lalu jalankan baseline.`);
-      }
-      if (row.checksum !== migration.checksum) {
-        throw new Error(`Checksum berubah untuk migrasi historis ${migration.name}. File historis tidak boleh diedit.`);
-      }
-      if (row.status !== "APPLIED") {
-        throw new Error(`Migrasi historis ${migration.name} berstatus ${row.status}; perlu audit manual.`);
-      }
-    }
-
-    for (const migration of migrations.filter((item) => item.number > LEGACY_THROUGH)) {
-      const existing = byName.get(migration.name);
-      if (existing) {
-        if (existing.checksum !== migration.checksum) {
-          throw new Error(`Checksum berubah untuk ${migration.name}; migrasi immutable, buat migrasi baru.`);
-        }
-        if (existing.status !== "APPLIED") {
-          throw new Error(`${migration.name} berstatus ${existing.status}; TiDB DDL bisa parsial, perlu rekonsiliasi manual sebelum retry.`);
-        }
-        continue;
-      }
-
-      console.log(`APPLYING ${migration.name}`);
-      await connection.execute(
-        "INSERT INTO schema_migrations (migration_name, checksum, status, execution_type) VALUES (?, ?, 'RUNNING', 'APPLIED')",
-        [migration.name, migration.checksum],
-      );
-      try {
-        await connection.query(migration.sql);
-        await connection.execute(
-          "UPDATE schema_migrations SET status='APPLIED', applied_at=NOW(), error_text=NULL WHERE migration_name=?",
-          [migration.name],
-        );
-        console.log(`APPLIED  ${migration.name}`);
-      } catch (error) {
-        await connection.execute(
-          "UPDATE schema_migrations SET status='FAILED', error_text=? WHERE migration_name=?",
-          [String(error?.stack || error).slice(0, 60000), migration.name],
-        );
-        throw new Error(`Gagal di ${migration.name}. Karena DDL TiDB dapat parsial, jangan langsung mengulang. Audit kondisi tabel/kolom lalu buat keputusan pemulihan. Detail: ${error.message}`);
-      }
-    }
-    console.log("Tidak ada migrasi baru yang perlu dijalankan.");
-  } finally {
-    await releaseLock(connection);
-    await connection.end();
-  }
-}
-
-try {
-  if (command === "status") await status();
-  else if (command === "baseline") await baseline();
-  else if (command === "apply") await applyPending();
-  else throw new Error("Perintah valid: status | baseline | apply");
-} catch (error) {
-  fail(error.message);
-}
