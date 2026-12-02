@@ -1,5 +1,6 @@
 name: CI
 # Integration checks include an isolated TiDB migration compatibility run.
+# The isolated migration test verifies tenant-scoped indexes across all business domains.
 
 on:
   pull_request:
