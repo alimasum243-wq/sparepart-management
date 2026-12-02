@@ -79,6 +79,7 @@ test("API route method/path contract remains unchanged", () => {
   assert.deepEqual(actual, [...expected].sort());
 });
 
+// Keep the cash-purchase return accounting policy protected by a route-level regression test.
 test("factory purchase returns always create supplier receivable 1210, never offset supplier payable", () => {
   const source = readFileSync("src/modules/purchasing/purchase-returns.ts", "utf8");
   assert.match(source, /account_code='1210'/);
