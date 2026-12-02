@@ -1,4 +1,4 @@
-import type { ResultSetHeader, RowDataPacket } from "mysql2";
+import type { RowDataPacket } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 import { pool } from "../db.js";
 import { money2 } from "../validation.js";
@@ -38,6 +38,13 @@ export const refreshProductAverageCost = async (
   if (!Number.isSafeInteger(productId) || productId <= 0) {
     throw new Error("Produk tidak valid.");
   }
+  const [products] = await conn.execute<RowDataPacket[]>(
+    `SELECT id FROM products WHERE tenant_id = ? AND id = ? FOR UPDATE`,
+    [tid, productId]
+  );
+  if (!products.length) {
+    throw new Error("Produk tidak ditemukan pada tenant aktif.");
+  }
   const [rows] = await conn.execute<RowDataPacket[]>(
     `SELECT
       COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity ELSE 0 END),0)
@@ -50,13 +57,10 @@ export const refreshProductAverageCost = async (
   );
   const qty = Number(rows[0]?.qty || 0);
   const value = Number(rows[0]?.value || 0);
-  const [updated] = await conn.execute<ResultSetHeader>(
+  await conn.execute(
     `UPDATE products SET average_cost = ? WHERE tenant_id = ? AND id = ?`,
     [qty > 0 ? money2(value / qty) : 0, tid, productId]
   );
-  if (updated.affectedRows !== 1) {
-    throw new Error("Produk tidak ditemukan pada tenant aktif.");
-  }
 };
 export const assertAccountingPeriodOpen = async (conn:PoolConnection,date:string):Promise<void> => {
   const [guard]=await conn.execute<RowDataPacket[]>("SELECT id FROM accounting_period_guard WHERE id=1 FOR UPDATE");
