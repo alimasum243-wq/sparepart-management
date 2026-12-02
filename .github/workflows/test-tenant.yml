@@ -2,6 +2,7 @@ name: Isolated Tenant Database Test
 
 on:
   workflow_dispatch:
+  pull_request:
 
 permissions:
   contents: read
@@ -12,7 +13,7 @@ concurrency:
 
 jobs:
   test-tenant:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
