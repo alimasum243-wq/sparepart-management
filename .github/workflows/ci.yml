@@ -35,16 +35,7 @@ jobs:
         run: npm ci --prefix server
       - name: Install client dependencies
         run: npm ci --prefix client
-      - name: Check source formatting
-        run: npm run format:check
-      - name: Validate migration runner syntax
-        run: node --check server/scripts/migrate.mjs
-      - name: Validate TiDB migration test syntax
-        run: node --check server/scripts/test-tenant-migrations.mjs
-      - name: TypeScript no-emit check
-        run: npm run typecheck --prefix server
-      - name: Run server tests
-        run: npm test --prefix server
-      - name: Build server and client
+      - name: Run fast verification suite
+        run: npm run verify:fast
         run: npm run build:artifacts
 
