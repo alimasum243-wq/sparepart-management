@@ -9,16 +9,18 @@ const navGroups = [
   ]},
   { label: 'Pembelian', items: [
     { label: 'Pembelian', icon: ShoppingCart },
-    { label: 'Retur Pembelian', icon: RotateCcw },
-    { label: 'Retur ke Pemasok', icon: Users },
+    { label: 'Piutang Retur Pemasok', icon: Users },
   ]},
   { label: 'Sales', items: [
     { label: 'Gudang Sales', icon: Truck },
-    { label: 'Retur Titipan', icon: RotateCcw },
     { label: 'Review & Setoran Sales', icon: ReceiptText },
     { label: 'Aging Piutang', icon: BarChart3 },
     { label: 'Klaim Kekurangan', icon: ClipboardList },
     { label: 'Audit Kanal Penjualan', icon: BarChart3 },
+  ]},
+  { label: 'Retur', items: [
+    { label: 'Retur Transaksi', icon: RotateCcw },
+    { label: 'Pengembalian Stok Sales', icon: Truck },
   ]},
   { label: 'Penjualan Eceran', items: [{ label: 'Kasir Retail', icon: ReceiptText }]},
   { label: 'Keuangan', items: [
