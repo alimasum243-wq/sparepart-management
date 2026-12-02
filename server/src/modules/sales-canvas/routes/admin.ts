@@ -67,8 +67,8 @@ router.post('/admin/consignments',authMiddleware,ownerMiddleware,async(req:Authe
   const [activeDistributor]=await conn.execute<RowDataPacket[]>(`SELECT id FROM distributors WHERE id=? AND tenant_id=? AND is_active=1 FOR UPDATE`,[distributor_id,req.identity!.tenantId]);if(!activeDistributor.length)throw new Error('Distributor tidak aktif atau tidak ditemukan.');
   const [locs]=await conn.execute<RowDataPacket[]>(`SELECT id FROM stock_locations WHERE tenant_id=? AND distributor_id=? AND location_type='DISTRIBUTOR' AND is_active=1 LIMIT 1 FOR UPDATE`,[req.identity!.tenantId,distributor_id]);
   if(!locs.length) throw new Error('Lokasi stok distributor belum tersedia.');
-  const [wh]=await conn.execute<RowDataPacket[]>(`SELECT id FROM stock_locations WHERE tenant_id=? AND location_type='WAREHOUSE' AND is_active=1 ORDER BY id LIMIT 1`,[req.identity!.tenantId]);
-  if(!wh.length) throw new Error('Gudang utama tidak ditemukan.');
+  const [wh]=await conn.execute<RowDataPacket[]>(`SELECT id FROM stock_locations WHERE tenant_id=? AND location_type='WAREHOUSE' AND is_active=1 ORDER BY id FOR UPDATE`,[req.identity!.tenantId]);
+  if(wh.length!==1) throw new Error('Transaksi titipan membutuhkan tepat satu gudang utama aktif. Periksa konfigurasi gudang sebelum melanjutkan.');
   const deliveryCode=code('KNS');
   const [h]=await conn.execute<ResultSetHeader>(`INSERT INTO consignment_deliveries (tenant_id,delivery_code,distributor_id,delivery_date,status,notes,created_by_user_id) VALUES (?,?,?,?,'POSTED',?,?)`,[req.identity!.tenantId,deliveryCode,distributor_id,delivery_date,notes||null,req.identity!.id]);
   const deliveryId=Number(h.insertId); const seen=new Set<number>();
