@@ -35,8 +35,6 @@ if (process.env.NODE_ENV !== "production" || process.env.CLIENT_ORIGIN) {
   }));
 }
 app.use(express.json({ limit: "1mb" }));
-app.use(tenantContextMiddleware);
-
 app.use(systemRouter);
 app.use("/api", distributorRouter);
 app.use("/api", authMiddleware, ownerMiddleware, tenantContextMiddleware);
