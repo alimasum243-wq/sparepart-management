@@ -15,27 +15,28 @@ import { BalanceSheet, Accounting, Dashboard, RetailSales, Expenses, Transaction
 export default function App() {
   const [token,setToken]=useState('cookie')
   const [user,setUser]=useState<User|null>(null)
-  const [active,setActive]=useState('Dashboard')
+  const routePaths:Record<string,string>={'Dashboard':'/dashboard','Produk & Persediaan':'/persediaan','Kartu Stok':'/kartu-stok','Histori Harga':'/histori-harga','Stock Opname & Adjustment':'/stock-opname','Pembelian':'/pembelian','Retur Pembelian':'/retur-pembelian','Retur ke Pemasok':'/retur-pemasok','Gudang Sales':'/sales/gudang','Retur Titipan':'/sales/retur-titipan','Review & Setoran Sales':'/sales/review','Aging Piutang':'/sales/piutang','Klaim Kekurangan':'/sales/klaim','Audit Kanal Penjualan':'/sales/audit','Kasir Retail':'/kasir-retail','Kas & Pengeluaran':'/keuangan/pengeluaran','Kas, Modal & Transfer':'/keuangan/kas','Rekonsiliasi Kas':'/keuangan/rekonsiliasi-kas','Rekonsiliasi Bank':'/keuangan/rekonsiliasi-bank','Histori Transaksi':'/histori-transaksi','Laporan':'/laporan','Neraca':'/neraca','Kontribusi Investor':'/kontribusi-investor','COA & Jurnal':'/coa-jurnal'};const routeLabels=Object.fromEntries(Object.entries(routePaths).map(([label,path])=>[path,label]));const [active,setActive]=useState(()=>routeLabels[window.location.pathname]||'Dashboard');const setActivePage=(label:string)=>{setActive(label);const path=routePaths[label]||'/dashboard';if(window.location.pathname!==path)window.history.pushState({},'',path)}
   const [menuOpen,setMenuOpen]=useState(false)
-  const [expandedGroup,setExpandedGroup]=useState('Sales')
+  const [expandedGroups,setExpandedGroups]=useState<string[]>(['Sales'])
   const [apiStatus,setApiStatus]=useState<'checking'|'ok'|'error'>('checking')
   const [authLoading,setAuthLoading]=useState(Boolean(token))
   const [authError,setAuthError]=useState('')
   const [pendingCounts,setPendingCounts]=useState({sales:0,payments:0,claims:0})
 
+  useEffect(()=>{const syncRoute=()=>setActive(routeLabels[window.location.pathname]||'Dashboard');if(!routeLabels[window.location.pathname])window.history.replaceState({},'','/dashboard');window.addEventListener('popstate',syncRoute);return()=>window.removeEventListener('popstate',syncRoute)},[])
   useEffect(()=>{Promise.all([fetch(`${API}/api/health`,{credentials:'include'}),fetch(`${API}/api/health/db`,{credentials:'include'})]).then(async([api,db])=>{if(!api.ok||!db.ok)throw new Error();const d=await db.json();if(d.ok!==true||d.database!=='connected')throw new Error();setApiStatus('ok')}).catch(()=>setApiStatus('error'))},[])
   useEffect(()=>{if(!token){setAuthLoading(false);return} request('/api/auth/me',token).then(d=>setUser(d.user)).catch(()=>{setToken('cookie');setUser(null)}).finally(()=>setAuthLoading(false))},[token])
   useEffect(()=>{if(!user||user.role==='DISTRIBUTOR'||!token)return;let alive=true;const load=()=>Promise.all([request('/api/admin/sales-reports',token),request('/api/admin/payments',token),request('/api/admin/shortage-claims?status=PENDING',token)]).then(([r,p,c])=>{if(alive)setPendingCounts({sales:(r.reports||[]).filter((x:any)=>x.status==='SUBMITTED').length,payments:(p.payments||[]).filter((x:any)=>x.status==='PENDING').length,claims:new Set((c.claims||[]).map((x:any)=>x.id)).size})}).catch(()=>{});load();const timer=setInterval(load,60000);return()=>{alive=false;clearInterval(timer)}},[token,user])
 
   async function login(identifier:string,password:string){setAuthError('');try{const r=await fetch(`${API}/api/auth/login`,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier,password})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.message||'Login gagal.');setToken('cookie');setUser(d.user)}catch(e){setAuthError(e instanceof Error?e.message:'Login gagal.')}}
-  async function logout(){try{await fetch(`${API}/api/auth/logout`,{method:'POST',credentials:'include'})}finally{setToken('');setUser(null);setActive('Dashboard')}}
+  async function logout(){try{await fetch(`${API}/api/auth/logout`,{method:'POST',credentials:'include'})}finally{setToken('');setUser(null);setActive('Dashboard');window.history.replaceState({},'','/dashboard')}}
 
   if(authLoading)return <div className="panel loading-panel">Memeriksa sesi masuk...</div>
   if(!token||!user)return <Login onLogin={login} error={authError} apiStatus={apiStatus}/>
   if(user.role==='DISTRIBUTOR')return <DistributorPortal token={token} user={user} onLogout={logout}/>
 
   return <div className="shell">
-    <Sidebar active={active} setActive={setActive} menuOpen={menuOpen} setMenuOpen={setMenuOpen} expandedGroup={expandedGroup} setExpandedGroup={setExpandedGroup} pendingCounts={pendingCounts}/>
+    <Sidebar active={active} setActive={setActivePage} menuOpen={menuOpen} setMenuOpen={setMenuOpen} expandedGroups={expandedGroups} setExpandedGroups={setExpandedGroups} pendingCounts={pendingCounts}/>
     <main className="main"><header className="topbar"><button className="menu-toggle" onClick={()=>setMenuOpen(true)} aria-label="Buka menu"><Menu/></button><div><span className="eyebrow">SISTEM MANAJEMEN USAHA</span><h1>{active==='Dashboard'?'Panel Operasional':active}</h1></div><div className="connection"><span className={`dot ${apiStatus==='ok'?'ok':apiStatus==='error'?'error':''}`}/><span>{apiStatus==='ok'?'API + database terhubung':apiStatus==='error'?'API/database bermasalah':'Memeriksa API'}</span></div><button className="secondary-button" onClick={logout}><LogOut size={15}/> Keluar</button></header>
       {active==='Dashboard'?<Dashboard apiStatus={apiStatus} user={user} token={token}/>:
        active==='Audit Kanal Penjualan'?<ChannelAudit token={token}/>:
@@ -48,14 +49,14 @@ export default function App() {
        active==='Kas & Pengeluaran'?<Expenses token={token}/>:
        active==='Rekonsiliasi Kas'?<CashReconciliation token={token}/>:active==='Kas, Modal & Transfer'?<CashManagement token={token}/>:
        active==='Stock Opname & Adjustment'?<InventoryAdjustments token={token}/>:
-       active==='Retur Barang'?<Returns token={token}/>:
+       active==='Retur Pembelian'?<Returns token={token}/>:
        active==='Histori Transaksi'?<TransactionHistory token={token}/>:
        active==='COA & Jurnal'?<Accounting token={token}/>:
        active==='Neraca'?<BalanceSheet token={token}/>:
        active==='Laporan'?<ProfitLoss token={token}/>:
-       active==='Penjualan'?<ReviewCenter token={token}/>:
+       active==='Review & Setoran Sales'?<ReviewCenter token={token}/>:
        active==='Aging Piutang'?<ReceivablesAging token={token}/>:
-       active==='Retur Pemasok'?<SupplierCredits token={token}/>:
+       active==='Retur ke Pemasok'?<SupplierCredits token={token}/>:
        active==='Klaim Kekurangan'?<ShortageClaims token={token}/>:
        active==='Rekonsiliasi Bank'?<BankReconciliation token={token}/>:
        active==='Kontribusi Investor'?<InvestorContribution token={token}/>:
