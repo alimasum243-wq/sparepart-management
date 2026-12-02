@@ -43,6 +43,7 @@ import {
   UserRound,
   Settings,
   AlertTriangle,
+  type LucideIcon,
 } from "lucide-react";
 import { API, request } from "../../services/api.js";
 import { parseBankCsv } from "../../services/bank-csv.js";
@@ -565,10 +566,12 @@ export function Dashboard({
   apiStatus,
   user,
   token,
+  onNavigate,
 }: {
   apiStatus: string;
   user: User;
   token: string;
+  onNavigate: (page: string) => void;
 }) {
   const [summary, setSummary] = useState<any | null>(null);
   const [error, setError] = useState("");
@@ -584,17 +587,17 @@ export function Dashboard({
   useEffect(() => {
     load();
   }, []);
-  const cards = [
-    ["Penjualan retail hari ini", summary?.retail_sales_today],
-    ["Pembelian bulan ini", summary?.purchases_month],
-    ["Piutang retur pemasok", summary?.supplier_credit_receivables],
-    ["Piutang distributor tersisa", summary?.distributor_receivables],
-    ["Pengeluaran bulan ini", summary?.expenses_month],
-    ["Laba bersih bulan ini", summary?.net_profit_month],
-    ["Nilai persediaan total", summary?.inventory_value],
-    ["Persediaan gudang", summary?.warehouse_inventory_value],
-    ["Persediaan titipan distributor", summary?.consignment_inventory_value],
-    ["Persediaan barang rusak", summary?.damaged_inventory_value],
+  const cards: Array<{ label: string; value: any; target: string; Icon: LucideIcon; tone: string }> = [
+    { label: "Penjualan retail hari ini", value: summary?.retail_sales_today, target: "Kasir Retail", Icon: ReceiptText, tone: "blue" },
+    { label: "Pembelian bulan ini", value: summary?.purchases_month, target: "Pembelian", Icon: ShoppingCart, tone: "violet" },
+    { label: "Piutang retur pemasok", value: summary?.supplier_credit_receivables, target: "Retur ke Pemasok", Icon: RotateCcw, tone: "amber" },
+    { label: "Piutang distributor tersisa", value: summary?.distributor_receivables, target: "Aging Piutang", Icon: Users, tone: "orange" },
+    { label: "Pengeluaran bulan ini", value: summary?.expenses_month, target: "Kas & Pengeluaran", Icon: Wallet, tone: "rose" },
+    { label: "Laba bersih bulan ini", value: summary?.net_profit_month, target: "Laporan", Icon: BarChart3, tone: "green" },
+    { label: "Nilai persediaan total", value: summary?.inventory_value, target: "Produk & Persediaan", Icon: Package, tone: "teal" },
+    { label: "Persediaan gudang", value: summary?.warehouse_inventory_value, target: "Produk & Persediaan", Icon: Package, tone: "blue" },
+    { label: "Persediaan titipan sales", value: summary?.consignment_inventory_value, target: "Gudang Sales", Icon: Truck, tone: "violet" },
+    { label: "Persediaan barang rusak", value: summary?.damaged_inventory_value, target: "Stock Opname & Adjustment", Icon: AlertTriangle, tone: "amber" },
   ];
   return (
     <>
@@ -628,17 +631,17 @@ export function Dashboard({
         </button>
       </section>
       {error && <div className="form-alert error-alert">{error}</div>}
-      <div className="status-grid">
-        {cards.map(([label, value]) => (
-          <article className="status-card" key={String(label)}>
-            <div className="status-icon blue">
-              <Wallet />
-            </div>
-            <div>
+      <div className="status-grid dashboard-card-grid">
+        {cards.map(({ label, value, target, Icon, tone }) => (
+          <button type="button" className="status-card dashboard-card" key={label}
+            onClick={() => onNavigate(target)} aria-label={`Buka ${label}`}>
+            <div className={`status-icon ${tone}`}><Icon size={20} /></div>
+            <div className="dashboard-card-copy">
               <span>{label}</span>
               <strong>{value === undefined ? "Memuat…" : money(Number(value))}</strong>
+              <small>Lihat detail <ChevronRight size={12} /></small>
             </div>
-          </article>
+          </button>
         ))}
       </div>
       <section className="panel next-panel">
