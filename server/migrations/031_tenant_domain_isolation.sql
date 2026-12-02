@@ -1,6 +1,6 @@
 -- 031_tenant_domain_isolation.sql
 -- Additive Phase 2 schema. REVIEW ONLY: do not execute automatically or in CI.
--- TiDB Cloud supports ADD COLUMN/INDEX IF NOT EXISTS (same baseline as migration 030).
+-- TiDB Cloud supports ADD COLUMN and ADD non-unique INDEX IF NOT EXISTS; use CREATE UNIQUE INDEX IF NOT EXISTS for unique keys.
 -- Existing rows remain Tenant #1 through DEFAULT 1. No data is moved or deleted.
 
 -- Master & inventory
