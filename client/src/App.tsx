@@ -15,7 +15,7 @@ import { BalanceSheet, Accounting, Dashboard, RetailSales, Expenses, Transaction
 export default function App() {
   const [token,setToken]=useState('cookie')
   const [user,setUser]=useState<User|null>(null)
-  const routePaths:Record<string,string>={'Dashboard':'/dashboard','Produk & Persediaan':'/persediaan','Kartu Stok':'/kartu-stok','Histori Harga':'/histori-harga','Stock Opname & Adjustment':'/stock-opname','Pembelian':'/pembelian','Retur Pembelian':'/retur-pembelian','Retur ke Pemasok':'/retur-pemasok','Gudang Sales':'/sales/gudang','Retur Titipan':'/sales/retur-titipan','Review & Setoran Sales':'/sales/review','Aging Piutang':'/sales/piutang','Klaim Kekurangan':'/sales/klaim','Audit Kanal Penjualan':'/sales/audit','Kasir Retail':'/kasir-retail','Kas & Pengeluaran':'/keuangan/pengeluaran','Kas, Modal & Transfer':'/keuangan/kas','Rekonsiliasi Kas':'/keuangan/rekonsiliasi-kas','Rekonsiliasi Bank':'/keuangan/rekonsiliasi-bank','Histori Transaksi':'/histori-transaksi','Laporan':'/laporan','Neraca':'/neraca','Kontribusi Investor':'/kontribusi-investor','COA & Jurnal':'/coa-jurnal'};const routeLabels=Object.fromEntries(Object.entries(routePaths).map(([label,path])=>[path,label]));const [active,setActive]=useState(()=>routeLabels[window.location.pathname]||'Dashboard');const setActivePage=(label:string)=>{setActive(label);const path=routePaths[label]||'/dashboard';if(window.location.pathname!==path)window.history.pushState({},'',path)}
+  const routePaths:Record<string,string>={'Dashboard':'/dashboard','Produk & Persediaan':'/persediaan','Kartu Stok':'/kartu-stok','Histori Harga':'/histori-harga','Stock Opname & Adjustment':'/stock-opname','Pembelian':'/pembelian','Retur Transaksi':'/retur-pembelian','Piutang Retur Pemasok':'/retur-pemasok','Gudang Sales':'/sales/gudang','Pengembalian Stok Sales':'/sales/retur-titipan','Review & Setoran Sales':'/sales/review','Aging Piutang':'/sales/piutang','Klaim Kekurangan':'/sales/klaim','Audit Kanal Penjualan':'/sales/audit','Kasir Retail':'/kasir-retail','Kas & Pengeluaran':'/keuangan/pengeluaran','Kas, Modal & Transfer':'/keuangan/kas','Rekonsiliasi Kas':'/keuangan/rekonsiliasi-kas','Rekonsiliasi Bank':'/keuangan/rekonsiliasi-bank','Histori Transaksi':'/histori-transaksi','Laporan':'/laporan','Neraca':'/neraca','Kontribusi Investor':'/kontribusi-investor','COA & Jurnal':'/coa-jurnal'};const routeLabels=Object.fromEntries(Object.entries(routePaths).map(([label,path])=>[path,label]));const [active,setActive]=useState(()=>routeLabels[window.location.pathname]||'Dashboard');const setActivePage=(label:string)=>{setActive(label);const path=routePaths[label]||'/dashboard';if(window.location.pathname!==path)window.history.pushState({},'',path)}
   const [menuOpen,setMenuOpen]=useState(false)
   const [expandedGroups,setExpandedGroups]=useState<string[]>(['Sales'])
   const [apiStatus,setApiStatus]=useState<'checking'|'ok'|'error'>('checking')
@@ -44,19 +44,19 @@ export default function App() {
        active==='Kartu Stok'?<StockCard token={token}/>:
        active==='Histori Harga'?<PriceHistory token={token}/>:
        active==='Pembelian'?<Purchases token={token}/>:
-       active==='Gudang Sales'?<AdminConsignments token={token}/>:active==='Retur Titipan'?<AdminConsignmentReturns token={token}/>:
+       active==='Gudang Sales'?<AdminConsignments token={token}/>:active==='Pengembalian Stok Sales'?<AdminConsignmentReturns token={token}/>:
        active==='Kasir Retail'?<RetailSales token={token}/>:
        active==='Kas & Pengeluaran'?<Expenses token={token}/>:
        active==='Rekonsiliasi Kas'?<CashReconciliation token={token}/>:active==='Kas, Modal & Transfer'?<CashManagement token={token}/>:
        active==='Stock Opname & Adjustment'?<InventoryAdjustments token={token}/>:
-       active==='Retur Pembelian'?<Returns token={token}/>:
+       active==='Retur Transaksi'?<Returns token={token}/>:
        active==='Histori Transaksi'?<TransactionHistory token={token}/>:
        active==='COA & Jurnal'?<Accounting token={token}/>:
        active==='Neraca'?<BalanceSheet token={token}/>:
        active==='Laporan'?<ProfitLoss token={token}/>:
        active==='Review & Setoran Sales'?<ReviewCenter token={token}/>:
        active==='Aging Piutang'?<ReceivablesAging token={token}/>:
-       active==='Retur ke Pemasok'?<SupplierCredits token={token}/>:
+       active==='Piutang Retur Pemasok'?<SupplierCredits token={token}/>:
        active==='Klaim Kekurangan'?<ShortageClaims token={token}/>:
        active==='Rekonsiliasi Bank'?<BankReconciliation token={token}/>:
        active==='Kontribusi Investor'?<InvestorContribution token={token}/>:
