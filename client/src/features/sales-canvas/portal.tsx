@@ -68,6 +68,7 @@ export function DistributorPortal({
   user: User;
   onLogout: () => void;
 }) {
+  const [activeTab, setActiveTab] = useState<"stock" | "sales" | "payments" | "returns">("stock");
   const [stock, setStock] = useState<any[]>([]);
   const [deliveryHistory, setDeliveryHistory] = useState<any[]>([]);
   const [salesHistory, setSalesHistory] = useState<any[]>([]);
@@ -640,7 +641,14 @@ export function DistributorPortal({
           Retur pending: <strong>{Number(summary.pending_return_count || 0)}</strong>
         </span>
       </div>
-      <section className="panel purchase-panel">
+      <div className="portal-tab-panel" hidden={activeTab !== "stock"}>
+      <nav className="portal-tabs" role="tablist" aria-label="Menu portal sales">
+        <button type="button" role="tab" aria-selected={activeTab === "stock"} className={activeTab === "stock" ? "active" : ""} onClick={() => setActiveTab("stock")}>Stok & Histori</button>
+        <button type="button" role="tab" aria-selected={activeTab === "sales"} className={activeTab === "sales" ? "active" : ""} onClick={() => setActiveTab("sales")}>Laporan Penjualan</button>
+        <button type="button" role="tab" aria-selected={activeTab === "payments"} className={activeTab === "payments" ? "active" : ""} onClick={() => setActiveTab("payments")}>Setoran</button>
+        <button type="button" role="tab" aria-selected={activeTab === "returns"} className={activeTab === "returns" ? "active" : ""} onClick={() => setActiveTab("returns")}>Retur & Klaim</button>
+      </nav>
+<section className="panel purchase-panel">
         <div className="section-head">
           <div>
             <h2>Rincian stok saya</h2>
@@ -693,7 +701,9 @@ export function DistributorPortal({
           </div>
         )}
       </section>
-      <form className="panel purchase-panel" onSubmit={submitReport}>
+</div>
+      <div className="portal-tab-panel" hidden={activeTab !== "sales"}>
+<form className="panel purchase-panel" onSubmit={submitReport}>
         <div className="form-section-title">
           <span>01</span>
           <div>
@@ -801,7 +811,9 @@ export function DistributorPortal({
           {busy ? "Mengirim..." : "Kirim laporan penjualan"}
         </button>
       </form>
-      <form className="panel purchase-panel" onSubmit={submitPayment}>
+</div>
+      <div className="portal-tab-panel" hidden={activeTab !== "payments"}>
+<form className="panel purchase-panel" onSubmit={submitPayment}>
         <div className="form-section-title">
           <span>02</span>
           <div>
@@ -865,7 +877,9 @@ export function DistributorPortal({
           {busy ? "Mengirim..." : "Kirim pembayaran untuk verifikasi"}
         </button>
       </form>
-      <section className="panel purchase-panel">
+</div>
+      <div className="portal-tab-panel" hidden={activeTab !== "stock"}>
+<section className="panel purchase-panel">
         <div className="section-head">
           <div>
             <h2>Rekonsiliasi stok titipan</h2>
@@ -921,7 +935,9 @@ export function DistributorPortal({
           sebelum tindakan.
         </div>
       </section>
-      <section className="panel purchase-panel">
+</div>
+      <div className="portal-tab-panel" hidden={activeTab !== "stock"}>
+<section className="panel purchase-panel">
         <div className="section-head">
           <div>
             <h2>Histori nota titipan</h2>
@@ -998,7 +1014,9 @@ export function DistributorPortal({
           </table>
         </div>
       </section>
-      <section className="panel purchase-panel">
+</div>
+      <div className="portal-tab-panel" hidden={activeTab !== "sales"}>
+<section className="panel purchase-panel">
         <div className="section-head">
           <div>
             <h2>Histori laporan penjualan</h2>
@@ -1083,7 +1101,9 @@ export function DistributorPortal({
           </table>
         </div>
       </section>
-      <section className="panel purchase-panel">
+</div>
+      <div className="portal-tab-panel" hidden={activeTab !== "payments"}>
+<section className="panel purchase-panel">
         <div className="section-head">
           <div>
             <h2>Histori setoran</h2>
@@ -1123,7 +1143,9 @@ export function DistributorPortal({
           </div>
         )}
       </section>
-      <section className="panel purchase-panel">
+</div>
+      <div className="portal-tab-panel" hidden={activeTab !== "payments"}>
+<section className="panel purchase-panel">
         <div className="section-head">
           <div>
             <h2>Rincian piutang per nota penjualan</h2>
@@ -1241,7 +1263,9 @@ export function DistributorPortal({
           </div>
         )}
       </section>
-      <form className="panel purchase-panel" onSubmit={submitReturn}>
+</div>
+      <div className="portal-tab-panel" hidden={activeTab !== "returns"}>
+<form className="panel purchase-panel" onSubmit={submitReturn}>
         <div className="form-section-title">
           <span>03</span>
           <div>
@@ -1349,7 +1373,9 @@ export function DistributorPortal({
           {busy ? "Mengirim..." : "Ajukan retur untuk persetujuan"}
         </button>
       </form>
-      <section className="panel purchase-panel">
+</div>
+      <div className="portal-tab-panel" hidden={activeTab !== "returns"}>
+<section className="panel purchase-panel">
         <div className="section-head">
           <div>
             <h2>Histori permohonan retur titipan</h2>
@@ -1395,6 +1421,7 @@ export function DistributorPortal({
           </div>
         )}
       </section>
+</div>
       <div className="notice">
         <ShieldCheck size={18} />
         <div>
@@ -1478,7 +1505,8 @@ export function DistributorShortageClaims({
     }
   }
   return (
-    <section className="panel purchase-panel">
+    <div className="portal-tab-panel" hidden={activeTab !== "returns"}>
+<section className="panel purchase-panel">
       <div className="section-head">
         <div>
           <span className="eyebrow">KLAIM STOK</span>
@@ -1644,6 +1672,7 @@ export function DistributorShortageClaims({
         </div>
       )}
     </section>
+</div>
   );
 }
 
