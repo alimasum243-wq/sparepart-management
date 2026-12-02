@@ -38,6 +38,8 @@ jobs:
         run: npm run format:check
       - name: Validate migration runner syntax
         run: node --check server/scripts/migrate.mjs
+      - name: Validate TiDB migration test syntax
+        run: node --check server/scripts/test-tenant-migrations.mjs
       - name: TypeScript no-emit check
         run: npm run typecheck --prefix server
       - name: Run server tests
