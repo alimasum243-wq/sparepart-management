@@ -1,29 +1,17 @@
--- TiDB Cloud production schema reference; exports supplied 2026-12-02.
--- User identifies the column snapshot as production after migration 029.
--- 53 tables / 510 columns from INFORMATION_SCHEMA.COLUMNS.
--- Secondary and unique indexes are reconstructed from INFORMATION_SCHEMA.STATISTICS.
--- 11 foreign-key constraints are reconstructed from the supplied KEY_COLUMN_USAGE rows.
--- STATISTICS also lists three indexes for users, but users was absent from the COLUMNS
--- export; its table definition and indexes are therefore not fabricated in this file.
--- AUTO_INCREMENT, CHECKs, generated expressions, collations and table options are not
--- available from these exports. This is a reference snapshot, NOT a safe migration
--- or a complete mysqldump.
+-- TiDB Cloud production schema reference; updated from the supplied 2026-12-02 production audit.
+-- Production reports 57 tables. This snapshot includes DDL for 56:
+-- 51 tenant-scoped operational/audit/session tables, tenant_settings, tenants,
+-- and the 3 global guard tables. schema_migrations is intentionally not
+-- fabricated because its exact production SHOW CREATE TABLE definition was
+-- not present in the repository or supplied audit export; add it when obtained.
+-- The 51 tenant-scoped tables carry tenant_id BIGINT NOT NULL DEFAULT 1 and
+-- idx_<table>_tenant_id. tenant_settings retains uq_tenant_settings_tenant.
+-- users has uq_users_tenant_username; the reported duplicate distributor_id
+-- unique indexes remain documented for later cleanup.
+-- Existing global business UNIQUE keys are preserved pending Wave 3, after
+-- backend query isolation is complete. This is a reference snapshot, NOT a
+-- migration or a complete mysqldump.
 --
--- SaaS tenant_id candidates (future; NOT present today):
--- business: users, distributors, suppliers, products, stock_locations,
--- stock_movements, purchases, purchase_items, purchase_returns, purchase_return_items,
--- retail_sales, retail_sale_items, retail_sale_returns, retail_sale_return_items,
--- consignment_deliveries, consignment_delivery_items, distributor_sales_reports,
--- distributor_sales_report_items, distributor_sales_returns, distributor_sales_return_items,
--- distributor_payment_submissions, distributor_payment_allocations,
--- distributor_shortage_claims, distributor_shortage_claim_items, expenses,
--- channel_cost_allocations, cash_accounts, cash_transactions, supplier_payments,
--- supplier_payment_allocations, supplier_credit_notes, supplier_credit_settlements,
--- accounts, journal_entries, journal_lines, opening_balances, opening_balance_batches,
--- accounting_periods, cash_reconciliation_sessions, bank_statement_imports,
--- bank_statement_rows, inventory_adjustment_items, product_price_history.
--- audit/session/config tables and all *_print_logs also need tenant-scoped access
--- and uniqueness. Do not add tenant_id or alter production without approval.
 CREATE TABLE `accounting_period_guard` (
   `id` tinyint NOT NULL,
   PRIMARY KEY (`id`)
