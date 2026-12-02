@@ -1,29 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assertFeatureForPlan, assertMonthlyTransactionQuota, assertUserQuota, isPlanTier } from "../src/shared/plan-rules.js";
+import {
+  assertFeatureForPlan,
+  assertMonthlyTransactionQuota,
+  assertUserQuota,
+  isPlanTier
+} from "../src/shared/plan-rules.js";
 
-test("FREE plan allows one active user and blocks the next", () => {
-  assert.doesNotThrow(() => assertUserQuota("FREE", 0));
-  assert.throws(() => assertUserQuota("FREE", 1), /maksimal 1 user aktif/);
+test("package user and transaction quotas remain dormant during foundation phase", () => {
+  assert.doesNotThrow(() => assertUserQuota("FREE", 10_000));
+  assert.doesNotThrow(() => assertUserQuota("JURAGAN", 10_000));
+  assert.doesNotThrow(() => assertMonthlyTransactionQuota("FREE", 1_000_000));
+  assert.doesNotThrow(() => assertMonthlyTransactionQuota("JURAGAN", 1_000_000));
+  assert.doesNotThrow(() => assertMonthlyTransactionQuota("DISTRIBUTOR", 1_000_000));
 });
 
-test("JURAGAN plan allows four active users and blocks the fifth", () => {
-  assert.doesNotThrow(() => assertUserQuota("JURAGAN", 3));
-  assert.throws(() => assertUserQuota("JURAGAN", 4), /maksimal 4 user aktif/);
-});
-
-test("DISTRIBUTOR plan has no user or monthly transaction cap", () => {
-  assert.doesNotThrow(() => assertUserQuota("DISTRIBUTOR", 10000));
-  assert.doesNotThrow(() => assertMonthlyTransactionQuota("DISTRIBUTOR", 1000000));
-});
-
-test("FREE plan enforces 150 transactions per month", () => {
-  assert.doesNotThrow(() => assertMonthlyTransactionQuota("FREE", 149));
-  assert.throws(() => assertMonthlyTransactionQuota("FREE", 150), /150 transaksi per bulan/);
-});
-
-test("Sales Canvas is available to JURAGAN and DISTRIBUTOR only", () => {
-  assert.throws(() => assertFeatureForPlan("FREE", "SALES_CANVAS"), /tidak tersedia/);
+test("Sales Canvas remains available to every plan until package rules are approved", () => {
+  assert.doesNotThrow(() => assertFeatureForPlan("FREE", "SALES_CANVAS"));
   assert.doesNotThrow(() => assertFeatureForPlan("JURAGAN", "SALES_CANVAS"));
   assert.doesNotThrow(() => assertFeatureForPlan("DISTRIBUTOR", "SALES_CANVAS"));
 });
