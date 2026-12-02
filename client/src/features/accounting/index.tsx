@@ -591,7 +591,7 @@ export function Dashboard({
   const cards: Array<{ label: string; value: any; target: string; Icon: LucideIcon; tone: string }> = [
     { label: "Penjualan retail hari ini", value: summary?.retail_sales_today, target: "Kasir Retail", Icon: ReceiptText, tone: "blue" },
     { label: "Pembelian bulan ini", value: summary?.purchases_month, target: "Pembelian", Icon: ShoppingCart, tone: "violet" },
-    { label: "Piutang retur pemasok", value: summary?.supplier_credit_receivables, target: "Retur ke Pemasok", Icon: RotateCcw, tone: "amber" },
+    { label: "Piutang retur pemasok", value: summary?.supplier_credit_receivables, target: "Piutang Retur Pemasok", Icon: RotateCcw, tone: "amber" },
     { label: "Piutang distributor tersisa", value: summary?.distributor_receivables, target: "Aging Piutang", Icon: Users, tone: "orange" },
     { label: "Pengeluaran bulan ini", value: summary?.expenses_month, target: "Kas & Pengeluaran", Icon: Wallet, tone: "rose" },
     { label: "Laba bersih bulan ini", value: summary?.net_profit_month, target: "Laporan", Icon: BarChart3, tone: "green" },
