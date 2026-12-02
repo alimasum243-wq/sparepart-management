@@ -1,0 +1,58 @@
+# Tata Kelola Migrasi Database
+
+## Status dan keputusan dasar
+
+- Direktori migrasi resmi untuk perubahan baru adalah `server/migrations/`.
+- `database/migrations/` adalah arsip/artefak historis. Jangan menjalankan isinya sebagai jalur migrasi kedua.
+- File migrasi historis `001`–`031` dipertahankan apa adanya. Jangan mengganti nama, mengurutkan ulang, mengedit, atau menjalankannya ulang untuk menghilangkan bentrokan nomor.
+- Bentrokan nomor `004` dan `005` merupakan warisan historis. Nama file lengkap menjadi identitas migrasi. Urutan deterministiknya berdasarkan nomor lalu nama file.
+- Semua migrasi baru wajib memakai nomor tiga digit unik mulai `032` dan nama deskriptif, misalnya `032_add_example_column.sql`.
+- Jangan menambahkan batas kuota transaksi FREE atau mengubah aturan operasional bisnis utama melalui pembenahan migrasi ini.
+
+## Ledger `schema_migrations`
+
+`server/scripts/migrate.mjs` mengelola ledger dengan checksum SHA-256 dan status:
+
+- `APPLIED`: file berhasil diterapkan atau sudah diverifikasi dan dicatat sebagai baseline.
+- `RUNNING`: proses terputus ketika migrasi sedang berjalan; perlu audit manual.
+- `FAILED`: eksekusi gagal. Jangan langsung mengulang.
+- `BASELINED` pada kolom `execution_type`: hanya mencatat bahwa migrasi lama sudah ada di database; bukan bukti otomatis bahwa skema cocok.
+
+Perintah:
+
+```bash
+cd server
+npm run db:migrate -- status
+npm run db:migrate -- baseline --through=031 --confirm-existing-schema
+npm run db:migrate -- apply
+```
+
+### Peringatan penting sebelum baseline produksi
+
+1. Ambil backup TiDB Cloud dan pastikan pemulihannya memungkinkan.
+2. Cocokkan struktur produksi dengan hasil migrasi historis satu per satu (minimal `SHOW CREATE TABLE`, kolom, indeks, dan objek terkait). Periksa juga migrasi yang pernah dijalankan manual.
+3. Pastikan tidak ada migrasi lama yang belum diterapkan atau perubahan manual yang belum tercermin di repository.
+4. Jalankan `status` terlebih dahulu. Baseline tidak boleh dijalankan hanya karena nomor migrasi sudah ada di GitHub.
+5. Hanya setelah Owner menyetujui bahwa skema produksi sesuai, jalankan perintah baseline. Perintah baseline tidak menjalankan SQL historis; ia hanya mencatat nama dan checksum file ke ledger.
+6. Periksa ulang `status` setelah baseline.
+
+Jangan menjalankan baseline pada produksi sebelum audit skema dan persetujuan Owner. Tool tidak dapat menyimpulkan bahwa migrasi historis benar-benar pernah diterapkan hanya dari keberadaan file.
+
+## Menambahkan dan menerapkan migrasi baru
+
+1. Buat satu file baru di `server/migrations/` dengan nomor berikutnya yang belum digunakan, mulai `032`.
+2. Jangan mengubah file migrasi yang sudah tercatat. Buat migrasi korektif baru.
+3. Tinjau SQL untuk kompatibilitas TiDB, kondisi awal/akhir, dampak data, indeks, dan kemungkinan DDL parsial.
+4. Jalankan `npm run db:migrate -- status`.
+5. Setelah backup, review, dan persetujuan Owner, jalankan `npm run db:migrate -- apply`.
+6. Jalankan verifikasi skema dan alur aplikasi sesudah migrasi.
+
+Runner memakai advisory lock agar dua proses tidak menerapkan migrasi bersamaan. Runner juga memeriksa checksum, menolak migrasi historis yang belum di-baseline, dan tidak otomatis mengulang migrasi gagal.
+
+## Batasan TiDB
+
+DDL TiDB dapat melakukan commit secara otomatis dan sebagian perubahan dapat tetap ada ketika sebuah file gagal di tengah jalan. Karena itu runner mencatat `RUNNING`/`FAILED` dan menghentikan proses. Operator harus memeriksa kondisi database dan menyusun langkah pemulihan khusus; jangan menghapus baris ledger atau mengulang file secara membabi buta.
+
+## Ruang lingkup saat ini
+
+Perubahan ini menyiapkan tata kelola dan alat pencatatan. Ia tidak menjalankan migrasi `030` atau `031`, tidak mengubah database produksi, tidak melakukan deploy, dan tidak membuktikan bahwa skema produksi sudah sinkron. Migrasi `031` tetap memerlukan audit TiDB dan persetujuan Owner tersendiri.
