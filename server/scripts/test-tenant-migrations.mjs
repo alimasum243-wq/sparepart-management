@@ -331,7 +331,7 @@ try {
 
   console.log("PASS: 48 Phase 2 tables have tenant_id.");
   console.log("PASS: identical product SKU and username can exist across tenants, while tenant code resolves the correct login.");
-  console.log("PASS: all 43 tenant-scoped unique indexes exist; 42 legacy global unique indexes are absent.");
+  console.log("PASS: all 43 tenant-scoped unique indexes exist; obsolete global unique indexes are absent.");
   console.log("PASS: tenant audit settings were provisioned for the existing tenant.");
 } finally {
   if (connection) await connection.end();
