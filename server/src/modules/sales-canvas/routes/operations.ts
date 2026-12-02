@@ -51,16 +51,17 @@ router.get('/distributor/summary',authMiddleware,distributor,async(req:AuthedReq
 
 
 // Owner delivery-note history and audited reprint. One row per delivery item; print count is aggregated.
-router.get('/admin/consignment-delivery-history',authMiddleware,ownerMiddleware,async(_req,res)=>{
+router.get('/admin/consignment-delivery-history',authMiddleware,ownerMiddleware,async(req:AuthedRequest,res)=>{
+ const tenantId=req.identity!.tenantId;
  try{
   const [rows]=await pool.execute<RowDataPacket[]>(`SELECT d.id,d.delivery_code,d.delivery_date,d.status,d.notes,d.created_at,d.distributor_id,ds.distributor_name,
    COALESCE(pl.print_count,0) print_count,pl.last_printed_at,
    i.product_id,i.product_name_snapshot product_name,i.quantity,i.distributor_price_snapshot unit_price,i.unit_cost_snapshot unit_cost,
    ROUND(i.quantity*i.distributor_price_snapshot,2) line_total
-   FROM consignment_deliveries d JOIN distributors ds ON ds.id=d.distributor_id
-   JOIN consignment_delivery_items i ON i.delivery_id=d.id
-   LEFT JOIN (SELECT delivery_id,COUNT(*) print_count,MAX(printed_at) last_printed_at FROM consignment_delivery_print_logs GROUP BY delivery_id) pl ON pl.delivery_id=d.id
-   ORDER BY d.delivery_date DESC,d.id DESC,i.id`);
+   FROM consignment_deliveries d JOIN distributors ds ON ds.id=d.distributor_id AND ds.tenant_id=d.tenant_id
+   JOIN consignment_delivery_items i ON i.delivery_id=d.id AND i.tenant_id=d.tenant_id
+   LEFT JOIN (SELECT tenant_id,delivery_id,COUNT(*) print_count,MAX(printed_at) last_printed_at FROM consignment_delivery_print_logs GROUP BY tenant_id,delivery_id) pl ON pl.delivery_id=d.id AND pl.tenant_id=d.tenant_id
+   WHERE d.tenant_id=? ORDER BY d.delivery_date DESC,d.id DESC,i.id`,[tenantId]);
   const grouped=new Map<number,any>();
   for(const row of rows){const id=Number(row.id);if(!grouped.has(id))grouped.set(id,{id,delivery_code:row.delivery_code,delivery_date:row.delivery_date,status:row.status,notes:row.notes,created_at:row.created_at,distributor_id:Number(row.distributor_id),distributor_name:row.distributor_name,print_count:Number(row.print_count||0),last_printed_at:row.last_printed_at,items:[],total_units:0,total_value:0});const delivery=grouped.get(id);const item={product_id:Number(row.product_id),product_name:row.product_name,quantity:Number(row.quantity),unit_price:Number(row.unit_price),unit_cost:Number(row.unit_cost),line_total:Number(row.line_total)};delivery.items.push(item);delivery.total_units+=item.quantity;delivery.total_value=money2(delivery.total_value+item.line_total);}
   return res.json({ok:true,deliveries:Array.from(grouped.values())});
@@ -68,7 +69,7 @@ router.get('/admin/consignment-delivery-history',authMiddleware,ownerMiddleware,
 });
 router.post('/admin/consignment-deliveries/:id/print-request',authMiddleware,ownerMiddleware,async(req:AuthedRequest,res)=>{
  const id=Number(req.params.id);if(!Number.isInteger(id)||id<=0)return res.status(400).json({ok:false,message:'ID nota penyerahan tidak valid.'});
- const conn=await pool.getConnection();try{await conn.beginTransaction();const [rows]=await conn.execute<RowDataPacket[]>(`SELECT id,delivery_code,distributor_id FROM consignment_deliveries WHERE id=? FOR UPDATE`,[id]);if(!rows.length)throw new Error('Nota penyerahan tidak ditemukan.');const row=rows[0];await conn.execute(`INSERT INTO consignment_delivery_print_logs (delivery_id,distributor_id,user_id) VALUES (?,?,?)`,[id,row.distributor_id,req.identity!.id]);const [counts]=await conn.execute<RowDataPacket[]>(`SELECT COUNT(*) print_count,MAX(printed_at) printed_at FROM consignment_delivery_print_logs WHERE delivery_id=?`,[id]);await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'PRINT','CONSIGNMENT_DELIVERY',?,?)`,[req.identity!.id,id,`Owner cetak/re-cetak nota titipan ${row.delivery_code}`]);await conn.commit();return res.json({ok:true,delivery_code:row.delivery_code,print_count:Number(counts[0].print_count),printed_at:counts[0].printed_at});}catch(e){await conn.rollback();return res.status(400).json({ok:false,message:safeOperationalMessage(e,'Gagal mencatat cetak nota.')});}finally{conn.release();}
+ const conn=await pool.getConnection();try{await conn.beginTransaction();const [rows]=await conn.execute<RowDataPacket[]>(`SELECT id,delivery_code,distributor_id FROM consignment_deliveries WHERE id=? AND tenant_id=? FOR UPDATE`,[id,req.identity!.tenantId]);if(!rows.length)throw new Error('Nota penyerahan tidak ditemukan.');const row=rows[0];await conn.execute(`INSERT INTO consignment_delivery_print_logs (tenant_id,delivery_id,distributor_id,user_id) VALUES (?,?,?,?)`,[req.identity!.tenantId,id,row.distributor_id,req.identity!.id]);const [counts]=await conn.execute<RowDataPacket[]>(`SELECT COUNT(*) print_count,MAX(printed_at) printed_at FROM consignment_delivery_print_logs WHERE tenant_id=? AND delivery_id=?`,[req.identity!.tenantId,id]);await conn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?,'PRINT','CONSIGNMENT_DELIVERY',?,?)`,[req.identity!.tenantId,req.identity!.id,id,`Owner cetak/re-cetak nota titipan ${row.delivery_code}`]);await conn.commit();return res.json({ok:true,delivery_code:row.delivery_code,print_count:Number(counts[0].print_count),printed_at:counts[0].printed_at});}catch(e){await conn.rollback();return res.status(400).json({ok:false,message:safeOperationalMessage(e,'Gagal mencatat cetak nota.')});}finally{conn.release();}
 });
 
 
@@ -92,9 +93,9 @@ router.post('/distributor/shortage-claims',authMiddleware,distributor,async(req:
   await conn.commit();return res.status(201).json({ok:true,claim:{id:head.insertId,claim_code:claimCode,status:'PENDING'},message:'Klaim tercatat dan menunggu pemeriksaan. Belum ada stok, jurnal, atau tagihan yang berubah.'});
  }catch(e){await conn.rollback();return res.status(400).json({ok:false,message:safeOperationalMessage(e,'Gagal mengajukan klaim kekurangan stok.')});}finally{conn.release();}
 });
-router.get('/admin/shortage-claims',authMiddleware,ownerMiddleware,async(req,res)=>{
- const status=String(req.query.status||'').toUpperCase();if(status&&!['PENDING','APPROVED','REJECTED'].includes(status))return res.status(400).json({ok:false,message:'Filter status tidak valid.'});
- try{const [rows]=await pool.execute<RowDataPacket[]>(`SELECT c.*,d.distributor_name,i.id item_id,i.product_id,i.product_name_snapshot,i.quantity_claimed,i.quantity_approved,i.unit_cost_snapshot,i.charge_amount,i.decision_note FROM distributor_shortage_claims c JOIN distributors d ON d.id=c.distributor_id LEFT JOIN distributor_shortage_claim_items i ON i.claim_id=c.id WHERE (?='' OR c.status=?) ORDER BY c.created_at DESC,c.id DESC LIMIT 1000`,[status,status]);return res.json({ok:true,claims:rows});}
+router.get('/admin/shortage-claims',authMiddleware,ownerMiddleware,async(req:AuthedRequest,res)=>{
+ const tenantId=req.identity!.tenantId,status=String(req.query.status||'').toUpperCase();if(status&&!['PENDING','APPROVED','REJECTED'].includes(status))return res.status(400).json({ok:false,message:'Filter status tidak valid.'});
+ try{const [rows]=await pool.execute<RowDataPacket[]>(`SELECT c.*,d.distributor_name,i.id item_id,i.product_id,i.product_name_snapshot,i.quantity_claimed,i.quantity_approved,i.unit_cost_snapshot,i.charge_amount,i.decision_note FROM distributor_shortage_claims c JOIN distributors d ON d.id=c.distributor_id AND d.tenant_id=c.tenant_id LEFT JOIN distributor_shortage_claim_items i ON i.claim_id=c.id AND i.tenant_id=c.tenant_id WHERE c.tenant_id=? AND (?='' OR c.status=?) ORDER BY c.created_at DESC,c.id DESC LIMIT 1000`,[tenantId,status,status]);return res.json({ok:true,claims:rows});}
  catch{return res.status(503).json({ok:false,message:'Klaim belum tersedia; pastikan migration 025 diterapkan.'});}
 });
 router.post('/admin/shortage-claims/:id/reject',authMiddleware,ownerMiddleware,async(req:AuthedRequest,res)=>{
