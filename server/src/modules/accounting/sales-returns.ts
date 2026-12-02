@@ -177,7 +177,7 @@ router.get("/api/reports/operational",async(req,res)=>{
    SELECT a.account_code,a.account_name,
     SUM(jl.debit) debit_total,SUM(jl.credit) credit_total,
     SUM(jl.debit-jl.credit) net_debit
-   FROM journal_lines jl JOIN journal_entries je ON je.id=jl.journal_entry_id JOIN accounts a ON a.id=jl.account_id
+   FROM journal_lines jl JOIN journal_entries je ON je.id=jl.journal_entry_id AND je.tenant_id=jl.tenant_id JOIN accounts a ON a.id=jl.account_id AND a.tenant_id=je.tenant_id
    WHERE je.tenant_id=? AND jl.tenant_id=je.tenant_id AND a.tenant_id=je.tenant_id AND je.status='POSTED' AND je.journal_date BETWEEN ? AND ?
    GROUP BY a.account_code,a.account_name ORDER BY a.account_code
   `,[tenantId,from,to]);
