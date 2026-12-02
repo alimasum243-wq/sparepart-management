@@ -56,9 +56,9 @@ Pastikan hasilnya tidak menyisakan `CHECKSUM_MISMATCH` atau `ORPHANED` untuk fil
 
 ### Pastikan semua tabel target tersedia
 
-Query pemeriksaan harus mencakup seluruh tabel yang disentuh 031, tabel sumber 032, dan tabel induk tenant. Migration 031 membuat `inventory_adjustments` bila belum ada, tetapi tidak membuat `inventory_adjustment_items`; tabel anak itu wajib sudah tersedia. Tambahkan pula `tenants` ke daftar preflight karena 032 menggunakannya.
+Query pemeriksaan harus mencakup seluruh tabel yang disentuh 031, tabel sumber 032, dan tabel induk tenant. Migration 031 membuat `inventory_adjustments` dan `inventory_adjustment_items` bila belum ada. Karena itu, hasil `MISSING` untuk dua tabel tersebut dapat diterima sebelum migrasi; tabel lain yang disentuh dengan `ALTER TABLE` harus berstatus `PRESENT`. Tambahkan pula `tenants` ke daftar preflight karena 032 menggunakannya.
 
-Gunakan query preflight berikut. Daftar ini sudah dicocokkan dengan seluruh target `ALTER TABLE` pada 031; `tenants` ditambahkan karena menjadi sumber data untuk 032. Hasil wajib 0 baris:
+Gunakan query preflight berikut. Daftar ini sudah dicocokkan dengan seluruh target `ALTER TABLE` pada 031; `tenants` ditambahkan karena menjadi sumber data untuk 032. Hasil hanya boleh menunjukkan `MISSING` untuk `inventory_adjustments` dan/atau `inventory_adjustment_items`:
 ```sql
 SELECT expected.table_name,
        CASE WHEN actual.TABLE_NAME IS NULL THEN 'MISSING' ELSE 'PRESENT' END AS status
@@ -113,6 +113,8 @@ SHOW INDEX FROM stock_movements;
 SHOW INDEX FROM consignment_deliveries;
 SHOW INDEX FROM distributor_sales_reports;
 SHOW INDEX FROM inventory_adjustments;
+SHOW CREATE TABLE inventory_adjustment_items;
+SHOW INDEX FROM inventory_adjustment_items;
 ```
 
 ## Pemeriksaan setelah Migration 031
@@ -179,6 +181,11 @@ FROM distributor_sales_reports GROUP BY tenant_id, report_code HAVING COUNT(*) >
 
 SELECT tenant_id, adjustment_code, COUNT(*) AS duplicate_count
 FROM inventory_adjustments GROUP BY tenant_id, adjustment_code HAVING COUNT(*) > 1;
+
+SELECT tenant_id, adjustment_id, product_id, COUNT(*) AS duplicate_count
+FROM inventory_adjustment_items
+GROUP BY tenant_id, adjustment_id, product_id
+HAVING COUNT(*) > 1;
 ```
 
 ## Verifikasi setelah Migration 033
