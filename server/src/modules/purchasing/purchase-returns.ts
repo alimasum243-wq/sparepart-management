@@ -106,11 +106,11 @@ router.post("/api/returns/purchase",async(req,res)=>{
   const journalCode=`JU-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
   const [j]=await conn.execute<ResultSetHeader>(`INSERT INTO journal_entries (tenant_id,journal_code,journal_date,source_type,source_id,description,status,created_by_user_id) VALUES (?,?,?, 'PURCHASE_RETURN', ?, ?, 'POSTED', ?)`,[tenantId,journalCode,date,ret.insertId,`Retur pembelian ${purchases[0].purchase_code}`,(req as any).identity?.id || null]);
   await conn.execute(`INSERT INTO journal_lines (tenant_id,journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,?,0,'Piutang retur pemasok / kredit nota')`,[tenantId,j.insertId,supplierCreditAccount[0].id,creditAmount]);
-  await conn.execute(`INSERT INTO journal_lines (journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,0,?,'Pengurangan persediaan karena retur')`,[tenantId,j.insertId,inventory[0].id,total]);
+  await conn.execute(`INSERT INTO journal_lines (tenant_id,journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,0,?,'Pengurangan persediaan karena retur')`,[tenantId,j.insertId,inventory[0].id,total]);
   let supplierCreditCode:string|null=null;
   supplierCreditCode=`KRD-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
   await conn.execute(`INSERT INTO supplier_credit_notes (tenant_id,credit_code,supplier_id,purchase_return_id,original_amount,remaining_amount,status) VALUES (?,?,?,?,?,?,'OPEN')`,[tenantId,supplierCreditCode,purchases[0].supplier_id,ret.insertId,creditAmount,creditAmount]);
-  await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'POST','PURCHASE_RETURN',?,?)`,[(req as any).identity?.id||null,ret.insertId,`Retur pembelian ${code}; total ${total}`]);
+  await conn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?,'POST','PURCHASE_RETURN',?,?)`,[tenantId,(req as any).identity?.id||null,ret.insertId,`Retur pembelian ${code}; total ${total}`]);
   await conn.commit();res.status(201).json({ok:true,message:"Retur diposting sebagai piutang retur pemasok. Dana pengembalian dicatat saat pemasok benar-benar membayar.",return:{id:ret.insertId,return_code:code,total,payable_offset:0,supplier_credit:creditAmount,supplier_credit_code:supplierCreditCode}});
  }catch(error){await conn.rollback();res.status(400).json({ok:false,message:safeOperationalMessage(error,"Retur pembelian gagal.")});}finally{conn.release();}
 });
