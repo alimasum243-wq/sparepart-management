@@ -80,6 +80,7 @@ test("API route method/path contract remains unchanged", () => {
 });
 
 // Keep the cash-purchase return accounting policy protected by a route-level regression test.
+// CI also verifies that all tenant-owned business-code indexes are tenant-scoped.
 test("factory purchase returns always create supplier receivable 1210, never offset supplier payable", () => {
   const source = readFileSync("src/modules/purchasing/purchase-returns.ts", "utf8");
   assert.match(source, /account_code='1210'/);
