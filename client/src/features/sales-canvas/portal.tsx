@@ -615,8 +615,7 @@ export function DistributorPortal({
           Retur pending: <strong>{Number(summary.pending_return_count || 0)}</strong>
         </span>
       </div>
-      <div className="portal-tab-panel" hidden={activeTab !== "stock"}>
-        <nav className="portal-tabs" role="tablist" aria-label="Menu portal sales">
+<nav className="portal-tabs" role="tablist" aria-label="Menu portal sales">
           <button
             type="button"
             role="tab"
@@ -654,6 +653,8 @@ export function DistributorPortal({
             Retur & Klaim
           </button>
         </nav>
+      <div className="portal-tab-panel" hidden={activeTab !== "stock"}>
+        
         <section className="panel purchase-panel">
           <div className="section-head">
             <div>
