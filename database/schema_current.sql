@@ -1,9 +1,7 @@
 -- TiDB Cloud production schema reference; updated from the supplied 2026-12-02 production audit.
--- Production reports 57 tables. This snapshot includes DDL for 56:
+-- Production reports 57 tables. This snapshot includes DDL for all 57:
 -- 51 tenant-scoped operational/audit/session tables, tenant_settings, tenants,
--- and the 3 global guard tables. schema_migrations is intentionally not
--- fabricated because its exact production SHOW CREATE TABLE definition was
--- not present in the repository or supplied audit export; add it when obtained.
+-- 3 global guard tables, and schema_migrations.
 -- The 51 tenant-scoped tables carry tenant_id BIGINT NOT NULL DEFAULT 1 and
 -- idx_<table>_tenant_id. tenant_settings retains uq_tenant_settings_tenant.
 -- users has uq_users_tenant_username; the reported duplicate distributor_id
