@@ -188,7 +188,7 @@ async function baseline() {
     const byLedger = new Map(ledger.rows.map((row) => [row.migration_name, row]));
     const selectedNames = new Set(selected.map((item) => item.name));
     for (const migration of selected) {
-      if (migration.number > LEGACY_THROUGH + 1) {
+      if (migration.number >= LEGACY_THROUGH + 1) {
         const missingDependencies = allMigrations
           .filter((item) => item.number >= LEGACY_THROUGH && item.number < migration.number)
           .filter((item) => !selectedNames.has(item.name) && !byLedger.has(item.name));
