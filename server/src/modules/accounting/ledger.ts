@@ -4,7 +4,6 @@ import { randomUUID } from "node:crypto";
 import type { RowDataPacket, ResultSetHeader } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 import { pool } from "../../db.js";
-import { assertCanCreateTenantTransaction } from "../../shared/plan-guard.js";
 import { authMiddleware, ownerMiddleware } from "../../distributor.js";
 import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, needsRetailPriceOverride, validRetailOverrideReason, salesQuantityMeetsMoq, validUnitCost, cashSessionExpectedClosing, cashSessionVariance, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage, locationAverageUnitCost, manualJournalAccountAllowed, validOpeningBalanceAmount, validCashLedgerAccount } from "../../validation.js";
 import { todayJakarta, getWarehouseLocationId, stockBalanceAtLocation, refreshProductAverageCost, assertAccountingPeriodOpen, purchaseReturnMigrationStatus, assertCashBalance } from "../shared.js";
@@ -49,7 +48,7 @@ router.post("/api/manual-journals",async(req,res)=>{
   const conn=await pool.getConnection();
   try{
     await conn.beginTransaction();
-    await assertCanCreateTenantTransaction(conn,tenantId,date);
+    
     await assertAccountingPeriodOpen(conn,date,tenantId);
     const ids=[...new Set(lines.map(x=>x.accountId))].sort((a,b)=>a-b),ph=ids.map(()=>'?').join(',');
     const [accounts]=await conn.execute<RowDataPacket[]>(`SELECT id,account_code FROM accounts WHERE tenant_id=? AND id IN (${ph}) AND is_active=1 ORDER BY id FOR UPDATE`,[tenantId,...ids]);
