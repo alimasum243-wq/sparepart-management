@@ -72,11 +72,11 @@ WHERE TABLE_SCHEMA = DATABASE()
   AND TABLE_NAME = 'tenant_audit_rule_settings'
   AND COLUMN_NAME = 'tenant_id';
 
-SELECT t.id AS tenant_id, COUNT(ars.id) AS audit_rule_rows
+SELECT t.id AS tenant_id, COUNT(ars.tenant_id) AS audit_rule_rows
 FROM tenants t
 LEFT JOIN tenant_audit_rule_settings ars ON ars.tenant_id = t.id
 GROUP BY t.id
-HAVING COUNT(ars.id) <> 1
+HAVING COUNT(ars.tenant_id) <> 1
 ORDER BY t.id;
 
 SELECT INDEX_NAME, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS indexed_columns
