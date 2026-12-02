@@ -92,7 +92,7 @@ export const authMiddleware = async (req:AuthedRequest,res:Response,next:NextFun
     if(!sessions.length) return res.status(401).json({ok:false,message:'Sesi telah berakhir atau dicabut. Silakan login kembali.'});
     if(String(user.role)!==String(data.role)||String(user.username)!==String(data.username)||Number(user.distributor_id||0)!==Number(data.distributorId||0)) return res.status(401).json({ok:false,message:'Data akun berubah. Silakan login kembali.'});
     if(user.role==='DISTRIBUTOR'){
-      const [dist]=await pool.execute<RowDataPacket[]>(`SELECT id,is_active FROM distributors WHERE id=? LIMIT 1`,[user.distributor_id]);
+      const [dist]=await pool.execute<RowDataPacket[]>(`SELECT id,is_active FROM distributors WHERE id=? AND tenant_id=? LIMIT 1`,[user.distributor_id,tenantId]);
       if(!dist.length||Number(dist[0].is_active)!==1) return res.status(401).json({ok:false,message:'Distributor tidak aktif. Silakan hubungi pemilik.'});
     }
     req.identity = {id:Number(user.id),tenantId,role:String(user.role),distributorId:user.distributor_id == null ? null : Number(user.distributor_id),username:String(user.username)};
