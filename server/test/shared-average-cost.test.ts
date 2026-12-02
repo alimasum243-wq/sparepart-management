@@ -45,3 +45,28 @@ test("average-cost update is scoped to the locked tenant-owned product", async (
   assert.deepEqual(calls[2].params, [15000, 5, 7]);
   assert.equal(calls.length, 3);
 });
+
+
+test("warehouse resolver requires exactly one active warehouse for the tenant", async () => {
+  const { getWarehouseLocationId } = await import("../src/modules/shared.js");
+  const one = mockConnection([[{ id: 12 }]]);
+  assert.equal(await getWarehouseLocationId(one.conn as any, 7), 12);
+  assert.match(one.calls[0].sql, /WHERE tenant_id=\? AND location_type='WAREHOUSE' AND is_active=1/);
+  assert.deepEqual(one.calls[0].params, [7]);
+
+  for (const rows of [[], [{ id: 12 }, { id: 13 }]]) {
+    const invalid = mockConnection([rows]);
+    await assert.rejects(
+      () => getWarehouseLocationId(invalid.conn as any, 7),
+      /Harus ada tepat satu gudang aktif/,
+    );
+  }
+});
+
+test("stock balance query is constrained to the tenant and requested location", async () => {
+  const { stockBalanceAtLocation } = await import("../src/modules/shared.js");
+  const { conn, calls } = mockConnection([[{ qty: "4", value: "52000" }]]);
+  assert.deepEqual(await stockBalanceAtLocation(conn as any, 9, 3, 7), { qty: 4, value: 52000 });
+  assert.match(calls[0].sql, /FROM stock_movements WHERE tenant_id=\? AND product_id=\?/);
+  assert.deepEqual(calls[0].params, [3, 3, 3, 3, 7, 9, 3, 3]);
+});
