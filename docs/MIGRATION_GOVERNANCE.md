@@ -36,7 +36,8 @@ npm run db:migrate -- apply
 5. Baseline harus menyebutkan nama file secara eksplisit. Jalankan hanya untuk file yang seluruh efeknya sudah diverifikasi di database. Jangan memakai daftar otomatis berdasarkan nomor.
 6. `008_inventory_adjustments.sql` diketahui belum sepenuhnya tercermin di produksi karena tabel induk `inventory_adjustments` pernah ditemukan tidak ada. Jangan baseline file 008 sebelum seluruh efeknya direkonsiliasi. Setelah verifikasi dan perbaikan manual, perintah baseline untuk file 008 juga wajib menyertakan `--confirm-008-reconciled`. Migration 031 yang membuat tabel tersebut tetap perlu review dan persetujuan tersendiri.
 7. Migration 031 belum boleh dicatat sebagai baseline karena belum dijalankan di produksi.
-8. Periksa ulang `status` setelah setiap batch baseline.
+8. Migration 032 menambahkan `tenant_id` pada `audit_rule_settings` dan menyiapkan satu baris pengaturan per tenant. Migration 032 bergantung pada migration 031 dan hanya boleh diterapkan setelah 031 selesai serta diverifikasi.
+9. Periksa ulang `status` setelah setiap batch baseline.
 
 Jangan menjalankan baseline pada produksi sebelum audit skema dan persetujuan Owner. Tool tidak dapat menyimpulkan bahwa migrasi historis benar-benar pernah diterapkan hanya dari keberadaan file.
 
