@@ -1,5 +1,5 @@
 -- Multi-Tenant Phase 2 verification (READ ONLY)
--- Run only after an Owner-approved execution of migration 031.
+-- Run only after Owner-approved executions of migrations 031 and 032.
 -- These statements do not modify data or schema.
 
 -- 1) Confirm all 27 business-domain tables contain tenant_id.
@@ -63,6 +63,29 @@ FROM journal_entries j LEFT JOIN tenants t ON t.id=j.tenant_id WHERE t.id IS NUL
 SELECT u.id, u.username, u.role, u.tenant_id, t.tenant_code, t.business_name
 FROM users u JOIN tenants t ON t.id=u.tenant_id
 ORDER BY u.tenant_id, u.id;
+
+
+-- 8) Confirm audit rules are isolated and provisioned once per tenant (migration 032).
+SELECT TABLE_NAME, COLUMN_NAME
+FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'audit_rule_settings'
+  AND COLUMN_NAME = 'tenant_id';
+
+SELECT t.id AS tenant_id, COUNT(ars.id) AS audit_rule_rows
+FROM tenants t
+LEFT JOIN audit_rule_settings ars ON ars.tenant_id = t.id
+GROUP BY t.id
+HAVING COUNT(ars.id) <> 1
+ORDER BY t.id;
+
+SELECT INDEX_NAME, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS indexed_columns
+FROM information_schema.STATISTICS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'audit_rule_settings'
+  AND NON_UNIQUE = 0
+GROUP BY INDEX_NAME
+ORDER BY INDEX_NAME;
 
 -- NOTE: Schema presence is not proof of application isolation. Before enabling
 -- tenant onboarding, review every query in inventory, purchasing, accounting,
