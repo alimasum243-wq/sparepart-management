@@ -90,12 +90,12 @@ async function releaseLock(connection) {
 }
 
 function validateNewMigrationNumbers(migrations) {
-  const seen = new Map();
-  for (const migration of migrations.filter((item) => item.number > LEGACY_THROUGH)) {
-    if (seen.has(migration.number)) {
-      throw new Error(`Nomor migrasi baru duplikat: ${migration.number} (${seen.get(migration.number)} dan ${migration.name}). Gunakan nomor unik.`);
+  const newer = migrations.filter((item) => item.number > LEGACY_THROUGH);
+  for (let index = 0; index < newer.length; index += 1) {
+    const expected = LEGACY_THROUGH + index + 1;
+    if (newer[index].number !== expected) {
+      throw new Error(`Urutan migrasi baru tidak berurutan: diharapkan ${String(expected).padStart(3, "0")}, ditemukan ${newer[index].name}.`);
     }
-    seen.set(migration.number, migration.name);
   }
 }
 
@@ -136,6 +136,9 @@ async function baseline() {
   }
   if (!args.includes("--confirm-existing-schema")) {
     throw new Error("Tambahkan --confirm-existing-schema setelah audit struktur database dan persetujuan Owner.");
+  }
+  if (requestedFiles.includes("008_inventory_adjustments.sql") && !args.includes("--confirm-008-reconciled")) {
+    throw new Error("Migrasi 008 diketahui belum lengkap pada snapshot produksi. Setelah seluruh efeknya direkonsiliasi, tambahkan --confirm-008-reconciled secara eksplisit.");
   }
   const allMigrations = await readMigrations();
   const byName = new Map(allMigrations.map((item) => [item.name, item]));
