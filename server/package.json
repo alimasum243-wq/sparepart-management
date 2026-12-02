@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "npm run typecheck",
     "test": "tsx --test test/*.test.ts",
-    "db:migrate": "node scripts/migrate.mjs"
+    "db:migrate": "node scripts/migrate.mjs",
+    "test:tenant": "node scripts/test-tenant-migrations.mjs"
   },
   "dependencies": {
     "cors": "^2.8.5",
