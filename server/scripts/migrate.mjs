@@ -23,6 +23,8 @@ function dbConfig() {
   for (const key of ["DB_HOST", "DB_USER", "DB_PASSWORD", "DB_NAME"]) {
     if (!process.env[key]) throw new Error(`Environment variable ${key} belum diisi.`);
   }
+  const isProduction = process.env.NODE_ENV === "production";
+  if (isProduction && process.env.DB_SSL !== "true") throw new Error("DB_SSL=true wajib untuk koneksi TiDB production.");
   return {
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT || 4000),
