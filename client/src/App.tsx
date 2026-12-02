@@ -38,7 +38,7 @@ export default function App() {
   return <div className="shell">
     <Sidebar active={active} setActive={setActivePage} menuOpen={menuOpen} setMenuOpen={setMenuOpen} expandedGroups={expandedGroups} setExpandedGroups={setExpandedGroups} pendingCounts={pendingCounts}/>
     <main className="main"><header className="topbar"><button className="menu-toggle" onClick={()=>setMenuOpen(true)} aria-label="Buka menu"><Menu/></button><div><span className="eyebrow">SISTEM MANAJEMEN USAHA</span><h1>{active==='Dashboard'?'Panel Operasional':active}</h1></div><div className="connection"><span className={`dot ${apiStatus==='ok'?'ok':apiStatus==='error'?'error':''}`}/><span>{apiStatus==='ok'?'API + database terhubung':apiStatus==='error'?'API/database bermasalah':'Memeriksa API'}</span></div><button className="secondary-button" onClick={logout}><LogOut size={15}/> Keluar</button></header>
-      {active==='Dashboard'?<Dashboard apiStatus={apiStatus} user={user} token={token}/>:
+      {active==='Dashboard'?<Dashboard apiStatus={apiStatus} user={user} token={token} onNavigate={setActivePage}/>:
        active==='Audit Kanal Penjualan'?<ChannelAudit token={token}/>:
        active==='Produk & Persediaan'?<Products token={token}/>:
        active==='Kartu Stok'?<StockCard token={token}/>:
