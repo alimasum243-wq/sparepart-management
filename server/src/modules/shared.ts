@@ -23,11 +23,29 @@ export const stockBalanceAtLocation = async (conn:PoolConnection,productId:numbe
   return {qty:Number(rows[0]?.qty||0),value:Number(rows[0]?.value||0)};
 };
 export const refreshProductAverageCost = async (conn:PoolConnection,productId:number,tenantId:number):Promise<void> => {
+  if (!Number.isSafeInteger(tenantId) || tenantId <= 0) {
+    throw new Error('Tenant produk tidak valid untuk perhitungan HPP rata-rata.');
+  }
+  if (!Number.isSafeInteger(productId) || productId <= 0) {
+    throw new Error('Produk tidak valid untuk perhitungan HPP rata-rata.');
+  }
+
+  const [products] = await conn.execute<RowDataPacket[]>(
+    `SELECT id FROM products WHERE id=? AND tenant_id=? LIMIT 1 FOR UPDATE`,
+    [productId,tenantId],
+  );
+  if (!products.length) {
+    throw new Error('Produk tidak ditemukan pada tenant aktif; perhitungan HPP dibatalkan.');
+  }
+
   const [rows]=await conn.execute<RowDataPacket[]>(`SELECT
     COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity ELSE 0 END),0) qty,
     COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0) value
     FROM stock_movements WHERE tenant_id=? AND product_id=?`,[tenantId,productId]);
   const qty=Number(rows[0]?.qty||0),value=Number(rows[0]?.value||0);
+  if (!Number.isFinite(qty) || !Number.isFinite(value)) {
+    throw new Error('Saldo kuantitas/nilai stok tidak valid; perhitungan HPP dibatalkan.');
+  }
   await conn.execute(`UPDATE products SET average_cost=? WHERE id=? AND tenant_id=?`,[qty>0?money2(value/qty):0,productId,tenantId]);
 };
 export const assertAccountingPeriodOpen = async (conn:PoolConnection,date:string,tenantId:number):Promise<void> => {
