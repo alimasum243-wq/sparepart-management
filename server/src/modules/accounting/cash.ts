@@ -204,7 +204,7 @@ router.post(
       );
       const openedAt = sessionRows[0].opened_at;
       const [openingLedger] = await conn.execute<RowDataPacket[]>(
-        `SELECT COALESCE(SUM(jl.debit-jl.credit),0) system_opening FROM journal_lines jl JOIN journal_entries je ON je.id=jl.journal_entry_id AND je.status='POSTED' WHERE jl.tenant_id=? AND je.tenant_id=? AND jl.account_id=? AND jl.created_at<?`,
+        `SELECT COALESCE(SUM(jl.debit-jl.credit),0) system_opening FROM journal_lines jl JOIN journal_entries je ON je.id=jl.journal_entry_id AND je.tenant_id=jl.tenant_id AND je.status='POSTED' WHERE jl.tenant_id=? AND je.tenant_id=? AND jl.account_id=? AND jl.created_at<?`,
         [tenantId, tenantId, accounts[0].ledger_account_id, openedAt],
       );
       const systemOpening = money2(Number(openingLedger[0]?.system_opening || 0)),
@@ -279,7 +279,7 @@ router.post(
       );
       const closedAt = closeClock[0].closed_at;
       const [moves] = await conn.execute<RowDataPacket[]>(
-        `SELECT COALESCE(SUM(jl.debit-jl.credit),0) net_movement FROM journal_lines jl JOIN journal_entries je ON je.id=jl.journal_entry_id AND je.status='POSTED' WHERE jl.tenant_id=? AND je.tenant_id=? AND jl.account_id=? AND jl.created_at>=? AND jl.created_at<=?`,
+        `SELECT COALESCE(SUM(jl.debit-jl.credit),0) net_movement FROM journal_lines jl JOIN journal_entries je ON je.id=jl.journal_entry_id AND je.tenant_id=jl.tenant_id AND je.status='POSTED' WHERE jl.tenant_id=? AND je.tenant_id=? AND jl.account_id=? AND jl.created_at>=? AND jl.created_at<=?`,
         [tenantId, tenantId, accounts[0].ledger_id, session.opened_at, closedAt],
       );
       const expected = cashSessionExpectedClosing(
@@ -774,7 +774,7 @@ router.post("/api/cash-management", async (req, res) => {
       );
       if (!ledgerLock.length) throw new Error("Akun ledger sumber kas/bank tidak tersedia.");
       const [bal] = await conn.execute<RowDataPacket[]>(
-        `SELECT COALESCE(SUM(jl.debit-jl.credit),0) balance FROM journal_lines jl JOIN journal_entries je ON je.id=jl.journal_entry_id AND je.status='POSTED' WHERE jl.tenant_id=? AND je.tenant_id=? AND jl.account_id=?`,
+        `SELECT COALESCE(SUM(jl.debit-jl.credit),0) balance FROM journal_lines jl JOIN journal_entries je ON je.id=jl.journal_entry_id AND je.tenant_id=jl.tenant_id AND je.status='POSTED' WHERE jl.tenant_id=? AND je.tenant_id=? AND jl.account_id=?`,
         [tenantId, tenantId, sourceLedger],
       );
       if (Number(bal[0]?.balance || 0) < amt) throw new Error("Saldo kas/bank tidak mencukupi.");
