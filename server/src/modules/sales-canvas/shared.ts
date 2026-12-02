@@ -1,4 +1,6 @@
 import { type Request, type Response, type NextFunction } from 'express';
+import { isTenantEnabled } from '../../middleware/tenant-access.js';
+export { isTenantEnabled } from '../../middleware/tenant-access.js';
 import { createHmac, createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
@@ -26,8 +28,6 @@ export const rateLimit = (key:string, max:number, windowMs:number) => {
 };
 export const rateKey=(req:Request)=>String(req.ip || req.socket.remoteAddress || 'unknown');
 
-/** Tenant 1 remains the only enabled tenant until all legacy SQL is scoped and tested. */
-export const isTenantEnabled = (tenantId:number):boolean => Number.isSafeInteger(tenantId) && tenantId === 1;
 
 export type Identity = { id:number; tenantId:number; role:string; distributorId:number|null; username:string };
 export type AuthedRequest = Request & { identity?: Identity; sessionId?: string; tenantId?: number };
