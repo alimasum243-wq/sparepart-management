@@ -186,6 +186,17 @@ async function baseline() {
     await ensureLedger(connection);
     const ledger = await getLedger(connection);
     const byLedger = new Map(ledger.rows.map((row) => [row.migration_name, row]));
+    const selectedNames = new Set(selected.map((item) => item.name));
+    for (const migration of selected) {
+      if (migration.number > LEGACY_THROUGH + 1) {
+        const missingDependencies = allMigrations
+          .filter((item) => item.number >= LEGACY_THROUGH + 1 && item.number < migration.number)
+          .filter((item) => !selectedNames.has(item.name) && !byLedger.has(item.name));
+        if (missingDependencies.length) {
+          throw new Error(`Tidak dapat baseline ${migration.name}; migrasi sebelumnya belum tercatat: ${missingDependencies.map((item) => item.name).join(", ")}.`);
+        }
+      }
+    }
     for (const migration of selected) {
       const existing = byLedger.get(migration.name);
       if (existing) {
