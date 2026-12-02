@@ -80,7 +80,7 @@ try {
   const stockRouteEnd = adminRoutesSource.indexOf("router.post('/distributor/sales-reports'", stockRouteStart);
   assert.ok(stockRouteStart >= 0 && stockRouteEnd > stockRouteStart, "Distributor stock endpoint must be present.");
   const distributorStockRoute = adminRoutesSource.slice(stockRouteStart, stockRouteEnd);
-  assert.match(distributorStockRoute, /sm\\.tenant_id=sl\\.tenant_id[\\s\\S]*p\\.tenant_id=sm\\.tenant_id[\\s\\S]*WHERE sl\\.tenant_id=\\? AND sl\\.distributor_id=\\?/);
+  assert.match(distributorStockRoute, /sm\.tenant_id=sl\.tenant_id[\s\S]*p\.tenant_id=sm\.tenant_id[\s\S]*WHERE sl\.tenant_id=\? AND sl\.distributor_id=\?/);
   assert.doesNotMatch(
     distributorStockRoute,
     /purchase_cost|average_cost|unit_cost|cost_total/i,
