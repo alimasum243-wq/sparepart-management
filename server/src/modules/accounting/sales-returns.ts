@@ -4,12 +4,14 @@ import { randomUUID } from "node:crypto";
 import type { RowDataPacket, ResultSetHeader } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 import { pool } from "../../db.js";
+import { assertCanCreateTenantTransaction } from "../../shared/plan-guard.js";
 import { authMiddleware, ownerMiddleware } from "../../distributor.js";
 import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, needsRetailPriceOverride, validRetailOverrideReason, salesQuantityMeetsMoq, validUnitCost, cashSessionExpectedClosing, cashSessionVariance, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage, locationAverageUnitCost, manualJournalAccountAllowed, validOpeningBalanceAmount, validCashLedgerAccount } from "../../validation.js";
 import { todayJakarta, getWarehouseLocationId, stockBalanceAtLocation, refreshProductAverageCost, assertAccountingPeriodOpen, purchaseReturnMigrationStatus, assertCashBalance } from "../shared.js";
 
 const router = Router();
 router.post("/api/returns/retail-sale",async(req,res)=>{
+ const tenantId=Number((req as any).tenantId);
  const saleId=Number(req.body?.sale_id),date=String(req.body?.return_date||""),items=req.body?.items;
  if(!Number.isInteger(saleId)||saleId<1||!isDateOnly(date)||!Array.isArray(items)||!items.length||items.length>100)
   return res.status(400).json({ok:false,message:"Transaksi penjualan, tanggal retur, dan rincian barang wajib diisi."});
@@ -19,24 +21,25 @@ router.post("/api/returns/retail-sale",async(req,res)=>{
  const conn=await pool.getConnection();
  try{
   await conn.beginTransaction();
-  await assertAccountingPeriodOpen(conn,date);
-  const [sales]=await conn.execute<RowDataPacket[]>(`SELECT id,sale_code,cash_account_id FROM retail_sales WHERE id=? AND status='POSTED' FOR UPDATE`,[saleId]);
+  await assertCanCreateTenantTransaction(conn,tenantId,date);
+  await assertAccountingPeriodOpen(conn,date,tenantId);
+  const [sales]=await conn.execute<RowDataPacket[]>(`SELECT id,sale_code,cash_account_id FROM retail_sales WHERE id=? AND tenant_id=? AND status='POSTED' FOR UPDATE`,[saleId,tenantId]);
   if(!sales.length)throw new Error("Transaksi penjualan retail tidak ditemukan.");
-  const [cash]=await conn.execute<RowDataPacket[]>(`SELECT ca.id,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id,COALESCE(mapped.account_code,fallback.account_code) ledger_code FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.is_active=1 WHERE ca.id=? AND ca.is_active=1 FOR UPDATE`,[sales[0].cash_account_id]);
-  const [accounts]=await conn.query<RowDataPacket[]>(`SELECT id,account_code FROM accounts WHERE account_code IN ('4200','1300','5100') AND is_active=1`);
+  const [cash]=await conn.execute<RowDataPacket[]>(`SELECT ca.id,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id,COALESCE(mapped.account_code,fallback.account_code) ledger_code FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.tenant_id=ca.tenant_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.tenant_id=ca.tenant_id AND fallback.is_active=1 WHERE ca.id=? AND ca.tenant_id=? AND ca.is_active=1 FOR UPDATE`,[sales[0].cash_account_id,tenantId]);
+  const [accounts]=await conn.query<RowDataPacket[]>(`SELECT id,account_code FROM accounts WHERE tenant_id=? AND account_code IN ('4200','1300','5100') AND is_active=1`,[tenantId]);
   const accountId=(code:string)=>Number(accounts.find((a:any)=>a.account_code===code)?.id||0);
   const returnsAccount=accountId("4200"),inventory=accountId("1300"),cogs=accountId("5100");
   if(!cash.length||!cash[0].ledger_id||!validCashLedgerAccount(String(cash[0].account_type),String(cash[0].ledger_code))||!returnsAccount||!inventory||!cogs)throw new Error("Akun kas/bank/ledger, retur penjualan (4200), persediaan, atau HPP belum tersedia atau tidak sesuai.");
-  const warehouseId=await getWarehouseLocationId(conn);
+  const warehouseId=await getWarehouseLocationId(conn,tenantId);
   let refund=0,cost=0;const prepared:any[]=[];
   for(const item of normalized){
    const [rows]=await conn.execute<RowDataPacket[]>(`
     SELECT si.id,si.product_id,si.product_name_snapshot,si.quantity,si.unit_price,si.unit_cost,
-      COALESCE((SELECT SUM(ri.quantity) FROM retail_sale_return_items ri WHERE ri.retail_sale_item_id=si.id),0) returned_qty
-    FROM retail_sale_items si WHERE si.id=? AND si.sale_id=? FOR UPDATE`,[item.saleItemId,saleId]);
+      COALESCE((SELECT SUM(ri.quantity) FROM retail_sale_return_items ri WHERE ri.tenant_id=si.tenant_id AND ri.retail_sale_item_id=si.id),0) returned_qty
+    FROM retail_sale_items si WHERE si.id=? AND si.sale_id=? AND si.tenant_id=? FOR UPDATE`,[item.saleItemId,saleId,tenantId]);
    if(!rows.length)throw new Error("Barang bukan bagian dari transaksi penjualan yang dipilih.");
    const line=rows[0],remaining=Number(line.quantity)-Number(line.returned_qty);
-   const [productLock]=await conn.execute<RowDataPacket[]>(`SELECT id FROM products WHERE id=? FOR UPDATE`,[line.product_id]);
+   const [productLock]=await conn.execute<RowDataPacket[]>(`SELECT id FROM products WHERE id=? AND tenant_id=? FOR UPDATE`,[line.product_id,tenantId]);
    if(!productLock.length)throw new Error('Produk retur tidak ditemukan.');
    if(item.quantity>remaining+0.000001)throw new Error(`Jumlah retur ${line.product_name_snapshot} melebihi sisa yang dapat diretur (${remaining}).`);
    const refundLine=Math.round(item.quantity*Number(line.unit_price)*100)/100;
@@ -46,26 +49,27 @@ router.post("/api/returns/retail-sale",async(req,res)=>{
   if(!Number.isFinite(refund)||refund>9000000000000000||!Number.isFinite(cost)||cost>9000000000000000)throw new Error('Total retur penjualan melebihi batas nominal sistem.');
   await assertCashBalance(conn,Number(cash[0].ledger_id),refund,'kas/bank untuk refund retur retail');
   const code=`RJ-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
-  const [ret]=await conn.execute<ResultSetHeader>(`INSERT INTO retail_sale_returns (return_code,retail_sale_id,return_date,refund_total,cost_total,status,notes) VALUES (?,?,?, ?,?,'POSTED',?)`,[code,saleId,date,refund,cost,String(req.body?.notes||"").slice(0,500)||null]);
+  const [ret]=await conn.execute<ResultSetHeader>(`INSERT INTO retail_sale_returns (tenant_id,return_code,retail_sale_id,return_date,refund_total,cost_total,status,notes) VALUES (?,?,?,?, ?,?,'POSTED',?)`,[tenantId,code,saleId,date,refund,cost,String(req.body?.notes||"").slice(0,500)||null]);
   for(let i=0;i<prepared.length;i++){
    const x=prepared[i];
-   await conn.execute(`INSERT INTO retail_sale_return_items (retail_sale_return_id,retail_sale_item_id,product_id,product_name_snapshot,quantity,unit_price,unit_cost,refund_total,cost_total) VALUES (?,?,?,?,?,?,?,?,?)`,[ret.insertId,x.saleItemId,x.line.product_id,x.line.product_name_snapshot,x.quantity,x.line.unit_price,x.line.unit_cost,x.refundLine,x.costLine]);
-   await conn.execute(`INSERT INTO stock_movements (movement_code,product_id,from_location_id,to_location_id,movement_type,quantity,unit_cost,reference_type,reference_id,note,created_by_user_id) VALUES (?,?,NULL,?,'RETAIL_SALE_RETURN_IN',?,?,'RETAIL_SALE_RETURN',?,?,?)`,[`${code}-${i+1}`,x.line.product_id,warehouseId,x.quantity,x.line.unit_cost,ret.insertId,`Retur penjualan retail ${code}`,(req as any).identity?.id || null]);
+   await conn.execute(`INSERT INTO retail_sale_return_items (tenant_id,retail_sale_return_id,retail_sale_item_id,product_id,product_name_snapshot,quantity,unit_price,unit_cost,refund_total,cost_total) VALUES (?,?,?,?,?,?,?,?,?,?)`,[tenantId,ret.insertId,x.saleItemId,x.line.product_id,x.line.product_name_snapshot,x.quantity,x.line.unit_price,x.line.unit_cost,x.refundLine,x.costLine]);
+   await conn.execute(`INSERT INTO stock_movements (tenant_id,movement_code,product_id,from_location_id,to_location_id,movement_type,quantity,unit_cost,reference_type,reference_id,note,created_by_user_id) VALUES (?,?,?,NULL,?,'RETAIL_SALE_RETURN_IN',?,?,'RETAIL_SALE_RETURN',?,?,?)`,[tenantId,`${code}-${i+1}`,x.line.product_id,warehouseId,x.quantity,x.line.unit_cost,ret.insertId,`Retur penjualan retail ${code}`,(req as any).identity?.id || null]);
   }
   for(const productId of new Set(prepared.map((x:any)=>Number(x.line.product_id)))){
-   const [balance]=await conn.execute<RowDataPacket[]>(`SELECT COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity ELSE 0 END),0) qty,COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0) value FROM stock_movements WHERE product_id=?`,[productId]);
+   const [balance]=await conn.execute<RowDataPacket[]>(`SELECT COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity ELSE 0 END),0) qty,COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0) value FROM stock_movements WHERE tenant_id=? AND product_id=?`,[tenantId,productId]);
    const qty=Number(balance[0].qty||0),value=Number(balance[0].value||0);
-   await conn.execute(`UPDATE products SET average_cost=? WHERE id=?`,[qty>0?Math.round(value/qty*100)/100:0,productId]);
+   await conn.execute(`UPDATE products SET average_cost=? WHERE id=? AND tenant_id=?`,[qty>0?Math.round(value/qty*100)/100:0,productId,tenantId]);
   }
   const journalCode=`JU-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
-  const [j]=await conn.execute<ResultSetHeader>(`INSERT INTO journal_entries (journal_code,journal_date,source_type,source_id,description,status,created_by_user_id) VALUES (?,?, 'RETAIL_SALE_RETURN', ?, ?, 'POSTED', ?)`,[journalCode,date,ret.insertId,`Retur penjualan ${sales[0].sale_code}`,(req as any).identity?.id || null]);
-  await conn.execute(`INSERT INTO journal_lines (journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,0,'Pengembalian uang penjualan'),(?,?,0,?,'Pengurangan kas/bank untuk refund'),(?,?,?,0,'Persediaan dari barang retur'),(?,?,0,?,'Pembalikan HPP barang retur')`,[j.insertId,returnsAccount,refund,j.insertId,cash[0].ledger_id,refund,j.insertId,inventory,cost,j.insertId,cogs,cost]);
-  await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'POST','RETAIL_SALE_RETURN',?,?)`,[(req as any).identity?.id||null,ret.insertId,`Retur penjualan retail ${code}; refund ${refund}; HPP ${cost}`]);
+  const [j]=await conn.execute<ResultSetHeader>(`INSERT INTO journal_entries (tenant_id,journal_code,journal_date,source_type,source_id,description,status,created_by_user_id) VALUES (?,?,?, 'RETAIL_SALE_RETURN', ?, ?, 'POSTED', ?)`,[tenantId,journalCode,date,ret.insertId,`Retur penjualan ${sales[0].sale_code}`,(req as any).identity?.id || null]);
+  await conn.execute(`INSERT INTO journal_lines (tenant_id,journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?, ?,0,'Pengembalian uang penjualan'),(?,?,?,0,?,'Pengurangan kas/bank untuk refund'),(?,?,?, ?,0,'Persediaan dari barang retur'),(?,?,?,0,?,'Pembalikan HPP barang retur')`,[tenantId,j.insertId,returnsAccount,refund,j.insertId,cash[0].ledger_id,refund,j.insertId,inventory,cost,j.insertId,cogs,cost]);
+  await conn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?,'POST','RETAIL_SALE_RETURN',?,?)`,[tenantId,(req as any).identity?.id||null,ret.insertId,`Retur penjualan retail ${code}; refund ${refund}; HPP ${cost}`]);
   await conn.commit();res.status(201).json({ok:true,message:"Retur penjualan berhasil dicatat. Refund, stok, dan jurnal sudah diperbarui.",return:{id:ret.insertId,return_code:code,refund_total:refund,cost_total:cost}});
  }catch(error){await conn.rollback();res.status(400).json({ok:false,message:safeOperationalMessage(error,"Retur penjualan gagal.")});}finally{conn.release();}
 });
 
 router.post("/api/returns/distributor-sale",async(req,res)=>{
+ const tenantId=Number((req as any).tenantId);
  const reportId=Number(req.body?.sales_report_id),date=String(req.body?.return_date||""),items=req.body?.items;
  if(!Number.isInteger(reportId)||reportId<1||!isDateOnly(date)||!Array.isArray(items)||!items.length||items.length>100)
   return res.status(400).json({ok:false,message:"Laporan distributor, tanggal retur, dan rincian barang wajib diisi."});
@@ -76,11 +80,11 @@ router.post("/api/returns/distributor-sale",async(req,res)=>{
  try{
   await conn.beginTransaction();
   await assertAccountingPeriodOpen(conn,date);
-  const [reports]=await conn.execute<RowDataPacket[]>(`SELECT id,report_code,distributor_id FROM distributor_sales_reports WHERE id=? AND status='APPROVED' FOR UPDATE`,[reportId]);
+  const [reports]=await conn.execute<RowDataPacket[]>(`SELECT id,report_code,distributor_id FROM distributor_sales_reports WHERE id=? AND tenant_id=? AND status='APPROVED' FOR UPDATE`,[reportId,tenantId]);
   if(!reports.length)throw new Error("Laporan distributor tidak ditemukan atau belum disetujui.");
-  const [location]=await conn.execute<RowDataPacket[]>(`SELECT id FROM stock_locations WHERE distributor_id=? AND location_type='DISTRIBUTOR' AND is_active=1 LIMIT 1 FOR UPDATE`,[reports[0].distributor_id]);
+  const [location]=await conn.execute<RowDataPacket[]>(`SELECT id FROM stock_locations WHERE tenant_id=? AND distributor_id=? AND location_type='DISTRIBUTOR' AND is_active=1 LIMIT 1 FOR UPDATE`,[tenantId,reports[0].distributor_id]);
   if(!location.length)throw new Error("Lokasi stok distributor tidak ditemukan atau tidak aktif.");
-  const [accounts]=await conn.query<RowDataPacket[]>(`SELECT id,account_code FROM accounts WHERE account_code IN ('4200','1200','1300','5100') AND is_active=1`);
+  const [accounts]=await conn.query<RowDataPacket[]>(`SELECT id,account_code FROM accounts WHERE tenant_id=? AND account_code IN ('4200','1200','1300','5100') AND is_active=1`,[tenantId]);
   const accountId=(code:string)=>Number(accounts.find((a:any)=>String(a.account_code)===code)?.id||0);
   const returnsAccount=accountId("4200"),receivable=accountId("1200"),inventory=accountId("1300"),cogs=accountId("5100");
   if(!returnsAccount||!receivable||!inventory||!cogs)throw new Error("Akun retur penjualan, piutang, persediaan, atau HPP belum tersedia.");
@@ -88,8 +92,8 @@ router.post("/api/returns/distributor-sale",async(req,res)=>{
   for(const item of normalized){
    const [rows]=await conn.execute<RowDataPacket[]>(`
     SELECT i.id,i.product_id,i.product_name_snapshot,i.quantity_sold,i.unit_price_snapshot,i.unit_cost_snapshot,
-      COALESCE((SELECT SUM(x.quantity) FROM distributor_sales_return_items x WHERE x.sales_report_item_id=i.id),0) returned_qty
-    FROM distributor_sales_report_items i WHERE i.id=? AND i.report_id=? FOR UPDATE`,[item.reportItemId,reportId]);
+      COALESCE((SELECT SUM(x.quantity) FROM distributor_sales_return_items x WHERE x.tenant_id=i.tenant_id AND x.sales_report_item_id=i.id),0) returned_qty
+    FROM distributor_sales_report_items i WHERE i.id=? AND i.report_id=? AND i.tenant_id=? FOR UPDATE`,[item.reportItemId,reportId,tenantId]);
    if(!rows.length)throw new Error("Barang bukan bagian dari laporan distributor yang dipilih.");
    const line=rows[0],remaining=Number(line.quantity_sold)-Number(line.returned_qty);
    const [productLock]=await conn.execute<RowDataPacket[]>(`SELECT id FROM products WHERE id=? FOR UPDATE`,[line.product_id]);
@@ -103,18 +107,18 @@ router.post("/api/returns/distributor-sale",async(req,res)=>{
   const [receivableBalance]=await conn.execute<RowDataPacket[]>(`
    SELECT COALESCE(s.sales_total,0)-COALESCE(a.paid_total,0)-COALESCE(r.returned_total,0) outstanding
    FROM distributor_sales_reports sr
-   LEFT JOIN (SELECT report_id,SUM(line_total) sales_total FROM distributor_sales_report_items GROUP BY report_id) s ON s.report_id=sr.id
-   LEFT JOIN (SELECT sales_report_id,SUM(allocated_amount) paid_total FROM distributor_payment_allocations GROUP BY sales_report_id) a ON a.sales_report_id=sr.id
-   LEFT JOIN (SELECT sales_report_id,SUM(total) returned_total FROM distributor_sales_returns WHERE status='POSTED' GROUP BY sales_report_id) r ON r.sales_report_id=sr.id
-   WHERE sr.id=? FOR UPDATE`,[reportId]);
+   LEFT JOIN (SELECT report_id,SUM(line_total) sales_total FROM distributor_sales_report_items WHERE tenant_id=? GROUP BY report_id) s ON s.report_id=sr.id
+   LEFT JOIN (SELECT sales_report_id,SUM(allocated_amount) paid_total FROM distributor_payment_allocations WHERE tenant_id=? GROUP BY sales_report_id) a ON a.sales_report_id=sr.id
+   LEFT JOIN (SELECT sales_report_id,SUM(total) returned_total FROM distributor_sales_returns WHERE tenant_id=? AND status='POSTED' GROUP BY sales_report_id) r ON r.sales_report_id=sr.id
+   WHERE sr.id=? AND sr.tenant_id=? FOR UPDATE`,[reportId,tenantId]);
   const openReceivable=Math.round(Number(receivableBalance[0]?.outstanding||0)*100)/100;
   if(refund>openReceivable+0.009) throw new Error(`Retur melebihi sisa piutang distributor (Rp${Math.max(0,openReceivable).toLocaleString('id-ID')}). Retur setelah tagihan lunas belum dapat diposting karena alur pengembalian dana distributor belum tersedia.`);
   const code=`RJD-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
-  const [ret]=await conn.execute<ResultSetHeader>(`INSERT INTO distributor_sales_returns (return_code,sales_report_id,distributor_id,return_date,total,cost_total,status,notes) VALUES (?,?,?,?,?,?,'POSTED',?)`,[code,reportId,reports[0].distributor_id,date,refund,cost,String(req.body?.notes||"").slice(0,500)||null]);
+  const [ret]=await conn.execute<ResultSetHeader>(`INSERT INTO distributor_sales_returns (tenant_id,return_code,sales_report_id,distributor_id,return_date,total,cost_total,status,notes) VALUES (?,?,?,?,?,?,?,'POSTED',?)`,[tenantId,code,reportId,reports[0].distributor_id,date,refund,cost,String(req.body?.notes||"").slice(0,500)||null]);
   for(let i=0;i<prepared.length;i++){
    const x=prepared[i];
-   await conn.execute(`INSERT INTO distributor_sales_return_items (distributor_sales_return_id,sales_report_id,sales_report_item_id,product_id,product_name_snapshot,quantity,unit_price,unit_cost,refund_total,cost_total) VALUES (?,?,?,?,?,?,?,?,?,?)`,[ret.insertId,reportId,x.reportItemId,x.line.product_id,x.line.product_name_snapshot,x.quantity,x.line.unit_price_snapshot,x.line.unit_cost_snapshot,x.refundLine,x.costLine]);
-   await conn.execute(`INSERT INTO stock_movements (movement_code,product_id,from_location_id,to_location_id,movement_type,quantity,unit_cost,reference_type,reference_id,note,created_by_user_id) VALUES (?, ?, NULL, ?,'DISTRIBUTOR_SALE_RETURN_IN', ?, ?, 'DISTRIBUTOR_SALE_RETURN', ?, ?, ?)`,[`${code}-${i+1}`,x.line.product_id,Number(location[0].id),x.quantity,x.line.unit_cost_snapshot,ret.insertId,`Retur penjualan distributor ${code}`,(req as any).identity?.id||null]);
+   await conn.execute(`INSERT INTO distributor_sales_return_items (tenant_id,distributor_sales_return_id,sales_report_id,sales_report_item_id,product_id,product_name_snapshot,quantity,unit_price,unit_cost,refund_total,cost_total) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,[tenantId,ret.insertId,reportId,x.reportItemId,x.line.product_id,x.line.product_name_snapshot,x.quantity,x.line.unit_price_snapshot,x.line.unit_cost_snapshot,x.refundLine,x.costLine]);
+   await conn.execute(`INSERT INTO stock_movements (movement_code,product_id,from_location_id,to_location_id,movement_type,quantity,unit_cost,reference_type,reference_id,note,created_by_user_id) VALUES (?,?,?,NULL,?,'DISTRIBUTOR_SALE_RETURN_IN',?,?, 'DISTRIBUTOR_SALE_RETURN',?,?,?)`,[tenantId,`${code}-${i+1}`,x.line.product_id,Number(location[0].id),x.quantity,x.line.unit_cost_snapshot,ret.insertId,`Retur penjualan distributor ${code}`,(req as any).identity?.id||null]);
   }
   for(const productId of new Set(prepared.map((x:any)=>Number(x.line.product_id)))){
    const [balance]=await conn.execute<RowDataPacket[]>(`SELECT COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity ELSE 0 END),0) qty,COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0) value FROM stock_movements WHERE product_id=?`,[productId]);
@@ -122,8 +126,8 @@ router.post("/api/returns/distributor-sale",async(req,res)=>{
    await conn.execute(`UPDATE products SET average_cost=? WHERE id=?`,[qty>0?Math.round(value/qty*100)/100:0,productId]);
   }
   const journalCode=`JU-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
-  const [j]=await conn.execute<ResultSetHeader>(`INSERT INTO journal_entries (journal_code,journal_date,source_type,source_id,description,status,created_by_user_id) VALUES (?,?, 'DISTRIBUTOR_SALE_RETURN', ?, ?, 'POSTED', ?)`,[journalCode,date,ret.insertId,`Retur penjualan distributor ${reports[0].report_code}`,(req as any).identity?.id || null]);
-  await conn.execute(`INSERT INTO journal_lines (journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,0,'Retur penjualan distributor'),(?,?,0,?,'Pengurangan piutang distributor'),(?,?,?,0,'Persediaan barang retur distributor'),(?,?,0,?,'Pembalikan HPP barang retur distributor')`,[j.insertId,returnsAccount,refund,j.insertId,receivable,refund,j.insertId,inventory,cost,j.insertId,cogs,cost]);
+  const [j]=await conn.execute<ResultSetHeader>(`INSERT INTO journal_entries (journal_code,journal_date,source_type,source_id,description,status,created_by_user_id) VALUES (?,?,?, 'DISTRIBUTOR_SALE_RETURN', ?, ?, 'POSTED', ?)`,[tenantId,journalCode,date,ret.insertId,`Retur penjualan distributor ${reports[0].report_code}`,(req as any).identity?.id || null]);
+  await conn.execute(`INSERT INTO journal_lines (journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?, ?,0,'Retur penjualan distributor'),(?,?,?,0,?,'Pengurangan piutang distributor'),(?,?,?, ?,0,'Persediaan barang retur distributor'),(?,?,?,0,?,'Pembalikan HPP barang retur distributor')`,[tenantId,j.insertId,returnsAccount,refund,j.insertId,receivable,refund,j.insertId,inventory,cost,j.insertId,cogs,cost]);
   await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'POST','DISTRIBUTOR_SALE_RETURN',?,?)`,[(req as any).identity?.id||null,ret.insertId,`Retur penjualan distributor ${code}; refund ${refund}; HPP ${cost}`]);
   await conn.commit();res.status(201).json({ok:true,message:"Retur penjualan distributor berhasil dicatat. Stok titipan, piutang, dan jurnal telah disesuaikan.",return:{id:ret.insertId,return_code:code,refund_total:refund,cost_total:cost}});
  }catch(error){await conn.rollback();res.status(400).json({ok:false,message:safeOperationalMessage(error,"Retur distributor gagal dicatat.")});}finally{conn.release();}
