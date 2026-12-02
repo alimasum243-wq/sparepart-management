@@ -61,6 +61,7 @@ ALTER TABLE bank_statement_rows DROP INDEX IF EXISTS uq_bank_statement_journal_m
 CREATE UNIQUE INDEX IF NOT EXISTS uq_bank_statement_tenant_row_fingerprint ON bank_statement_rows (tenant_id, import_id, row_fingerprint);
 ALTER TABLE bank_statement_rows DROP INDEX IF EXISTS uq_bank_statement_row_fingerprint;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_bank_statement_tenant_row_number ON bank_statement_rows (tenant_id, import_id, `row_number`);
+-- `row_number` is quoted for TiDB parser compatibility.
 ALTER TABLE bank_statement_rows DROP INDEX IF EXISTS uq_bank_statement_row_number;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_cash_reconciliation_tenant_code ON cash_reconciliation_sessions (tenant_id, session_code);
