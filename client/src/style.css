@@ -2383,3 +2383,39 @@ footer span {
     margin: 12px 0;
   }
 }
+
+
+.pending-actions {
+  margin-top: 16px;
+}
+.pending-actions-list {
+  display: grid;
+  gap: 8px;
+}
+.pending-action {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #e5eaf1;
+  border-radius: 9px;
+  background: #fff;
+  color: #40566f;
+  text-align: left;
+  cursor: pointer;
+}
+.pending-action:hover {
+  border-color: #b8c9dc;
+  background: #f7f9fc;
+}
+.pending-action strong {
+  min-width: 28px;
+  padding: 4px 8px;
+  border-radius: 20px;
+  background: #fff2df;
+  color: #986216;
+  text-align: center;
+  font-size: 12px;
+}
