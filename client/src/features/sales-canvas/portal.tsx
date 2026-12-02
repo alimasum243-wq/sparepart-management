@@ -45,6 +45,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { API, request } from "../../services/api.js";
+import SearchableProductSelect from "../../components/SearchableProductSelect.js";
 import {
   today,
   money,
@@ -67,6 +68,7 @@ export function DistributorPortal({
   user: User;
   onLogout: () => void;
 }) {
+  const [activeTab, setActiveTab] = useState<"stock" | "sales" | "payments" | "returns">("stock");
   const [stock, setStock] = useState<any[]>([]);
   const [deliveryHistory, setDeliveryHistory] = useState<any[]>([]);
   const [salesHistory, setSalesHistory] = useState<any[]>([]);
@@ -153,11 +155,6 @@ export function DistributorPortal({
   ).sort((a: any, b: any) => String(b.delivery_date).localeCompare(String(a.delivery_date)));
   async function printDeliveryNote(note: any) {
     setError("");
-    const w = window.open("", "_blank");
-    if (!w) {
-      setError("Izinkan pop-up browser untuk mencetak nota.");
-      return;
-    }
     try {
       const log = await request(
         "/api/distributor/deliveries/" + note.id + "/print-request",
@@ -196,16 +193,8 @@ export function DistributorPortal({
         '</p><p class="note">Barang merupakan titipan dan bukan penjualan. Piutang timbul setelah penjualan dilaporkan dan disetujui pemilik.</p>' +
         (note.notes ? "<p>Catatan: " + escapeHtml(note.notes) + "</p>" : "") +
         '<p style="margin-top:40px">Distributor: ____________________ &nbsp;&nbsp; Pemilik: ____________________</p>';
-      w.document.write(
-        '<!doctype html><html><head><meta charset="utf-8"><title>' +
-          escapeHtml("Nota Titipan " + note.delivery_code) +
-          '</title><style>body{font:14px Arial,sans-serif;color:#111;margin:24px}h1{margin:0 0 10px}table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border:1px solid #bbb;padding:7px;text-align:left;font-size:12px}th{background:#eee}.meta{font-size:12px;color:#555;margin:8px 0 16px}.total{font-weight:bold;border-top:2px solid #222;padding-top:8px}.note{border:1px solid #888;padding:8px;margin:12px 0}.toolbar{margin-bottom:14px}@media print{.toolbar{display:none}body{margin:10mm}}</style></head><body><div class="toolbar"><button onclick="window.print()">Cetak / Simpan PDF</button></div>' +
-          html +
-          "</body></html>",
-      );
-      w.document.close();
+      printHtml("Nota Titipan " + note.delivery_code, html);
     } catch (e) {
-      w.close();
       setError(e instanceof Error ? e.message : "Gagal mencetak nota titipan");
     }
   }
@@ -236,11 +225,6 @@ export function DistributorPortal({
     setError("");
     if (note.status === "REJECTED") {
       setError("Laporan ditolak; cetak nota pengajuan ditolak tidak tersedia.");
-      return;
-    }
-    const w = window.open("", "_blank");
-    if (!w) {
-      setError("Izinkan pop-up browser untuk mencetak nota.");
       return;
     }
     try {
@@ -283,16 +267,8 @@ export function DistributorPortal({
         '</p><p class="note">Laporan penjualan yang dikirim menunggu verifikasi pemilik. Hanya laporan disetujui yang menjadi penjualan/piutang final.</p>' +
         (note.notes ? "<p>Catatan: " + escapeHtml(note.notes) + "</p>" : "") +
         '<p style="margin-top:40px">Distributor: ____________________ &nbsp;&nbsp; Pemilik: ____________________</p>';
-      w.document.write(
-        '<!doctype html><html><head><meta charset="utf-8"><title>' +
-          escapeHtml("Nota " + note.report_code) +
-          '</title><style>body{font:14px Arial,sans-serif;color:#111;margin:24px}h1{margin:0 0 10px}table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border:1px solid #bbb;padding:7px;text-align:left;font-size:12px}th{background:#eee}.meta{font-size:12px;color:#555;margin:8px 0 16px}.total{font-weight:bold;border-top:2px solid #222;padding-top:8px}.note{border:1px solid #888;padding:8px;margin:12px 0}.toolbar{margin-bottom:14px}@media print{.toolbar{display:none}body{margin:10mm}}</style></head><body><div class="toolbar"><button onclick="window.print()">Cetak / Simpan PDF</button></div>' +
-          html +
-          "</body></html>",
-      );
-      w.document.close();
+      printHtml("Nota Laporan Penjualan " + note.report_code, html);
     } catch (e) {
-      w.close();
       setError(e instanceof Error ? e.message : "Gagal mencetak nota laporan penjualan");
     }
   }
@@ -639,381 +615,467 @@ export function DistributorPortal({
           Retur pending: <strong>{Number(summary.pending_return_count || 0)}</strong>
         </span>
       </div>
-      <section className="panel purchase-panel">
-        <div className="section-head">
-          <div>
-            <h2>Rincian stok saya</h2>
-            <p>Nilai stok memakai harga distributor.</p>
+      <nav className="portal-tabs" role="tablist" aria-label="Menu portal sales">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "stock"}
+          className={activeTab === "stock" ? "active" : ""}
+          onClick={() => setActiveTab("stock")}
+        >
+          Stok & Histori
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "sales"}
+          className={activeTab === "sales" ? "active" : ""}
+          onClick={() => setActiveTab("sales")}
+        >
+          Laporan Penjualan
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "payments"}
+          className={activeTab === "payments" ? "active" : ""}
+          onClick={() => setActiveTab("payments")}
+        >
+          Setoran
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "returns"}
+          className={activeTab === "returns" ? "active" : ""}
+          onClick={() => setActiveTab("returns")}
+        >
+          Retur & Klaim
+        </button>
+      </nav>
+      <div className="portal-tab-panel" hidden={activeTab !== "stock"}>
+        <section className="panel purchase-panel">
+          <div className="section-head">
+            <div>
+              <h2>Rincian stok saya</h2>
+              <p>Nilai stok memakai harga distributor.</p>
+            </div>
+            <button className="secondary-button" onClick={load} disabled={loading}>
+              <RefreshCw size={15} /> Muat ulang
+            </button>
           </div>
-          <button className="secondary-button" onClick={load} disabled={loading}>
-            <RefreshCw size={15} /> Muat ulang
-          </button>
-        </div>
-        {loading ? (
-          <p className="muted">Memuat stok...</p>
-        ) : stock.length === 0 ? (
-          <div className="empty-state">
-            <Package size={28} />
-            <h3>Belum ada stok tersedia</h3>
-            <p>Hubungi admin jika barang titipan belum muncul.</p>
-          </div>
-        ) : (
-          <div className="product-table-wrap">
-            <table className="product-table stock-mobile-table">
-              <thead>
-                <tr>
-                  <th>Nama barang</th>
-                  <th>SKU</th>
-                  <th>Jumlah tersedia</th>
-                  <th>Harga distributor</th>
-                  <th>Nilai stok</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stock.map((s) => (
-                  <tr key={s.product_id}>
-                    <td>
-                      <strong>{s.product_name}</strong>
-                    </td>
-                    <td>{s.sku}</td>
-                    <td>
-                      <strong>
-                        {Number(s.stock_qty)} {s.unit || "pcs"}
-                      </strong>
-                    </td>
-                    <td>{money(Number(s.distributor_price || 0))}</td>
-                    <td>
-                      <strong>{money(Number(s.stock_value || 0))}</strong>
-                    </td>
+          {loading ? (
+            <p className="muted">Memuat stok...</p>
+          ) : stock.length === 0 ? (
+            <div className="empty-state">
+              <Package size={28} />
+              <h3>Belum ada stok tersedia</h3>
+              <p>Hubungi admin jika barang titipan belum muncul.</p>
+            </div>
+          ) : (
+            <div className="product-table-wrap">
+              <table className="product-table stock-mobile-table">
+                <thead>
+                  <tr>
+                    <th>Nama barang</th>
+                    <th>SKU</th>
+                    <th>Jumlah tersedia</th>
+                    <th>Harga distributor</th>
+                    <th>Nilai stok</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {stock.map((s) => (
+                    <tr key={s.product_id}>
+                      <td>
+                        <strong>{s.product_name}</strong>
+                      </td>
+                      <td>{s.sku}</td>
+                      <td>
+                        <strong>
+                          {Number(s.stock_qty)} {s.unit || "pcs"}
+                        </strong>
+                      </td>
+                      <td>{money(Number(s.distributor_price || 0))}</td>
+                      <td>
+                        <strong>{money(Number(s.stock_value || 0))}</strong>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+      <div className="portal-tab-panel" hidden={activeTab !== "sales"}>
+        <form className="panel purchase-panel" onSubmit={submitReport}>
+          <div className="form-section-title">
+            <span>01</span>
+            <div>
+              <h3>Laporan penjualan</h3>
+              <p>Penjualan mengurangi stok titipan setelah pemilik menyetujui laporan.</p>
+            </div>
           </div>
-        )}
-      </section>
-      <form className="panel purchase-panel" onSubmit={submitReport}>
-        <div className="form-section-title">
-          <span>01</span>
-          <div>
-            <h3>Laporan penjualan</h3>
-            <p>Penjualan mengurangi stok titipan setelah pemilik menyetujui laporan.</p>
-          </div>
-        </div>
-        <div className="form-grid">
-          <label className="field">
-            Tanggal penjualan *
-            <input
-              type="date"
-              value={saleDate}
-              onChange={(e) => setSaleDate(e.target.value)}
-              required
-            />
-          </label>
-          <label className="field">
-            Area penjualan (label zona, opsional)
-            <input
-              value={saleArea}
-              maxLength={120}
-              onChange={(e) => setSaleArea(e.target.value)}
-              placeholder="Contoh: sekitar Pasar / wilayah utara"
-            />
-            <small>
-              Label area dicatat transparan untuk analisis wilayah. Tidak memakai GPS rahasia.
-            </small>
-          </label>
-        </div>
-        {saleItems.map((it, i) => (
-          <div className="item-fields" key={i}>
+          <div className="form-grid">
             <label className="field">
-              Barang *
-              <select
-                value={it.product_id}
-                onChange={(e) =>
-                  setSaleItems((a) =>
-                    a.map((x, j) => (j === i ? { ...x, product_id: e.target.value } : x)),
-                  )
-                }
-                required
-              >
-                <option value="">Pilih stok</option>
-                {stock.map((p) => (
-                  <option key={p.product_id} value={p.product_id}>
-                    {p.product_name} — tersedia {Number(p.stock_qty)} {p.unit || "pcs"}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              Jumlah terjual *
+              Tanggal penjualan *
               <input
-                type="number"
-                min="0.001"
-                max="1000000"
-                step="0.001"
-                value={it.quantity}
-                onChange={(e) =>
-                  setSaleItems((a) =>
-                    a.map((x, j) => (j === i ? { ...x, quantity: e.target.value } : x)),
-                  )
-                }
+                type="date"
+                value={saleDate}
+                onChange={(e) => setSaleDate(e.target.value)}
                 required
               />
             </label>
-            <div className="field">
-              <span>Subtotal estimasi</span>
-              <strong>
-                {money(
-                  (Number(it.quantity) || 0) *
-                    Number(
-                      stock.find((p) => String(p.product_id) === it.product_id)
-                        ?.distributor_price || 0,
-                    ),
-                )}
-              </strong>
+            <label className="field">
+              Area penjualan (label zona, opsional)
+              <input
+                value={saleArea}
+                maxLength={120}
+                onChange={(e) => setSaleArea(e.target.value)}
+                placeholder="Contoh: sekitar Pasar / wilayah utara"
+              />
+              <small>
+                Label area dicatat transparan untuk analisis wilayah. Tidak memakai GPS rahasia.
+              </small>
+            </label>
+          </div>
+          {saleItems.map((it, i) => (
+            <div className="item-fields" key={i}>
+              <label className="field">
+                Barang *
+                <SearchableProductSelect
+                  products={stock}
+                  value={it.product_id}
+                  onChange={(value) =>
+                    setSaleItems((a) =>
+                      a.map((x, j) => (j === i ? { ...x, product_id: value } : x)),
+                    )
+                  }
+                  required
+                  emptyLabel="Stok produk tidak ditemukan"
+                />
+              </label>
+              <label className="field">
+                Jumlah terjual *
+                <input
+                  type="number"
+                  min="0.001"
+                  max="1000000"
+                  step="0.001"
+                  value={it.quantity}
+                  onChange={(e) =>
+                    setSaleItems((a) =>
+                      a.map((x, j) => (j === i ? { ...x, quantity: e.target.value } : x)),
+                    )
+                  }
+                  required
+                />
+              </label>
+              <div className="field">
+                <span>Subtotal estimasi</span>
+                <strong>
+                  {money(
+                    (Number(it.quantity) || 0) *
+                      Number(
+                        stock.find((p) => String(p.product_id) === it.product_id)
+                          ?.distributor_price || 0,
+                      ),
+                  )}
+                </strong>
+              </div>
+              <button
+                type="button"
+                className="remove-button"
+                onClick={() =>
+                  setSaleItems((a) => (a.length === 1 ? a : a.filter((_, j) => j !== i)))
+                }
+              >
+                Hapus
+              </button>
             </div>
+          ))}
+          <div className="form-actions">
             <button
               type="button"
-              className="remove-button"
-              onClick={() =>
-                setSaleItems((a) => (a.length === 1 ? a : a.filter((_, j) => j !== i)))
-              }
+              className="secondary-button"
+              onClick={() => setSaleItems((a) => [...a, { product_id: "", quantity: "1" }])}
             >
-              Hapus
+              Tambah barang
             </button>
+            <strong>Total estimasi: {money(reportTotal)}</strong>
           </div>
-        ))}
-        <div className="form-actions">
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={() => setSaleItems((a) => [...a, { product_id: "", quantity: "1" }])}
-          >
-            Tambah barang
-          </button>
-          <strong>Total estimasi: {money(reportTotal)}</strong>
-        </div>
-        <label className="field full-field">
-          Catatan
-          <input
-            value={saleNotes}
-            maxLength={1000}
-            onChange={(e) => setSaleNotes(e.target.value)}
-          />
-        </label>
-        <button className="primary-button" disabled={busy || loading || !stock.length}>
-          {busy ? "Mengirim..." : "Kirim laporan penjualan"}
-        </button>
-      </form>
-      <form className="panel purchase-panel" onSubmit={submitPayment}>
-        <div className="form-section-title">
-          <span>02</span>
-          <div>
-            <h3>Setoran pembayaran</h3>
-            <p>Verifikasi pemilik diperlukan sebelum saldo piutang berkurang.</p>
-          </div>
-        </div>
-        <div className="form-grid">
-          <label className="field">
-            Tanggal pembayaran *
-            <input
-              type="date"
-              value={paymentDate}
-              onChange={(e) => setPaymentDate(e.target.value)}
-              required
-            />
-          </label>
-          <label className="field">
-            Nominal setoran *
-            <input
-              type="number"
-              min="0.01"
-              max={openForPayment}
-              step="0.01"
-              value={paymentAmount}
-              onChange={(e) => setPaymentAmount(e.target.value)}
-              required
-            />
-          </label>
-          <label className="field">
-            Metode *
-            <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
-              <option value="TRANSFER">Transfer</option>
-              <option value="CASH">Tunai</option>
-              <option value="BANK">Bank</option>
-            </select>
-          </label>
-          <label className="field">
-            Referensi bukti
-            <input
-              value={proof}
-              maxLength={500}
-              onChange={(e) => setProof(e.target.value)}
-              placeholder="Nomor transaksi / tautan"
-            />
-          </label>
           <label className="field full-field">
             Catatan
             <input
-              value={paymentNotes}
+              value={saleNotes}
               maxLength={1000}
-              onChange={(e) => setPaymentNotes(e.target.value)}
+              onChange={(e) => setSaleNotes(e.target.value)}
             />
           </label>
-        </div>
-        <div className="notice">
-          Batas setoran saat ini: <strong>{money(openForPayment)}</strong>. Pembayaran sebagian
-          diperbolehkan; sisanya tetap menjadi piutang. Nominal di atas batas ini akan ditolak.
-        </div>
-        <button className="primary-button" disabled={busy || openForPayment <= 0}>
-          {busy ? "Mengirim..." : "Kirim pembayaran untuk verifikasi"}
-        </button>
-      </form>
-      <section className="panel purchase-panel">
-        <div className="section-head">
-          <div>
-            <h2>Rekonsiliasi stok titipan</h2>
-            <p>
-              Rumus stok harapan: titipan − penjualan disetujui − retur titipan disetujui. Laporan
-              dan permohonan pending belum mengubah stok.
-            </p>
+          <button className="primary-button" disabled={busy || loading || !stock.length}>
+            {busy ? "Mengirim..." : "Kirim laporan penjualan"}
+          </button>
+        </form>
+      </div>
+      <div className="portal-tab-panel" hidden={activeTab !== "payments"}>
+        <form className="panel purchase-panel" onSubmit={submitPayment}>
+          <div className="form-section-title">
+            <span>02</span>
+            <div>
+              <h3>Setoran pembayaran</h3>
+              <p>Verifikasi pemilik diperlukan sebelum saldo piutang berkurang.</p>
+            </div>
           </div>
-        </div>
-        {custodyReconciliation.length === 0 ? (
-          <p className="muted">Belum ada data titipan.</p>
-        ) : (
-          <div className="product-table-wrap">
-            <table className="product-table">
-              <thead>
-                <tr>
-                  <th>Barang</th>
-                  <th>Titipan</th>
-                  <th>Terjual disetujui</th>
-                  <th>Penjualan pending</th>
-                  <th>Retur titipan disetujui</th>
-                  <th>Retur pending</th>
-                  <th>Stok harapan</th>
-                  <th>Stok ledger</th>
-                  <th>Selisih</th>
-                </tr>
-              </thead>
-              <tbody>
-                {custodyReconciliation.map((x: any) => (
-                  <tr key={x.product_id}>
-                    <td>
-                      {x.product_name} ({x.unit})
-                    </td>
-                    <td>{Number(x.delivered).toLocaleString("id-ID")}</td>
-                    <td>{Number(x.sold_approved).toLocaleString("id-ID")}</td>
-                    <td>{Number(x.sold_pending).toLocaleString("id-ID")}</td>
-                    <td>{Number(x.returned_approved).toLocaleString("id-ID")}</td>
-                    <td>{Number(x.return_pending).toLocaleString("id-ID")}</td>
-                    <td>{Number(x.expected).toLocaleString("id-ID")}</td>
-                    <td>{Number(x.ledger).toLocaleString("id-ID")}</td>
-                    <td>
-                      <strong>{Number(x.variance).toLocaleString("id-ID")}</strong>
-                    </td>
+          <div className="form-grid">
+            <label className="field">
+              Tanggal pembayaran *
+              <input
+                type="date"
+                value={paymentDate}
+                onChange={(e) => setPaymentDate(e.target.value)}
+                required
+              />
+            </label>
+            <label className="field">
+              Nominal setoran *
+              <input
+                type="number"
+                min="0.01"
+                max={openForPayment}
+                step="0.01"
+                value={paymentAmount}
+                onChange={(e) => setPaymentAmount(e.target.value)}
+                required
+              />
+            </label>
+            <label className="field">
+              Metode *
+              <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
+                <option value="TRANSFER">Transfer</option>
+                <option value="CASH">Tunai</option>
+                <option value="BANK">Bank</option>
+              </select>
+            </label>
+            <label className="field">
+              Referensi bukti
+              <input
+                value={proof}
+                maxLength={500}
+                onChange={(e) => setProof(e.target.value)}
+                placeholder="Nomor transaksi / tautan"
+              />
+            </label>
+            <label className="field full-field">
+              Catatan
+              <input
+                value={paymentNotes}
+                maxLength={1000}
+                onChange={(e) => setPaymentNotes(e.target.value)}
+              />
+            </label>
+          </div>
+          <div className="notice">
+            Batas setoran saat ini: <strong>{money(openForPayment)}</strong>. Pembayaran sebagian
+            diperbolehkan; sisanya tetap menjadi piutang. Nominal di atas batas ini akan ditolak.
+          </div>
+          <button className="primary-button" disabled={busy || openForPayment <= 0}>
+            {busy ? "Mengirim..." : "Kirim pembayaran untuk verifikasi"}
+          </button>
+        </form>
+      </div>
+      <div className="portal-tab-panel" hidden={activeTab !== "stock"}>
+        <section className="panel purchase-panel">
+          <div className="section-head">
+            <div>
+              <h2>Rekonsiliasi stok titipan</h2>
+              <p>
+                Rumus stok harapan: titipan − penjualan disetujui − retur titipan disetujui. Laporan
+                dan permohonan pending belum mengubah stok.
+              </p>
+            </div>
+          </div>
+          {custodyReconciliation.length === 0 ? (
+            <p className="muted">Belum ada data titipan.</p>
+          ) : (
+            <div className="product-table-wrap">
+              <table className="product-table">
+                <thead>
+                  <tr>
+                    <th>Barang</th>
+                    <th>Titipan</th>
+                    <th>Terjual disetujui</th>
+                    <th>Penjualan pending</th>
+                    <th>Retur titipan disetujui</th>
+                    <th>Retur pending</th>
+                    <th>Stok harapan</th>
+                    <th>Stok ledger</th>
+                    <th>Selisih</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {custodyReconciliation.map((x: any) => (
+                    <tr key={x.product_id}>
+                      <td>
+                        {x.product_name} ({x.unit})
+                      </td>
+                      <td>{Number(x.delivered).toLocaleString("id-ID")}</td>
+                      <td>{Number(x.sold_approved).toLocaleString("id-ID")}</td>
+                      <td>{Number(x.sold_pending).toLocaleString("id-ID")}</td>
+                      <td>{Number(x.returned_approved).toLocaleString("id-ID")}</td>
+                      <td>{Number(x.return_pending).toLocaleString("id-ID")}</td>
+                      <td>{Number(x.expected).toLocaleString("id-ID")}</td>
+                      <td>{Number(x.ledger).toLocaleString("id-ID")}</td>
+                      <td>
+                        <strong>{Number(x.variance).toLocaleString("id-ID")}</strong>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div className="notice">
+            Selisih adalah sinyal rekonsiliasi, bukan otomatis utang distributor. Penjualan pending,
+            retur pending, penjualan retur pelanggan, dan adjustment perlu pemeriksaan terpisah
+            sebelum tindakan.
           </div>
-        )}
-        <div className="notice">
-          Selisih adalah sinyal rekonsiliasi, bukan otomatis utang distributor. Penjualan pending,
-          retur pending, penjualan retur pelanggan, dan adjustment perlu pemeriksaan terpisah
-          sebelum tindakan.
-        </div>
-      </section>
-      <section className="panel purchase-panel">
-        <div className="section-head">
-          <div>
-            <h2>Histori nota titipan</h2>
-            <p>Nota dikelompokkan; titipan bukan penjualan. Cetak ulang tercatat.</p>
+        </section>
+      </div>
+      <div className="portal-tab-panel" hidden={activeTab !== "stock"}>
+        <section className="panel purchase-panel">
+          <div className="section-head">
+            <div>
+              <h2>Histori nota titipan</h2>
+              <p>Nota dikelompokkan; titipan bukan penjualan. Cetak ulang tercatat.</p>
+            </div>
           </div>
-        </div>
-        {deliveryNotes.length === 0 ? (
-          <p className="muted">Belum ada nota titipan.</p>
-        ) : (
+          {deliveryNotes.length === 0 ? (
+            <p className="muted">Belum ada nota titipan.</p>
+          ) : (
+            <div className="product-table-wrap">
+              <table className="product-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Nomor nota</th>
+                    <th>Item</th>
+                    <th>Total qty</th>
+                    <th>Nilai nota</th>
+                    <th>Jumlah cetak</th>
+                    <th>Terakhir dicetak</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {deliveryNotes.map((n: any) => (
+                    <tr key={n.id}>
+                      <td>{String(n.delivery_date || "").slice(0, 10)}</td>
+                      <td>{n.delivery_code}</td>
+                      <td>{n.items.length}</td>
+                      <td>
+                        {n.items
+                          .reduce((q: number, x: any) => q + Number(x.quantity || 0), 0)
+                          .toLocaleString("id-ID")}
+                      </td>
+                      <td>{money(n.total)}</td>
+                      <td>{Number(n.print_count || 0)}</td>
+                      <td>{n.last_printed_at ? String(n.last_printed_at).slice(0, 19) : "—"}</td>
+                      <td>
+                        <button className="secondary-button" onClick={() => printDeliveryNote(n)}>
+                          {Number(n.print_count || 0) > 0 ? "Cetak ulang" : "Cetak nota"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <h3>Rincian item nota</h3>
           <div className="product-table-wrap">
             <table className="product-table">
               <thead>
                 <tr>
                   <th>Tanggal</th>
                   <th>Nomor nota</th>
-                  <th>Item</th>
-                  <th>Total qty</th>
-                  <th>Nilai nota</th>
-                  <th>Jumlah cetak</th>
-                  <th>Terakhir dicetak</th>
-                  <th></th>
+                  <th>Barang</th>
+                  <th>Qty</th>
+                  <th>Harga distributor</th>
+                  <th>Nilai</th>
                 </tr>
               </thead>
               <tbody>
-                {deliveryNotes.map((n: any) => (
-                  <tr key={n.id}>
-                    <td>{String(n.delivery_date || "").slice(0, 10)}</td>
-                    <td>{n.delivery_code}</td>
-                    <td>{n.items.length}</td>
-                    <td>
-                      {n.items
-                        .reduce((q: number, x: any) => q + Number(x.quantity || 0), 0)
-                        .toLocaleString("id-ID")}
-                    </td>
-                    <td>{money(n.total)}</td>
-                    <td>{Number(n.print_count || 0)}</td>
-                    <td>{n.last_printed_at ? String(n.last_printed_at).slice(0, 19) : "—"}</td>
-                    <td>
-                      <button className="secondary-button" onClick={() => printDeliveryNote(n)}>
-                        {Number(n.print_count || 0) > 0 ? "Cetak ulang" : "Cetak nota"}
-                      </button>
-                    </td>
+                {deliveryHistory.map((x: any, i: number) => (
+                  <tr key={x.id + "-" + i}>
+                    <td>{String(x.delivery_date || "").slice(0, 10)}</td>
+                    <td>{x.delivery_code}</td>
+                    <td>{x.product_name}</td>
+                    <td>{Number(x.quantity).toLocaleString("id-ID")}</td>
+                    <td>{money(x.unit_price)}</td>
+                    <td>{money(x.line_total)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        )}
-        <h3>Rincian item nota</h3>
-        <div className="product-table-wrap">
-          <table className="product-table">
-            <thead>
-              <tr>
-                <th>Tanggal</th>
-                <th>Nomor nota</th>
-                <th>Barang</th>
-                <th>Qty</th>
-                <th>Harga distributor</th>
-                <th>Nilai</th>
-              </tr>
-            </thead>
-            <tbody>
-              {deliveryHistory.map((x: any, i: number) => (
-                <tr key={x.id + "-" + i}>
-                  <td>{String(x.delivery_date || "").slice(0, 10)}</td>
-                  <td>{x.delivery_code}</td>
-                  <td>{x.product_name}</td>
-                  <td>{Number(x.quantity).toLocaleString("id-ID")}</td>
-                  <td>{money(x.unit_price)}</td>
-                  <td>{money(x.line_total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <section className="panel purchase-panel">
-        <div className="section-head">
-          <div>
-            <h2>Histori laporan penjualan</h2>
-            <p>
-              Nota per laporan, status verifikasi, rejection reason, cetak ulang dan audit count.
-            </p>
+        </section>
+      </div>
+      <div className="portal-tab-panel" hidden={activeTab !== "sales"}>
+        <section className="panel purchase-panel">
+          <div className="section-head">
+            <div>
+              <h2>Histori laporan penjualan</h2>
+              <p>
+                Nota per laporan, status verifikasi, rejection reason, cetak ulang dan audit count.
+              </p>
+            </div>
           </div>
-        </div>
-        {salesNotes.length === 0 ? (
-          <p className="muted">Belum ada laporan penjualan.</p>
-        ) : (
+          {salesNotes.length === 0 ? (
+            <p className="muted">Belum ada laporan penjualan.</p>
+          ) : (
+            <div className="product-table-wrap">
+              <table className="product-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Nomor laporan</th>
+                    <th>Status</th>
+                    <th>Item</th>
+                    <th>Total</th>
+                    <th>Jumlah cetak</th>
+                    <th>Terakhir dicetak</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {salesNotes.map((n: any) => (
+                    <tr key={n.id}>
+                      <td>{String(n.report_date || "").slice(0, 10)}</td>
+                      <td>{n.report_code}</td>
+                      <td>{n.status}</td>
+                      <td>{n.items.length}</td>
+                      <td>{money(n.total)}</td>
+                      <td>{n.print_request_count}</td>
+                      <td>
+                        {n.print_requested_at ? String(n.print_requested_at).slice(0, 19) : "—"}
+                      </td>
+                      <td>
+                        <button
+                          className="secondary-button"
+                          disabled={n.status === "REJECTED"}
+                          onClick={() => printSalesHistoryNote(n)}
+                        >
+                          {n.print_request_count > 0 ? "Cetak ulang" : "Cetak nota"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <h3>Rincian item laporan</h3>
           <div className="product-table-wrap">
             <table className="product-table">
               <thead>
@@ -1021,384 +1083,348 @@ export function DistributorPortal({
                   <th>Tanggal</th>
                   <th>Nomor laporan</th>
                   <th>Status</th>
-                  <th>Item</th>
+                  <th>Barang</th>
+                  <th>Qty</th>
+                  <th>Harga</th>
                   <th>Total</th>
-                  <th>Jumlah cetak</th>
-                  <th>Terakhir dicetak</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {salesNotes.map((n: any) => (
-                  <tr key={n.id}>
-                    <td>{String(n.report_date || "").slice(0, 10)}</td>
-                    <td>{n.report_code}</td>
-                    <td>{n.status}</td>
-                    <td>{n.items.length}</td>
-                    <td>{money(n.total)}</td>
-                    <td>{n.print_request_count}</td>
-                    <td>
-                      {n.print_requested_at ? String(n.print_requested_at).slice(0, 19) : "—"}
-                    </td>
-                    <td>
-                      <button
-                        className="secondary-button"
-                        disabled={n.status === "REJECTED"}
-                        onClick={() => printSalesHistoryNote(n)}
-                      >
-                        {n.print_request_count > 0 ? "Cetak ulang" : "Cetak nota"}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <h3>Rincian item laporan</h3>
-        <div className="product-table-wrap">
-          <table className="product-table">
-            <thead>
-              <tr>
-                <th>Tanggal</th>
-                <th>Nomor laporan</th>
-                <th>Status</th>
-                <th>Barang</th>
-                <th>Qty</th>
-                <th>Harga</th>
-                <th>Total</th>
-                <th>Catatan penolakan</th>
-              </tr>
-            </thead>
-            <tbody>
-              {salesHistory.map((x: any, i: number) => (
-                <tr key={x.id + "-" + i}>
-                  <td>{String(x.report_date || "").slice(0, 10)}</td>
-                  <td>{x.report_code}</td>
-                  <td>{x.status}</td>
-                  <td>{x.product_name || "—"}</td>
-                  <td>{x.quantity == null ? "—" : Number(x.quantity).toLocaleString("id-ID")}</td>
-                  <td>{x.unit_price == null ? "—" : money(x.unit_price)}</td>
-                  <td>{x.line_total == null ? "—" : money(x.line_total)}</td>
-                  <td>{x.rejection_reason || "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <section className="panel purchase-panel">
-        <div className="section-head">
-          <div>
-            <h2>Histori setoran</h2>
-            <p>Nominal, status verifikasi, dan alokasi piutang.</p>
-          </div>
-        </div>
-        {paymentHistory.length === 0 ? (
-          <p className="muted">Belum ada setoran.</p>
-        ) : (
-          <div className="product-table-wrap">
-            <table className="product-table">
-              <thead>
-                <tr>
-                  <th>Tanggal</th>
-                  <th>Nomor</th>
-                  <th>Nominal</th>
-                  <th>Metode</th>
-                  <th>Status</th>
-                  <th>Teralokasi</th>
                   <th>Catatan penolakan</th>
                 </tr>
               </thead>
               <tbody>
-                {paymentHistory.map((x: any) => (
-                  <tr key={x.id}>
-                    <td>{String(x.payment_date || "").slice(0, 10)}</td>
-                    <td>{x.submission_code}</td>
-                    <td>{money(x.amount)}</td>
-                    <td>{x.payment_method}</td>
-                    <td>{x.status}</td>
-                    <td>{money(x.allocated_total)}</td>
-                    <td>{x.rejection_reason || "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-      <section className="panel purchase-panel">
-        <div className="section-head">
-          <div>
-            <h2>Rincian piutang per nota penjualan</h2>
-            <p>Status pembayaran berdasarkan alokasi setoran yang telah diverifikasi.</p>
-          </div>
-        </div>
-        {receivableError ? (
-          <div className="form-alert error-alert">
-            Rincian piutang belum dapat dimuat. {receivableError}
-          </div>
-        ) : receivableNotes.length === 0 ? (
-          <p className="muted">
-            Belum ada nota penjualan yang disetujui. Piutang per nota akan muncul setelah laporan
-            penjualan disetujui pemilik.
-          </p>
-        ) : (
-          <div className="product-table-wrap">
-            <table className="product-table">
-              <thead>
-                <tr>
-                  <th>Tanggal</th>
-                  <th>Nota laporan</th>
-                  <th>Invoice</th>
-                  <th>Jatuh tempo</th>
-                  <th>Penjualan</th>
-                  <th>Retur jual</th>
-                  <th>Teralokasi</th>
-                  <th>Sisa</th>
-                  <th>Status</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {receivableNotes.map((n: any) => (
-                  <tr key={n.id}>
-                    <td>{String(n.report_date || "").slice(0, 10)}</td>
-                    <td>{n.report_code}</td>
-                    <td>{n.invoice_code || "—"}</td>
-                    <td>{n.due_date ? String(n.due_date).slice(0, 10) : "—"}</td>
-                    <td>{money(n.sales_total)}</td>
-                    <td>{money(n.return_total)}</td>
-                    <td>{money(n.paid_total)}</td>
-                    <td>{money(n.outstanding)}</td>
-                    <td>
-                      {n.payment_status === "PAID"
-                        ? "Lunas"
-                        : n.due_date && String(n.due_date).slice(0, 10) < today()
-                          ? n.payment_status === "PARTIAL"
-                            ? "Terlambat · Sebagian"
-                            : "Terlambat · Belum lunas"
-                          : n.payment_status === "PARTIAL"
-                            ? "Sebagian"
-                            : "Belum lunas"}
-                    </td>
-                    <td>
-                      <button className="secondary-button" onClick={() => showAllocations(n)}>
-                        Rincian setoran
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {allocationDetail && (
-          <div className="panel">
-            <div className="section-head">
-              <div>
-                <h3>
-                  Alokasi setoran: {allocationDetail.invoice_code || allocationDetail.report_code}
-                </h3>
-                <p>Hanya pembayaran terverifikasi yang ditampilkan.</p>
-              </div>
-              <button
-                className="secondary-button"
-                onClick={() => {
-                  setAllocationDetail(null);
-                  setAllocations([]);
-                }}
-              >
-                Tutup
-              </button>
-            </div>
-            {allocations.length === 0 ? (
-              <p>Belum ada alokasi terverifikasi.</p>
-            ) : (
-              <div className="product-table-wrap">
-                <table className="product-table">
-                  <thead>
-                    <tr>
-                      <th>Tanggal</th>
-                      <th>Kode setoran</th>
-                      <th>Nominal setoran</th>
-                      <th>Metode</th>
-                      <th>Dialokasikan ke nota</th>
-                      <th>Bukti</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {allocations.map((a: any) => (
-                      <tr key={a.id}>
-                        <td>{String(a.payment_date || "").slice(0, 10)}</td>
-                        <td>{a.submission_code}</td>
-                        <td>{money(a.amount)}</td>
-                        <td>{a.payment_method}</td>
-                        <td>{money(a.allocated_amount)}</td>
-                        <td>{a.proof_reference || "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        )}
-      </section>
-      <form className="panel purchase-panel" onSubmit={submitReturn}>
-        <div className="form-section-title">
-          <span>03</span>
-          <div>
-            <h3>Pengembalian barang titipan / stok belum terjual</h3>
-            <p>
-              Ajukan retur; stok baru berpindah setelah disetujui pemilik. Barang baik kembali ke
-              gudang, barang rusak ke lokasi rusak.
-            </p>
-          </div>
-        </div>
-        <label className="field">
-          Tanggal permohonan *
-          <input
-            type="date"
-            value={returnDate}
-            onChange={(e) => setReturnDate(e.target.value)}
-            required
-          />
-        </label>
-        {returnItems.map((it, i) => (
-          <div className="item-fields" key={i}>
-            <label className="field">
-              Barang *
-              <select
-                value={it.product_id}
-                onChange={(e) =>
-                  setReturnItems((a) =>
-                    a.map((x, j) => (j === i ? { ...x, product_id: e.target.value } : x)),
-                  )
-                }
-                required
-              >
-                <option value="">Pilih barang</option>
-                {stock.map((p) => (
-                  <option key={p.product_id} value={p.product_id}>
-                    {p.product_name} — stok {Number(p.stock_qty)} {p.unit || "pcs"}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              Qty *
-              <input
-                type="number"
-                min="0.001"
-                step="0.001"
-                max="1000000"
-                value={it.quantity}
-                onChange={(e) =>
-                  setReturnItems((a) =>
-                    a.map((x, j) => (j === i ? { ...x, quantity: e.target.value } : x)),
-                  )
-                }
-                required
-              />
-            </label>
-            <label className="field">
-              Kondisi *
-              <select
-                value={it.item_condition}
-                onChange={(e) =>
-                  setReturnItems((a) =>
-                    a.map((x, j) => (j === i ? { ...x, item_condition: e.target.value } : x)),
-                  )
-                }
-              >
-                <option value="GOOD">Baik</option>
-                <option value="DAMAGED">Rusak</option>
-              </select>
-            </label>
-            <button
-              type="button"
-              className="remove-button"
-              onClick={() =>
-                setReturnItems((a) => (a.length === 1 ? a : a.filter((_, j) => j !== i)))
-              }
-            >
-              Hapus
-            </button>
-          </div>
-        ))}
-        <div className="form-actions">
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={() =>
-              setReturnItems((a) => [
-                ...a,
-                { product_id: "", quantity: "1", item_condition: "GOOD" },
-              ])
-            }
-          >
-            Tambah barang
-          </button>
-        </div>
-        <label className="field full-field">
-          Catatan / alasan
-          <input
-            maxLength={1000}
-            value={returnNotes}
-            onChange={(e) => setReturnNotes(e.target.value)}
-          />
-        </label>
-        <button className="primary-button" disabled={busy}>
-          {busy ? "Mengirim..." : "Ajukan retur untuk persetujuan"}
-        </button>
-      </form>
-      <section className="panel purchase-panel">
-        <div className="section-head">
-          <div>
-            <h2>Histori permohonan retur titipan</h2>
-            <p>Status dan keputusan pemilik.</p>
-          </div>
-        </div>
-        {returnHistory.length === 0 ? (
-          <p className="muted">Belum ada permohonan retur.</p>
-        ) : (
-          <div className="product-table-wrap">
-            <table className="product-table">
-              <thead>
-                <tr>
-                  <th>Tanggal</th>
-                  <th>Nomor</th>
-                  <th>Status</th>
-                  <th>Barang</th>
-                  <th>Qty</th>
-                  <th>Kondisi</th>
-                  <th>Alasan penolakan</th>
-                </tr>
-              </thead>
-              <tbody>
-                {returnHistory.map((x: any, i: number) => (
+                {salesHistory.map((x: any, i: number) => (
                   <tr key={x.id + "-" + i}>
-                    <td>{String(x.request_date || "").slice(0, 10)}</td>
-                    <td>{x.request_code}</td>
+                    <td>{String(x.report_date || "").slice(0, 10)}</td>
+                    <td>{x.report_code}</td>
                     <td>{x.status}</td>
                     <td>{x.product_name || "—"}</td>
                     <td>{x.quantity == null ? "—" : Number(x.quantity).toLocaleString("id-ID")}</td>
-                    <td>
-                      {x.item_condition === "GOOD"
-                        ? "Baik"
-                        : x.item_condition === "DAMAGED"
-                          ? "Rusak"
-                          : "—"}
-                    </td>
+                    <td>{x.unit_price == null ? "—" : money(x.unit_price)}</td>
+                    <td>{x.line_total == null ? "—" : money(x.line_total)}</td>
                     <td>{x.rejection_reason || "—"}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        )}
-      </section>
+        </section>
+      </div>
+      <div className="portal-tab-panel" hidden={activeTab !== "payments"}>
+        <section className="panel purchase-panel">
+          <div className="section-head">
+            <div>
+              <h2>Histori setoran</h2>
+              <p>Nominal, status verifikasi, dan alokasi piutang.</p>
+            </div>
+          </div>
+          {paymentHistory.length === 0 ? (
+            <p className="muted">Belum ada setoran.</p>
+          ) : (
+            <div className="product-table-wrap">
+              <table className="product-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Nomor</th>
+                    <th>Nominal</th>
+                    <th>Metode</th>
+                    <th>Status</th>
+                    <th>Teralokasi</th>
+                    <th>Catatan penolakan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paymentHistory.map((x: any) => (
+                    <tr key={x.id}>
+                      <td>{String(x.payment_date || "").slice(0, 10)}</td>
+                      <td>{x.submission_code}</td>
+                      <td>{money(x.amount)}</td>
+                      <td>{x.payment_method}</td>
+                      <td>{x.status}</td>
+                      <td>{money(x.allocated_total)}</td>
+                      <td>{x.rejection_reason || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+      <div className="portal-tab-panel" hidden={activeTab !== "payments"}>
+        <section className="panel purchase-panel">
+          <div className="section-head">
+            <div>
+              <h2>Rincian piutang per nota penjualan</h2>
+              <p>Status pembayaran berdasarkan alokasi setoran yang telah diverifikasi.</p>
+            </div>
+          </div>
+          {receivableError ? (
+            <div className="form-alert error-alert">
+              Rincian piutang belum dapat dimuat. {receivableError}
+            </div>
+          ) : receivableNotes.length === 0 ? (
+            <p className="muted">
+              Belum ada nota penjualan yang disetujui. Piutang per nota akan muncul setelah laporan
+              penjualan disetujui pemilik.
+            </p>
+          ) : (
+            <div className="product-table-wrap">
+              <table className="product-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Nota laporan</th>
+                    <th>Invoice</th>
+                    <th>Jatuh tempo</th>
+                    <th>Penjualan</th>
+                    <th>Retur jual</th>
+                    <th>Teralokasi</th>
+                    <th>Sisa</th>
+                    <th>Status</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {receivableNotes.map((n: any) => (
+                    <tr key={n.id}>
+                      <td>{String(n.report_date || "").slice(0, 10)}</td>
+                      <td>{n.report_code}</td>
+                      <td>{n.invoice_code || "—"}</td>
+                      <td>{n.due_date ? String(n.due_date).slice(0, 10) : "—"}</td>
+                      <td>{money(n.sales_total)}</td>
+                      <td>{money(n.return_total)}</td>
+                      <td>{money(n.paid_total)}</td>
+                      <td>{money(n.outstanding)}</td>
+                      <td>
+                        {n.payment_status === "PAID"
+                          ? "Lunas"
+                          : n.due_date && String(n.due_date).slice(0, 10) < today()
+                            ? n.payment_status === "PARTIAL"
+                              ? "Terlambat · Sebagian"
+                              : "Terlambat · Belum lunas"
+                            : n.payment_status === "PARTIAL"
+                              ? "Sebagian"
+                              : "Belum lunas"}
+                      </td>
+                      <td>
+                        <button className="secondary-button" onClick={() => showAllocations(n)}>
+                          Rincian setoran
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {allocationDetail && (
+            <div className="panel">
+              <div className="section-head">
+                <div>
+                  <h3>
+                    Alokasi setoran: {allocationDetail.invoice_code || allocationDetail.report_code}
+                  </h3>
+                  <p>Hanya pembayaran terverifikasi yang ditampilkan.</p>
+                </div>
+                <button
+                  className="secondary-button"
+                  onClick={() => {
+                    setAllocationDetail(null);
+                    setAllocations([]);
+                  }}
+                >
+                  Tutup
+                </button>
+              </div>
+              {allocations.length === 0 ? (
+                <p>Belum ada alokasi terverifikasi.</p>
+              ) : (
+                <div className="product-table-wrap">
+                  <table className="product-table">
+                    <thead>
+                      <tr>
+                        <th>Tanggal</th>
+                        <th>Kode setoran</th>
+                        <th>Nominal setoran</th>
+                        <th>Metode</th>
+                        <th>Dialokasikan ke nota</th>
+                        <th>Bukti</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {allocations.map((a: any) => (
+                        <tr key={a.id}>
+                          <td>{String(a.payment_date || "").slice(0, 10)}</td>
+                          <td>{a.submission_code}</td>
+                          <td>{money(a.amount)}</td>
+                          <td>{a.payment_method}</td>
+                          <td>{money(a.allocated_amount)}</td>
+                          <td>{a.proof_reference || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+      <div className="portal-tab-panel" hidden={activeTab !== "returns"}>
+        <form className="panel purchase-panel" onSubmit={submitReturn}>
+          <div className="form-section-title">
+            <span>03</span>
+            <div>
+              <h3>Pengembalian barang titipan / stok belum terjual</h3>
+              <p>
+                Ajukan retur; stok baru berpindah setelah disetujui pemilik. Barang baik kembali ke
+                gudang, barang rusak ke lokasi rusak.
+              </p>
+            </div>
+          </div>
+          <label className="field">
+            Tanggal permohonan *
+            <input
+              type="date"
+              value={returnDate}
+              onChange={(e) => setReturnDate(e.target.value)}
+              required
+            />
+          </label>
+          {returnItems.map((it, i) => (
+            <div className="item-fields" key={i}>
+              <label className="field">
+                Barang *
+                <SearchableProductSelect
+                  products={stock}
+                  value={it.product_id}
+                  onChange={(value) =>
+                    setReturnItems((a) =>
+                      a.map((x, j) => (j === i ? { ...x, product_id: value } : x)),
+                    )
+                  }
+                  required
+                  emptyLabel="Tidak ada stok yang bisa diretur"
+                />
+              </label>
+              <label className="field">
+                Qty *
+                <input
+                  type="number"
+                  min="0.001"
+                  step="0.001"
+                  max="1000000"
+                  value={it.quantity}
+                  onChange={(e) =>
+                    setReturnItems((a) =>
+                      a.map((x, j) => (j === i ? { ...x, quantity: e.target.value } : x)),
+                    )
+                  }
+                  required
+                />
+              </label>
+              <label className="field">
+                Kondisi *
+                <select
+                  value={it.item_condition}
+                  onChange={(e) =>
+                    setReturnItems((a) =>
+                      a.map((x, j) => (j === i ? { ...x, item_condition: e.target.value } : x)),
+                    )
+                  }
+                >
+                  <option value="GOOD">Baik</option>
+                  <option value="DAMAGED">Rusak</option>
+                </select>
+              </label>
+              <button
+                type="button"
+                className="remove-button"
+                onClick={() =>
+                  setReturnItems((a) => (a.length === 1 ? a : a.filter((_, j) => j !== i)))
+                }
+              >
+                Hapus
+              </button>
+            </div>
+          ))}
+          <div className="form-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() =>
+                setReturnItems((a) => [
+                  ...a,
+                  { product_id: "", quantity: "1", item_condition: "GOOD" },
+                ])
+              }
+            >
+              Tambah barang
+            </button>
+          </div>
+          <label className="field full-field">
+            Catatan / alasan
+            <input
+              maxLength={1000}
+              value={returnNotes}
+              onChange={(e) => setReturnNotes(e.target.value)}
+            />
+          </label>
+          <button className="primary-button" disabled={busy}>
+            {busy ? "Mengirim..." : "Ajukan retur untuk persetujuan"}
+          </button>
+        </form>
+      </div>
+      <div className="portal-tab-panel" hidden={activeTab !== "returns"}>
+        <section className="panel purchase-panel">
+          <div className="section-head">
+            <div>
+              <h2>Histori permohonan retur titipan</h2>
+              <p>Status dan keputusan pemilik.</p>
+            </div>
+          </div>
+          {returnHistory.length === 0 ? (
+            <p className="muted">Belum ada permohonan retur.</p>
+          ) : (
+            <div className="product-table-wrap">
+              <table className="product-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Nomor</th>
+                    <th>Status</th>
+                    <th>Barang</th>
+                    <th>Qty</th>
+                    <th>Kondisi</th>
+                    <th>Alasan penolakan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {returnHistory.map((x: any, i: number) => (
+                    <tr key={x.id + "-" + i}>
+                      <td>{String(x.request_date || "").slice(0, 10)}</td>
+                      <td>{x.request_code}</td>
+                      <td>{x.status}</td>
+                      <td>{x.product_name || "—"}</td>
+                      <td>
+                        {x.quantity == null ? "—" : Number(x.quantity).toLocaleString("id-ID")}
+                      </td>
+                      <td>
+                        {x.item_condition === "GOOD"
+                          ? "Baik"
+                          : x.item_condition === "DAMAGED"
+                            ? "Rusak"
+                            : "—"}
+                      </td>
+                      <td>{x.rejection_reason || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
       <div className="notice">
         <ShieldCheck size={18} />
         <div>
@@ -1409,7 +1435,9 @@ export function DistributorPortal({
           </p>
         </div>
       </div>
-      <DistributorShortageClaims token={token} stock={stock} deliveries={deliveryNotes} />
+      <div className="portal-tab-panel" hidden={activeTab !== "returns"}>
+        <DistributorShortageClaims token={token} stock={stock} deliveries={deliveryNotes} />
+      </div>
     </div>
   );
 }
@@ -1556,22 +1584,17 @@ export function DistributorShortageClaims({
             <div className="form-grid">
               <label className="field">
                 Barang *
-                <select
+                <SearchableProductSelect
+                  products={(delivery?.items || []).map((product: any) => ({
+                    ...product,
+                    product_name: product.product_name || product.product_name_snapshot,
+                  }))}
                   value={it.product_id}
-                  onChange={(e) =>
-                    setItems((a) =>
-                      a.map((x, j) => (j === i ? { ...x, product_id: e.target.value } : x)),
-                    )
+                  onChange={(value) =>
+                    setItems((a) => a.map((x, j) => (j === i ? { ...x, product_id: value } : x)))
                   }
                   required
-                >
-                  <option value="">Pilih produk</option>
-                  {(delivery?.items || []).map((p: any) => (
-                    <option key={p.product_id} value={p.product_id}>
-                      {p.product_name || p.product_name_snapshot}
-                    </option>
-                  ))}
-                </select>
+                />
               </label>
               <label className="field">
                 Jumlah kurang *

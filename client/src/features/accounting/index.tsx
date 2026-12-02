@@ -43,8 +43,10 @@ import {
   UserRound,
   Settings,
   AlertTriangle,
+  type LucideIcon,
 } from "lucide-react";
 import { API, request } from "../../services/api.js";
+import SearchableProductSelect from "../../components/SearchableProductSelect.js";
 import { parseBankCsv } from "../../services/bank-csv.js";
 import {
   today,
@@ -565,10 +567,14 @@ export function Dashboard({
   apiStatus,
   user,
   token,
+  onNavigate,
+  pendingCounts,
 }: {
   apiStatus: string;
   user: User;
   token: string;
+  onNavigate: (page: string) => void;
+  pendingCounts: { sales: number; payments: number; claims: number };
 }) {
   const [summary, setSummary] = useState<any | null>(null);
   const [error, setError] = useState("");
@@ -584,17 +590,96 @@ export function Dashboard({
   useEffect(() => {
     load();
   }, []);
-  const cards = [
-    ["Penjualan retail hari ini", summary?.retail_sales_today],
-    ["Pembelian bulan ini", summary?.purchases_month],
-    ["Piutang retur pemasok", summary?.supplier_credit_receivables],
-    ["Piutang distributor tersisa", summary?.distributor_receivables],
-    ["Pengeluaran bulan ini", summary?.expenses_month],
-    ["Laba bersih bulan ini", summary?.net_profit_month],
-    ["Nilai persediaan total", summary?.inventory_value],
-    ["Persediaan gudang", summary?.warehouse_inventory_value],
-    ["Persediaan titipan distributor", summary?.consignment_inventory_value],
-    ["Persediaan barang rusak", summary?.damaged_inventory_value],
+  const pendingActions = [
+    {
+      label: "Laporan penjualan menunggu",
+      count: pendingCounts.sales,
+      target: "Review & Setoran Sales",
+    },
+    {
+      label: "Setoran menunggu verifikasi",
+      count: pendingCounts.payments,
+      target: "Review & Setoran Sales",
+    },
+    { label: "Klaim kekurangan menunggu", count: pendingCounts.claims, target: "Klaim Kekurangan" },
+  ].filter((item) => item.count > 0);
+  const cards: Array<{
+    label: string;
+    value: any;
+    target: string;
+    Icon: LucideIcon;
+    tone: string;
+  }> = [
+    {
+      label: "Penjualan retail hari ini",
+      value: summary?.retail_sales_today,
+      target: "Kasir Retail",
+      Icon: ReceiptText,
+      tone: "blue",
+    },
+    {
+      label: "Pembelian bulan ini",
+      value: summary?.purchases_month,
+      target: "Pembelian",
+      Icon: ShoppingCart,
+      tone: "violet",
+    },
+    {
+      label: "Piutang retur pemasok",
+      value: summary?.supplier_credit_receivables,
+      target: "Piutang Retur Pemasok",
+      Icon: RotateCcw,
+      tone: "amber",
+    },
+    {
+      label: "Piutang distributor tersisa",
+      value: summary?.distributor_receivables,
+      target: "Aging Piutang",
+      Icon: Users,
+      tone: "orange",
+    },
+    {
+      label: "Pengeluaran bulan ini",
+      value: summary?.expenses_month,
+      target: "Kas & Pengeluaran",
+      Icon: Wallet,
+      tone: "rose",
+    },
+    {
+      label: "Laba bersih bulan ini",
+      value: summary?.net_profit_month,
+      target: "Laporan",
+      Icon: BarChart3,
+      tone: "green",
+    },
+    {
+      label: "Nilai persediaan total",
+      value: summary?.inventory_value,
+      target: "Produk & Persediaan",
+      Icon: Package,
+      tone: "teal",
+    },
+    {
+      label: "Persediaan gudang",
+      value: summary?.warehouse_inventory_value,
+      target: "Produk & Persediaan",
+      Icon: Package,
+      tone: "blue",
+    },
+    {
+      label: "Persediaan titipan sales",
+      value: summary?.consignment_inventory_value,
+      target: "Gudang Sales",
+      Icon: Truck,
+      tone: "violet",
+    },
+    {
+      label: "Persediaan barang rusak",
+      value: summary?.damaged_inventory_value,
+      target: "Stock Opname & Adjustment",
+      Icon: AlertTriangle,
+      tone: "amber",
+    },
   ];
   return (
     <>
@@ -628,19 +713,54 @@ export function Dashboard({
         </button>
       </section>
       {error && <div className="form-alert error-alert">{error}</div>}
-      <div className="status-grid">
-        {cards.map(([label, value]) => (
-          <article className="status-card" key={String(label)}>
-            <div className="status-icon blue">
-              <Wallet />
+      <div className="status-grid dashboard-card-grid">
+        {cards.map(({ label, value, target, Icon, tone }) => (
+          <button
+            type="button"
+            className="status-card dashboard-card"
+            key={label}
+            onClick={() => onNavigate(target)}
+            aria-label={`Buka ${label}`}
+          >
+            <div className={`status-icon ${tone}`}>
+              <Icon size={20} />
             </div>
-            <div>
+            <div className="dashboard-card-copy">
               <span>{label}</span>
               <strong>{value === undefined ? "Memuat…" : money(Number(value))}</strong>
+              <small>
+                Lihat detail <ChevronRight size={12} />
+              </small>
             </div>
-          </article>
+          </button>
         ))}
       </div>
+      <section className="panel pending-actions">
+        <div className="section-head">
+          <div>
+            <h2>Perlu Tindakan Hari Ini</h2>
+            <p>Proses yang masih menunggu pemeriksaan atau persetujuan.</p>
+          </div>
+        </div>
+        {pendingActions.length === 0 ? (
+          <p className="muted">Tidak ada proses tertunda yang perlu ditindaklanjuti.</p>
+        ) : (
+          <div className="pending-actions-list">
+            {pendingActions.map((item) => (
+              <button
+                type="button"
+                className="pending-action"
+                key={item.label}
+                onClick={() => onNavigate(item.target)}
+              >
+                <span>{item.label}</span>
+                <strong>{item.count}</strong>
+                <ChevronRight size={16} />
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
       <section className="panel next-panel">
         <div>
           <span className="eyebrow">STATUS SISTEM</span>
@@ -803,10 +923,10 @@ export function RetailSales({ token }: { token: string }) {
           <div className="item-fields" key={i}>
             <label className="field">
               Produk *
-              <select
+              <SearchableProductSelect
+                products={products.filter((product) => Number(product.stock_qty || 0) > 0)}
                 value={it.product_id}
-                onChange={(e) => {
-                  const pid = e.target.value;
+                onChange={(pid) => {
                   const product = products.find((p) => String(p.id) === pid);
                   setItems((a) =>
                     a.map((x, j) =>
@@ -825,15 +945,8 @@ export function RetailSales({ token }: { token: string }) {
                   );
                 }}
                 required
-              >
-                <option value="">Pilih produk</option>
-                {products.map((p) => (
-                  <option key={p.id} value={p.id} disabled={Number(p.stock_qty || 0) <= 0}>
-                    {p.product_name} — stok {Number(p.stock_qty || 0).toLocaleString("id-ID")}{" "}
-                    {p.unit || "pcs"}
-                  </option>
-                ))}
-              </select>
+                emptyLabel="Tidak ada produk dengan stok tersedia"
+              />
             </label>
             <label className="field">
               Jumlah *
@@ -1263,11 +1376,6 @@ export function TransactionHistory({ token }: { token: string }) {
   }
   async function printRetailHistoryReceipt(row: any) {
     setError("");
-    const w = window.open("", "_blank");
-    if (!w) {
-      setError("Izinkan pop-up browser untuk mencetak nota.");
-      return;
-    }
     try {
       const d = await request("/api/retail/sales/" + row.source_id + "/print-request", token, {
         method: "POST",
@@ -1275,33 +1383,33 @@ export function TransactionHistory({ token }: { token: string }) {
       const items = d.items || [];
       const rows = items
         .map(
-          (x: any) =>
+          (item: any) =>
             "<tr><td>" +
-            escapeHtml(x.product_name_snapshot) +
+            escapeHtml(item.product_name_snapshot) +
             "<small>" +
-            escapeHtml(x.sku_snapshot || "") +
+            escapeHtml(item.sku_snapshot || "") +
             "</small></td><td>" +
-            Number(x.quantity).toLocaleString("id-ID") +
+            Number(item.quantity).toLocaleString("id-ID") +
             "</td><td>" +
-            money(x.unit_price) +
+            money(item.unit_price) +
             "</td><td>" +
-            money(x.line_total) +
+            money(item.line_total) +
             "</td></tr>",
         )
         .join("");
       const override = items
-        .filter((x: any) => x.price_override_reason)
+        .filter((item: any) => item.price_override_reason)
         .map(
-          (x: any) =>
+          (item: any) =>
             '<p class="note">Override harga ' +
-            escapeHtml(x.product_name_snapshot) +
+            escapeHtml(item.product_name_snapshot) +
             ": " +
-            escapeHtml(x.price_override_reason) +
+            escapeHtml(item.price_override_reason) +
             "</p>",
         )
         .join("");
       const html =
-        '<div class="print-brand" style="text-align:center;margin:0 0 16px"><img src="/brand/sparepart-enzonic.png" alt="Sparepart Enzonic" style="display:block;width:240px;max-width:70%;height:auto;margin:0 auto"/></div><h1>NOTA PENJUALAN ECER</h1><p class="meta">Sparepart Management · ' +
+        '<h1>NOTA PENJUALAN ECER</h1><p class="meta">Sparepart Management · ' +
         escapeHtml(String(d.sale.created_at || "")) +
         "</p><p><strong>No. transaksi:</strong> " +
         escapeHtml(d.sale.sale_code) +
@@ -1320,16 +1428,8 @@ export function TransactionHistory({ token }: { token: string }) {
         "</p>" +
         override +
         "<p>Terima kasih atas pembelian Anda.</p>";
-      w.document.write(
-        '<!doctype html><html><head><meta charset="utf-8"><title>Nota ' +
-          escapeHtml(d.sale.sale_code) +
-          '</title><style>body{font:14px Arial,sans-serif;color:#111;margin:24px}table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border:1px solid #bbb;padding:7px;text-align:left;font-size:12px}th{background:#eee}.meta{font-size:12px;color:#555;margin:8px 0 16px}.total{font-weight:bold;border-top:2px solid #222;padding-top:8px}.note{border:1px solid #888;padding:8px;margin:12px 0}.toolbar{margin-bottom:14px}@media print{.toolbar{display:none}body{margin:10mm}}</style></head><body><div class="toolbar"><button onclick="window.print()">Cetak / Simpan PDF</button></div>' +
-          html +
-          "</body></html>",
-      );
-      w.document.close();
+      printHtml("Nota Penjualan " + d.sale.sale_code, html);
     } catch (e) {
-      w.close();
       setError(e instanceof Error ? e.message : "Gagal mencetak ulang nota retail");
     }
   }
