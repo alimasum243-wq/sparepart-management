@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isTenantEnabled } from "../src/modules/sales-canvas/shared.js";
+import { isTenantEnabled } from "../src/middleware/tenant-access.js";
 
 test("tenant 1 remains enabled for current production", () => {
   assert.equal(isTenantEnabled(1), true);
