@@ -4,7 +4,6 @@ import { randomUUID } from "node:crypto";
 import type { RowDataPacket, ResultSetHeader } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 import { pool } from "../../db.js";
-import { assertCanCreateTenantTransaction } from "../../shared/plan-guard.js";
 import { authMiddleware, ownerMiddleware } from "../../distributor.js";
 import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, needsRetailPriceOverride, validRetailOverrideReason, salesQuantityMeetsMoq, validUnitCost, cashSessionExpectedClosing, cashSessionVariance, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage, locationAverageUnitCost, manualJournalAccountAllowed, validOpeningBalanceAmount, validCashLedgerAccount } from "../../validation.js";
 import { todayJakarta, getWarehouseLocationId, stockBalanceAtLocation, refreshProductAverageCost, assertAccountingPeriodOpen, purchaseReturnMigrationStatus, assertCashBalance } from "../shared.js";
@@ -69,7 +68,7 @@ router.post("/api/retail/sales", async (req,res) => {
   const conn=await pool.getConnection();
   try{
     await conn.beginTransaction();
-    await assertCanCreateTenantTransaction(conn,tenantId,saleDate);
+    
     await assertAccountingPeriodOpen(conn,saleDate,tenantId);
     const [cash]=await conn.execute<RowDataPacket[]>(
       `SELECT ca.id,ca.account_type,ca.source_type,COALESCE(mapped.id,fallback.id) ledger_id,COALESCE(mapped.account_code,fallback.account_code) ledger_code FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.tenant_id=ca.tenant_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.tenant_id=ca.tenant_id AND fallback.is_active=1 WHERE ca.id=? AND ca.tenant_id=? AND ca.is_active=1 AND ca.source_type IN ('RETAIL','GENERAL') FOR UPDATE`,[cashAccountId,tenantId]
@@ -160,7 +159,7 @@ router.post('/api/expenses', async (req,res) => {
   const data = parsed.data; const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    await assertCanCreateTenantTransaction(conn,tenantId,data.expense_date);
+    
     await assertAccountingPeriodOpen(conn,data.expense_date,tenantId);
     const [expenseAccount] = await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE tenant_id=? AND account_code='6100' AND is_active=1 LIMIT 1`,[tenantId]);
     const [cashAccount] = await conn.execute<RowDataPacket[]>(`SELECT ca.id,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id,COALESCE(mapped.account_code,fallback.account_code) ledger_code FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.tenant_id=ca.tenant_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.tenant_id=ca.tenant_id AND fallback.is_active=1 WHERE ca.id=COALESCE(?,(SELECT id FROM cash_accounts WHERE tenant_id=? AND account_type=? AND is_active=1 ORDER BY id LIMIT 1)) AND ca.tenant_id=? AND ca.is_active=1 FOR UPDATE`,[data.cash_account_id||null,tenantId,data.payment_method,tenantId]);
