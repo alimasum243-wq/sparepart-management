@@ -1295,22 +1295,17 @@ export function DistributorPortal({
             <div className="item-fields" key={i}>
               <label className="field">
                 Barang *
-                <select
+                <SearchableProductSelect
+                  products={stock}
                   value={it.product_id}
-                  onChange={(e) =>
+                  onChange={(value) =>
                     setReturnItems((a) =>
-                      a.map((x, j) => (j === i ? { ...x, product_id: e.target.value } : x)),
+                      a.map((x, j) => (j === i ? { ...x, product_id: value } : x)),
                     )
                   }
                   required
-                >
-                  <option value="">Pilih barang</option>
-                  {stock.map((p) => (
-                    <option key={p.product_id} value={p.product_id}>
-                      {p.product_name} — stok {Number(p.stock_qty)} {p.unit || "pcs"}
-                    </option>
-                  ))}
-                </select>
+                  emptyLabel="Tidak ada stok yang bisa diretur"
+                />
               </label>
               <label className="field">
                 Qty *
