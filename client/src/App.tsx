@@ -55,7 +55,7 @@ export default function App() {
        active==='COA & Jurnal'?<Accounting token={token}/>:
        active==='Neraca'?<BalanceSheet token={token}/>:
        active==='Laporan'?<ProfitLoss token={token}/>:
-       active==='Review & Setoran Sales'?<ReviewCenter token={token}/>:
+       active==='Review & Setoran Sales'?<ReviewCenter token={token} role={user.role}/>:
        active==='Aging Piutang'?<ReceivablesAging token={token}/>:
        active==='Piutang Retur Pemasok'?<SupplierCredits token={token}/>:
        active==='Klaim Kekurangan'?<ShortageClaims token={token}/>:
