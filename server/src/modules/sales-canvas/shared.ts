@@ -26,6 +26,9 @@ export const rateLimit = (key:string, max:number, windowMs:number) => {
 };
 export const rateKey=(req:Request)=>String(req.ip || req.socket.remoteAddress || 'unknown');
 
+/** Tenant 1 remains the only enabled tenant until all legacy SQL is scoped and tested. */
+export const isTenantEnabled = (tenantId:number):boolean => Number.isSafeInteger(tenantId) && tenantId === 1;
+
 export type Identity = { id:number; tenantId:number; role:string; distributorId:number|null; username:string };
 export type AuthedRequest = Request & { identity?: Identity; sessionId?: string; tenantId?: number };
 export const secret = process.env.AUTH_TOKEN_SECRET || '';
@@ -68,7 +71,7 @@ export const sign = (identity:Identity, sessionId:string) => {
 };
 export const authMiddleware = async (req:AuthedRequest,res:Response,next:NextFunction) => {
   if (req.identity && req.tenantId) {
-    if (req.tenantId !== 1) return res.status(403).json({ok:false,message:'Tenant ini belum diaktifkan. Isolasi data lintas tenant masih dalam tahap validasi.'});
+    if (!isTenantEnabled(req.tenantId)) return res.status(403).json({ok:false,message:'Tenant ini belum diaktifkan. Isolasi data lintas tenant masih dalam tahap validasi.'});
     return next();
   }
   try {
@@ -92,7 +95,7 @@ export const authMiddleware = async (req:AuthedRequest,res:Response,next:NextFun
     // SAFETY GATE: until every SQL path is tenant-scoped and cross-tenant tests pass,
     // this production codebase deliberately serves tenant 1 only. Never expose
     // tenant 2+ data through legacy queries that do not yet include tenant_id.
-    if (tenantId !== 1) return res.status(403).json({ok:false,message:'Tenant ini belum diaktifkan. Isolasi data lintas tenant masih dalam tahap validasi.'});
+    if (!isTenantEnabled(tenantId)) return res.status(403).json({ok:false,message:'Tenant ini belum diaktifkan. Isolasi data lintas tenant masih dalam tahap validasi.'});
     const [tenants]=await pool.execute<RowDataPacket[]>(`SELECT id FROM tenants WHERE id=? AND status='ACTIVE' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1`,[tenantId]);
     if(!tenants.length) return res.status(403).json({ok:false,message:'Tenant tidak aktif atau masa paket telah berakhir.'});
     const [sessions]=await pool.execute<RowDataPacket[]>(`SELECT session_id FROM auth_sessions WHERE session_id=? AND user_id=? AND tenant_id=? AND revoked_at IS NULL AND expires_at>CURRENT_TIMESTAMP LIMIT 1`,[sessionId,userId,tenantId]);
