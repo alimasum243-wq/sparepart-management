@@ -17,7 +17,7 @@ router.get("/api/returns/options",async (req,res)=>{
     (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='purchase_returns' AND COLUMN_NAME IN ('payable_offset_amount','supplier_credit_amount')) purchase_return_columns,
     (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('purchase_returns','supplier_credit_notes','supplier_credit_settlements')) required_tables,
     (SELECT COUNT(*) FROM accounts WHERE tenant_id=? AND account_code='1210' AND account_type='ASSET' AND is_active=1) supplier_credit_account
-  `,[tenantId]);
+  `,[tenantId,tenantId]);
   const migration=purchaseReturnMigrationStatus(migrationState[0]);
   const [purchases]=await pool.query<RowDataPacket[]>(`
    SELECT p.id,p.purchase_code,p.purchase_date,p.supplier_id,s.supplier_name,
