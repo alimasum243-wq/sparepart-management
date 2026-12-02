@@ -64,6 +64,24 @@ try {
   });
 
   const schema = await readFile(path.join(root, "database/schema_current.sql"), "utf8");
+  const operationsSource = await readFile(
+    path.join(root, "server/src/modules/sales-canvas/routes/operations.ts"),
+    "utf8",
+  );
+  const returnApprovalQuery = operationsSource.match(
+    /const \\[ledger\\]=await conn\\.execute<RowDataPacket\\[\\] >?\\(\\`([\\s\\S]*?)\\`,\\[([\\s\\S]*?)\\]\\);if\\(!consignmentReturnQtyWithinAvailable/s,
+  );
+  assert.ok(returnApprovalQuery, "Consignment return approval stock query must remain testable.");
+  assert.match(
+    returnApprovalQuery[1],
+    /JOIN distributor_sales_reports r ON r\\.id=i\\.report_id AND r\\.tenant_id=i\\.tenant_id WHERE r\\.tenant_id=\\?/,
+    "Pending sales used for return approval must be tenant-scoped.",
+  );
+  assert.equal(
+    (returnApprovalQuery[1].match(/\\?/g) || []).length,
+    returnApprovalQuery[2].split(",").length,
+    "Consignment return approval SQL placeholders must match its parameter list.",
+  );
   await connection.query("SET FOREIGN_KEY_CHECKS=0");
   for (const table of orderedSchemaStatements(schema)) {
     await connection.query(table.sql);
