@@ -258,7 +258,7 @@ router.post("/api/purchases", async (req, res) => {
       );
     }
 
-    await connection.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'POST','PURCHASE',?,?)`,[(req as any).identity?.id||null,purchaseId,`Pembelian ${purchaseCode}; total ${subtotal}; metode ${data.payment_method}`]);
+    await connection.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?,'POST','PURCHASE',?,?)`,[tenantId,(req as any).identity?.id||null,purchaseId,`Pembelian ${purchaseCode}; total ${subtotal}; metode ${data.payment_method}`]);
   await connection.commit();
 
     return res.status(201).json({
