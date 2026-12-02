@@ -132,16 +132,16 @@ ALTER TABLE channel_cost_allocations ADD INDEX IF NOT EXISTS idx_channel_cost_al
 -- Replace the known single-column business-code unique keys with per-tenant keys.
 -- DROP IF EXISTS makes this section re-runnable; confirm actual legacy index names
 -- against SHOW INDEX before execution in any environment.
-ALTER TABLE products DROP INDEX IF EXISTS sku;
 ALTER TABLE products ADD UNIQUE INDEX IF NOT EXISTS uq_products_tenant_sku (tenant_id, sku);
-ALTER TABLE suppliers DROP INDEX IF EXISTS supplier_code;
+ALTER TABLE products DROP INDEX IF EXISTS sku;
 ALTER TABLE suppliers ADD UNIQUE INDEX IF NOT EXISTS uq_suppliers_tenant_code (tenant_id, supplier_code);
-ALTER TABLE distributors DROP INDEX IF EXISTS distributor_code;
+ALTER TABLE suppliers DROP INDEX IF EXISTS supplier_code;
 ALTER TABLE distributors ADD UNIQUE INDEX IF NOT EXISTS uq_distributors_tenant_code (tenant_id, distributor_code);
-ALTER TABLE accounts DROP INDEX IF EXISTS uq_accounts_code;
+ALTER TABLE distributors DROP INDEX IF EXISTS distributor_code;
 ALTER TABLE accounts ADD UNIQUE INDEX IF NOT EXISTS uq_accounts_tenant_code (tenant_id, account_code);
-ALTER TABLE cash_accounts DROP INDEX IF EXISTS uq_cash_account_code;
+ALTER TABLE accounts DROP INDEX IF EXISTS uq_accounts_code;
 ALTER TABLE cash_accounts ADD UNIQUE INDEX IF NOT EXISTS uq_cash_accounts_tenant_code (tenant_id, account_code);
+ALTER TABLE cash_accounts DROP INDEX IF EXISTS uq_cash_account_code;
 
 -- inventory_adjustments is created above because it is absent from the production snapshot.
 -- Child tables must be populated and written with the authenticated tenant_id
