@@ -4,6 +4,28 @@
 -- Existing rows remain Tenant #1 through DEFAULT 1. No data is moved or deleted.
 
 -- Master & inventory
+CREATE TABLE IF NOT EXISTS inventory_adjustments (
+  id BIGINT NOT NULL AUTO_INCREMENT,
+  tenant_id BIGINT NOT NULL DEFAULT 1,
+  adjustment_code VARCHAR(60) NOT NULL,
+  adjustment_type VARCHAR(20) NOT NULL,
+  adjustment_date DATE NOT NULL,
+  location_id BIGINT NOT NULL,
+  damaged_location_id BIGINT NULL,
+  reason VARCHAR(1000) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'DRAFT',
+  created_by_user_id BIGINT NULL,
+  approved_by_user_id BIGINT NULL,
+  posted_at TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_inventory_adjustment_tenant_code (tenant_id, adjustment_code),
+  KEY idx_inventory_adjustment_tenant_date (tenant_id, adjustment_date, status),
+  KEY idx_inventory_adjustment_tenant_location (tenant_id, location_id)
+) ENGINE=InnoDB;
+ALTER TABLE inventory_adjustments ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE inventory_adjustments ADD INDEX IF NOT EXISTS idx_inventory_adjustments_tenant_id (tenant_id);
+ALTER TABLE inventory_adjustments DROP INDEX IF EXISTS uq_inventory_adjustment_code;
 ALTER TABLE inventory_adjustment_items ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
@@ -83,9 +105,7 @@ ALTER TABLE accounts ADD UNIQUE INDEX IF NOT EXISTS uq_accounts_tenant_code (ten
 ALTER TABLE cash_accounts DROP INDEX IF EXISTS uq_cash_account_code;
 ALTER TABLE cash_accounts ADD UNIQUE INDEX IF NOT EXISTS uq_cash_accounts_tenant_code (tenant_id, account_code);
 
--- IMPORTANT:
--- inventory_adjustments is referenced by the current API but is absent from the supplied
--- production schema snapshot. Verify its live definition before adding tenant_id there.
+-- inventory_adjustments is created above because it is absent from the production snapshot.
 -- Child tables must be populated and written with the authenticated tenant_id
 -- in the same transaction as their parent. This migration intentionally does
 -- not create cross-tenant foreign keys or rewrite historical identifiers.
