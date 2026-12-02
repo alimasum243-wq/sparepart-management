@@ -4,7 +4,6 @@ import { randomUUID } from "node:crypto";
 import type { RowDataPacket, ResultSetHeader } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 import { pool } from "../../db.js";
-import { assertCanCreateTenantTransaction } from "../../shared/plan-guard.js";
 import { authMiddleware, ownerMiddleware } from "../../distributor.js";
 import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, needsRetailPriceOverride, validRetailOverrideReason, salesQuantityMeetsMoq, validUnitCost, cashSessionExpectedClosing, cashSessionVariance, validCashSessionCount, validCashSessionCancelReason, validTransactionHistoryPagination, validCashAccountSource, safeOperationalMessage, locationAverageUnitCost, manualJournalAccountAllowed, validOpeningBalanceAmount, validCashLedgerAccount } from "../../validation.js";
 import { todayJakarta, getWarehouseLocationId, stockBalanceAtLocation, refreshProductAverageCost, assertAccountingPeriodOpen, purchaseReturnMigrationStatus, assertCashBalance } from "../shared.js";
@@ -26,7 +25,7 @@ router.post("/api/supplier-credits/:id/settle",async(req,res)=>{
  if(!Number.isInteger(id)||id<=0||!isDateOnly(date)||type!=='REFUND'||!Number.isFinite(amount)||amount<=0||amount>1000000000000||!hasAtMost2Decimals(amount)||!Number.isInteger(cashId)||cashId<=0)return res.status(400).json({ok:false,message:'Tanggal, nominal, dan akun kas/bank penerima refund wajib valid.'});
  const conn=await pool.getConnection();
  try{
-  await conn.beginTransaction();await assertCanCreateTenantTransaction(conn,tenantId,date);await assertAccountingPeriodOpen(conn,date,tenantId);
+  await conn.beginTransaction();await assertAccountingPeriodOpen(conn,date,tenantId);
   const [notes]=await conn.execute<RowDataPacket[]>(`SELECT * FROM supplier_credit_notes WHERE id=? AND tenant_id=? AND status='OPEN' FOR UPDATE`,[id,tenantId]);
   if(!notes.length)throw new Error('Kredit pemasok tidak ditemukan atau sudah lunas.');
   const note=notes[0],remaining=Math.round(Number(note.remaining_amount)*100)/100;
