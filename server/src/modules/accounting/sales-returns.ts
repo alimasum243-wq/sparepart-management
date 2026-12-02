@@ -157,30 +157,30 @@ router.get("/api/transactions/history",async(req,res)=>{
 });
 
 router.get("/api/reports/operational",async(req,res)=>{
- const from=String(req.query.from||"2000-01-01"),to=String(req.query.to||"2099-12-31");
+ const tenantId=(req as any).identity!.tenantId,from=String(req.query.from||"2000-01-01"),to=String(req.query.to||"2099-12-31");
  if(!isDateOnly(from)||!isDateOnly(to)||from>to)return res.status(400).json({ok:false,message:"Rentang tanggal laporan tidak valid."});
  try{
   const [rows]=await pool.query<RowDataPacket[]>(`
    SELECT transaction_type,COUNT(*) transaction_count,COALESCE(SUM(amount),0) total_amount FROM (
-    SELECT 'PEMBELIAN' transaction_type,grand_total amount,purchase_date transaction_date FROM purchases WHERE status='POSTED'
-    UNION ALL SELECT 'PENJUALAN RETAIL',total,sale_date FROM retail_sales WHERE status='POSTED'
-    UNION ALL SELECT 'RETUR PEMBELIAN',-total,return_date FROM purchase_returns WHERE status='POSTED'
-    UNION ALL SELECT 'RETUR PENJUALAN',-refund_total,return_date FROM retail_sale_returns WHERE status='POSTED'
-    UNION ALL SELECT 'PEMBAYARAN PEMASOK',amount,payment_date FROM supplier_payments
-    UNION ALL SELECT 'PENGELUARAN',amount,expense_date FROM expenses
-    UNION ALL SELECT 'PENJUALAN DISTRIBUTOR',SUM(i.line_total),r.report_date FROM distributor_sales_reports r JOIN distributor_sales_report_items i ON i.report_id=r.id WHERE r.status='APPROVED' GROUP BY r.id,r.report_date
-    UNION ALL SELECT 'PEMBAYARAN DISTRIBUTOR',amount,payment_date FROM distributor_payment_submissions WHERE status='VERIFIED'
-    UNION ALL SELECT 'RETUR PENJUALAN DISTRIBUTOR',-total,return_date FROM distributor_sales_returns WHERE status='POSTED'
+    SELECT 'PEMBELIAN' transaction_type,grand_total amount,purchase_date transaction_date FROM purchases WHERE tenant_id=? AND status='POSTED'
+    UNION ALL SELECT 'PENJUALAN RETAIL',total,sale_date FROM retail_sales WHERE tenant_id=? AND status='POSTED'
+    UNION ALL SELECT 'RETUR PEMBELIAN',-total,return_date FROM purchase_returns WHERE tenant_id=? AND status='POSTED'
+    UNION ALL SELECT 'RETUR PENJUALAN',-refund_total,return_date FROM retail_sale_returns WHERE tenant_id=? AND status='POSTED'
+    UNION ALL SELECT 'PEMBAYARAN PEMASOK',amount,payment_date FROM supplier_payments WHERE tenant_id=?
+    UNION ALL SELECT 'PENGELUARAN',amount,expense_date FROM expenses WHERE tenant_id=?
+    UNION ALL SELECT 'PENJUALAN DISTRIBUTOR',SUM(i.line_total),r.report_date FROM distributor_sales_reports r JOIN distributor_sales_report_items i ON i.report_id=r.id AND i.tenant_id=r.tenant_id WHERE r.tenant_id=? AND r.status='APPROVED' GROUP BY r.id,r.report_date
+    UNION ALL SELECT 'PEMBAYARAN DISTRIBUTOR',amount,payment_date FROM distributor_payment_submissions WHERE tenant_id=? AND status='VERIFIED'
+    UNION ALL SELECT 'RETUR PENJUALAN DISTRIBUTOR',-total,return_date FROM distributor_sales_returns WHERE tenant_id=? AND status='POSTED'
    ) tx WHERE transaction_date BETWEEN ? AND ? GROUP BY transaction_type ORDER BY transaction_type
-  `,[from,to]);
+  `,[tenantId,tenantId,tenantId,tenantId,tenantId,tenantId,tenantId,tenantId,tenantId,from,to]);
   const [journal]=await pool.query<RowDataPacket[]>(`
    SELECT a.account_code,a.account_name,
     SUM(jl.debit) debit_total,SUM(jl.credit) credit_total,
     SUM(jl.debit-jl.credit) net_debit
    FROM journal_lines jl JOIN journal_entries je ON je.id=jl.journal_entry_id JOIN accounts a ON a.id=jl.account_id
-   WHERE je.status='POSTED' AND je.journal_date BETWEEN ? AND ?
+   WHERE je.tenant_id=? AND jl.tenant_id=je.tenant_id AND a.tenant_id=je.tenant_id AND je.status='POSTED' AND je.journal_date BETWEEN ? AND ?
    GROUP BY a.account_code,a.account_name ORDER BY a.account_code
-  `,[from,to]);
+  `,[tenantId,from,to]);
   res.json({ok:true,from,to,transactions:rows,ledger:journal});
  }catch(error){console.error("Gagal membuat laporan operasional:",error);res.status(500).json({ok:false,message:"Gagal membuat laporan operasional."});}
 });
