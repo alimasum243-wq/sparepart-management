@@ -74,7 +74,7 @@ try {
   );
   assert.match(
     authSource,
-    /AND \\(\\?='' OR t\\.tenant_code=\\?\\)/,
+    /AND \(\?='' OR t\.tenant_code=\?\)/,
     "Login must use tenant code to disambiguate shared identifiers.",
   );
   const returnApprovalQuery = operationsSource.match(
