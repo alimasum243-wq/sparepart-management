@@ -68,6 +68,15 @@ try {
     path.join(root, "server/src/modules/sales-canvas/routes/operations.ts"),
     "utf8",
   );
+  const authSource = await readFile(
+    path.join(root, "server/src/modules/auth/router.ts"),
+    "utf8",
+  );
+  assert.match(
+    authSource,
+    /AND \\(\\?='' OR t\\.tenant_code=\\?\\)/,
+    "Login must use tenant code to disambiguate shared identifiers.",
+  );
   const returnApprovalQuery = operationsSource.match(
     /const \[ledger\]=await conn\.execute<RowDataPacket\[\]>\(\`([\s\S]*?)\`,\[([\s\S]*?)\]\);if\(!consignmentReturnQtyWithinAvailable/s,
   );
