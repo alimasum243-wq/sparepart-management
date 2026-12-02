@@ -8,7 +8,7 @@ import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, netChannelA
 import { createHash, randomBytes } from 'node:crypto';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
-const { todayJakarta, authRate, rateLimit, rateKey, secret, AUTH_COOKIE, authCookieOptions, setAuthCookie, clearAuthCookie, readCookie, refreshProductAverageCost, dateOnly, hashPassword, verifyPassword, sign, code, assertAccountingPeriodOpen, accountId, journal } = shared;
+const { todayJakarta, authRate, rateLimit, rateKey, secret, AUTH_COOKIE, authCookieOptions, setAuthCookie, clearAuthCookie, readCookie, dateOnly, hashPassword, verifyPassword, sign, code, assertAccountingPeriodOpen, accountId, journal } = shared;
 
 const router = Router();
 
