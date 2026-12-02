@@ -1,4 +1,5 @@
 name: CI
+# Integration checks include an isolated TiDB migration compatibility run.
 
 on:
   pull_request:
