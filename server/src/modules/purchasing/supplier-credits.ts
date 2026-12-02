@@ -41,7 +41,7 @@ router.post("/api/supplier-credits/:id/settle",async(req,res)=>{
   const [ins]=await conn.execute<ResultSetHeader>(`INSERT INTO supplier_credit_settlements (tenant_id,settlement_code,credit_note_id,supplier_id,settlement_type,purchase_id,cash_account_id,settlement_date,amount,status,created_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,'POSTED',?)`,[tenantId,settlementCode,id,note.supplier_id,'REFUND',null,cashId,date,amount,(req as any).identity?.id||null]);
   const journalCode=`JRN-${settlementCode}`;
   const [j]=await conn.execute<ResultSetHeader>(`INSERT INTO journal_entries (tenant_id,journal_code,journal_date,source_type,source_id,description,status,created_by_user_id) VALUES (?,?,?, 'SUPPLIER_CREDIT_SETTLEMENT', ?, ?, 'POSTED', ?)`,[tenantId,journalCode,date,ins.insertId,description,(req as any).identity?.id||null]);
-  await conn.execute(`INSERT INTO journal_lines (tenant_id,journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,?,0,?),(?,?,?,0,?,?)`,[tenantId,j.insertId,debitAccount,amount,description,j.insertId,Number(creditAccount[0].id),amount,'Pengurangan piutang retur pemasok']);
+  await conn.execute(`INSERT INTO journal_lines (tenant_id,journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,?,0,?),(?,?,?,0,?,?)`,[tenantId,j.insertId,debitAccount,amount,description,tenantId,j.insertId,Number(creditAccount[0].id),amount,'Pengurangan piutang retur pemasok']);
   const next=Math.round((remaining-amount)*100)/100;
   await conn.execute(`UPDATE supplier_credit_notes SET remaining_amount=?,status=? WHERE id=? AND tenant_id=?`,[next,next<=0.009?'SETTLED':'OPEN',id,tenantId]);
   await conn.execute(`UPDATE supplier_credit_settlements SET journal_entry_id=? WHERE id=? AND tenant_id=?`,[j.insertId,ins.insertId,tenantId]);
