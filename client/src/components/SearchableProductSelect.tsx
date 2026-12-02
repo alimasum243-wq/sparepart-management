@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 
 type ProductOption = {
   id?: string | number;
@@ -28,6 +28,7 @@ export default function SearchableProductSelect({
   disabled = false,
   emptyLabel = "Produk tidak ditemukan",
 }: Props) {
+  const listId = useId();
   const selected = products.find((product) => String(product.id ?? product.product_id) === value);
   const selectedLabel = selected
     ? `${selected.sku ? `${selected.sku} · ` : ""}${selected.product_name}`
@@ -36,8 +37,8 @@ export default function SearchableProductSelect({
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    setQuery(selectedLabel);
-  }, [selectedLabel]);
+    if (!open) setQuery(selectedLabel);
+  }, [selectedLabel, open]);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLocaleLowerCase("id-ID");
@@ -63,7 +64,7 @@ export default function SearchableProductSelect({
         aria-label="Cari produk berdasarkan nama atau SKU"
         aria-autocomplete="list"
         aria-expanded={open}
-        aria-controls="product-search-options"
+        aria-controls={listId}
         value={query}
         placeholder={placeholder}
         required={required && !value}
@@ -75,6 +76,9 @@ export default function SearchableProductSelect({
           setOpen(true);
           if (value) onChange("");
         }}
+        onInvalid={(event) => {
+          if (required && !value) event.currentTarget.setCustomValidity("Pilih produk dari hasil pencarian.");
+        }}
         onBlur={() => window.setTimeout(() => setOpen(false), 140)}
         onKeyDown={(event) => {
           if (event.key === "Escape") setOpen(false);
@@ -85,7 +89,7 @@ export default function SearchableProductSelect({
         }}
       />
       {open && !disabled && (
-        <div className="searchable-options" id="product-search-options" role="listbox">
+        <div className="searchable-options" id={listId} role="listbox">
           {filtered.length ? filtered.map((product) => (
             <button
               type="button"
