@@ -150,24 +150,60 @@ try {
     "A duplicate username inside one tenant must be rejected.",
   );
 
-  const [productIndexes] = await connection.execute(
-    "SELECT INDEX_NAME, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS indexed_columns FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='products' GROUP BY INDEX_NAME",
+  const [uniqueIndexes] = await connection.execute(
+    "SELECT TABLE_NAME, INDEX_NAME, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS indexed_columns FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND NON_UNIQUE=0 GROUP BY TABLE_NAME, INDEX_NAME",
   );
-  const compositeSku = productIndexes.find((row) =>
-    row.INDEX_NAME === "uq_products_tenant_sku" &&
-    row.indexed_columns === "tenant_id,sku",
-  );
-  assert.ok(compositeSku, "Tenant-scoped product SKU unique index is missing.");
-  assert.ok(!productIndexes.some((row) => row.INDEX_NAME === "sku"), "Legacy global SKU unique index remains.");
+  const expectedTenantIndexes = [
+    ["products", "uq_products_tenant_sku", "tenant_id,sku"],
+    ["stock_locations", "uq_stock_locations_tenant_code", "tenant_id,location_code"],
+    ["suppliers", "uq_suppliers_tenant_code", "tenant_id,supplier_code"],
+    ["distributors", "uq_distributors_tenant_code", "tenant_id,distributor_code"],
+    ["accounts", "uq_accounts_tenant_code", "tenant_id,account_code"],
+    ["cash_accounts", "uq_cash_accounts_tenant_code", "tenant_id,account_code"],
+    ["purchases", "uq_purchases_tenant_code", "tenant_id,purchase_code"],
+    ["retail_sales", "uq_retail_sales_tenant_code", "tenant_id,sale_code"],
+    ["journal_entries", "uq_journal_entries_tenant_code", "tenant_id,journal_code"],
+    ["expenses", "uq_expenses_tenant_code", "tenant_id,expense_code"],
+    ["stock_movements", "uq_stock_movements_tenant_code", "tenant_id,movement_code"],
+    ["consignment_deliveries", "uq_consignment_deliveries_tenant_code", "tenant_id,delivery_code"],
+    ["distributor_sales_reports", "uq_distributor_sales_reports_tenant_code", "tenant_id,report_code"],
+    ["inventory_adjustments", "uq_inventory_adjustment_tenant_code", "tenant_id,adjustment_code"],
+    ["users", "uq_users_tenant_username", "tenant_id,username"],
+  ];
+  for (const [table, index, columns] of expectedTenantIndexes) {
+    assert.ok(
+      uniqueIndexes.some((row) =>
+        row.TABLE_NAME === table &&
+        row.INDEX_NAME === index &&
+        row.indexed_columns === columns,
+      ),
+      `Tenant-scoped unique index ${table}.${index} (${columns}) is missing.`,
+    );
+  }
 
-  const [userIndexes] = await connection.execute(
-    "SELECT INDEX_NAME, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS indexed_columns FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='users' GROUP BY INDEX_NAME",
-  );
-  assert.ok(userIndexes.some((row) =>
-    row.INDEX_NAME === "uq_users_tenant_username" &&
-    row.indexed_columns === "tenant_id,username",
-  ), "Tenant-scoped username unique index is missing.");
-  assert.ok(!userIndexes.some((row) => row.INDEX_NAME === "uq_users_username"), "Legacy global username unique index remains.");
+  const legacyGlobalIndexes = [
+    ["products", "sku"],
+    ["stock_locations", "location_code"],
+    ["suppliers", "supplier_code"],
+    ["distributors", "distributor_code"],
+    ["accounts", "uq_accounts_code"],
+    ["cash_accounts", "uq_cash_account_code"],
+    ["purchases", "purchase_code"],
+    ["retail_sales", "uq_retail_sale_code"],
+    ["journal_entries", "uq_journal_code"],
+    ["expenses", "expense_code"],
+    ["stock_movements", "movement_code"],
+    ["consignment_deliveries", "uq_consignment_delivery_code"],
+    ["distributor_sales_reports", "uq_distributor_report_code"],
+    ["inventory_adjustments", "uq_inventory_adjustment_code"],
+    ["users", "uq_users_username"],
+  ];
+  for (const [table, index] of legacyGlobalIndexes) {
+    assert.ok(
+      !uniqueIndexes.some((row) => row.TABLE_NAME === table && row.INDEX_NAME === index),
+      `Legacy global unique index ${table}.${index} remains.`,
+    );
+  }
 
   const [settings] = await connection.execute(
     "SELECT COUNT(*) AS found FROM tenant_audit_rule_settings WHERE tenant_id=1",
@@ -176,7 +212,7 @@ try {
 
   console.log("PASS: 48 Phase 2 tables have tenant_id.");
   console.log("PASS: identical product SKU and username can exist across tenants, but not within one tenant.");
-  console.log("PASS: legacy global unique indexes were replaced by tenant-scoped unique indexes.");
+  console.log("PASS: all 15 tenant-scoped business-code and username unique indexes exist; legacy global indexes are absent.");
   console.log("PASS: tenant audit settings were provisioned for the existing tenant.");
 } finally {
   if (connection) await connection.end();
