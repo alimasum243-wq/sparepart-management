@@ -17,7 +17,37 @@ Dokumen ini untuk review dan eksekusi manual terkontrol. Tidak ada migrasi yang 
 
 ## Pemeriksaan sebelum Migration 031
 
-Pastikan tabel dan baseline saat ini:
+### Bersihkan placeholder ledger hanya setelah memeriksa isinya
+
+Jangan langsung menghapus baris hanya berdasarkan asumsi. Periksa dulu:
+```sql
+SELECT version, checksum, applied_at, applied_by, notes
+FROM schema_migrations
+WHERE checksum = 'BASELINE_MANUAL'
+   OR version = '002_distributor_accounting_foundation.sql'
+ORDER BY version;
+```
+
+Baris dengan `checksum='BASELINE_MANUAL'` bukan checksum file yang dapat diverifikasi. Setelah dipastikan bahwa baris tersebut memang placeholder dan bukan bukti migrasi yang perlu dipertahankan, hapus placeholder:
+```sql
+DELETE FROM schema_migrations
+WHERE checksum = 'BASELINE_MANUAL';
+```
+
+Jika `002_distributor_accounting_foundation.sql` masih tersisa dengan checksum selain `BASELINE_MANUAL`, jangan hapus otomatis. File tersebut berada di arsip `database/migrations`, bukan jalur resmi `server/migrations`; cocokkan efek SQL-nya dengan skema aktual dan rekonsiliasikan sebagai catatan arsip terpisah. Tujuannya agar tidak meninggalkan entri ORPHANED, tetapi juga tidak menghapus histori yang belum dipahami.
+
+Setelah itu, baseline ulang **hanya file resmi 001–030 yang efeknya sudah dipastikan ada di database**, menggunakan checksum asli yang dihitung runner:
+```bash
+npm run db:migrate --prefix server -- baseline --files=<daftar-nama-file-resmi-001-sampai-030> --confirm-existing-schema --confirm-008-reconciled
+```
+Ganti placeholder daftar file dengan nama file persis dari `server/migrations`; sertakan kedua file bernomor sama bila memang keduanya ada dan sudah diverifikasi. Jangan menebak nama atau memasukkan file arsip `database/migrations`.
+
+Pastikan hasilnya tidak menyisakan `CHECKSUM_MISMATCH` atau `ORPHANED` untuk file resmi. Baseline hanya mencatat checksum; perintah ini **tidak menjalankan SQL**. Flag `--confirm-008-reconciled` hanya boleh dipakai setelah efek Migration 008 benar-benar direkonsiliasi.
+
+### Pastikan semua tabel target tersedia
+
+Query pemeriksaan harus mencakup seluruh tabel yang disentuh 031, tabel sumber 032, dan tabel induk tenant. Migration 031 membuat `inventory_adjustments` bila belum ada, tetapi tidak membuat `inventory_adjustment_items`; tabel anak itu wajib sudah tersedia. Tambahkan pula `tenants` ke daftar preflight karena 032 menggunakannya.
+
 ```sql
 SHOW CREATE TABLE schema_migrations;
 SELECT version, checksum, applied_at, applied_by, notes
@@ -58,7 +88,7 @@ ORDER BY TABLE_NAME;
 
 Pastikan tenant lama tetap memiliki ID 1:
 ```sql
-SELECT id, tenant_key, name, status FROM tenants ORDER BY id;
+SELECT id, tenant_code, business_name, plan_tier, status FROM tenants ORDER BY id;
 SELECT tenant_id, COUNT(*) AS user_count FROM users GROUP BY tenant_id;
 SELECT tenant_id, COUNT(*) AS product_count FROM products GROUP BY tenant_id;
 ```
