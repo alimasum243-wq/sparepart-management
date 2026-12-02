@@ -470,6 +470,28 @@ CREATE TABLE `expenses` (
   UNIQUE KEY `expense_code` (`expense_code`)
 ) ENGINE=InnoDB;
 
+-- Target schema introduced by migration 031. This table was absent from the
+-- 2026-12-02 production INFORMATION_SCHEMA snapshot; do not treat it as pre-existing.
+CREATE TABLE `inventory_adjustments` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `tenant_id` bigint NOT NULL DEFAULT 1,
+  `adjustment_code` varchar(60) NOT NULL,
+  `adjustment_type` varchar(20) NOT NULL,
+  `adjustment_date` date NOT NULL,
+  `location_id` bigint NOT NULL,
+  `damaged_location_id` bigint NULL,
+  `reason` varchar(1000) NOT NULL,
+  `status` varchar(20) NOT NULL DEFAULT 'DRAFT',
+  `created_by_user_id` bigint NULL,
+  `approved_by_user_id` bigint NULL,
+  `posted_at` timestamp NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_inventory_adjustment_tenant_code` (`tenant_id`,`adjustment_code`),
+  KEY `idx_inventory_adjustment_tenant_date` (`tenant_id`,`adjustment_date`,`status`),
+  KEY `idx_inventory_adjustment_tenant_location` (`tenant_id`,`location_id`)
+) ENGINE=InnoDB;
+
 CREATE TABLE `inventory_adjustment_items` (
   `id` bigint NOT NULL,
   `adjustment_id` bigint NOT NULL,
