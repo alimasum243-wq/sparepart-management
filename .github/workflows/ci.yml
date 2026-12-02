@@ -37,5 +37,4 @@ jobs:
         run: npm ci --prefix client
       - name: Run fast verification suite
         run: npm run verify:fast
-        run: npm run build:artifacts
 
