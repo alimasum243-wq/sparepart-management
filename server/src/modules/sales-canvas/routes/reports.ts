@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import * as shared from '../shared.js';
+import { refreshProductAverageCost } from '../../shared.js';
 import type { AuthedRequest, Identity } from '../shared.js';
 import { authMiddleware, ownerMiddleware, distributor } from '../../../middleware/auth.js';
 import { pool } from '../../../db.js';
@@ -8,7 +9,7 @@ import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, netChannelA
 import { createHash, randomBytes } from 'node:crypto';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
-const { todayJakarta, authRate, rateLimit, rateKey, secret, AUTH_COOKIE, authCookieOptions, setAuthCookie, clearAuthCookie, readCookie, refreshProductAverageCost, dateOnly, hashPassword, verifyPassword, sign, code, assertAccountingPeriodOpen, accountId, journal } = shared;
+const { todayJakarta, authRate, rateLimit, rateKey, secret, AUTH_COOKIE, authCookieOptions, setAuthCookie, clearAuthCookie, readCookie, dateOnly, hashPassword, verifyPassword, sign, code, assertAccountingPeriodOpen, accountId, journal } = shared;
 
 const router = Router();
 
@@ -136,7 +137,7 @@ router.post('/admin/sales-reports/:id/approve',authMiddleware,ownerMiddleware,as
    const sales=money2(items.reduce((s,i)=>s+Number(i.line_total),0)),cost=money2(items.reduce((s,i)=>s+Number(i.cost_total),0));if(sales<=0)throw new Error('Total penjualan laporan harus lebih besar dari nol.');const ar=await accountId(conn,'1200'),revenue=await accountId(conn,'4100'),cogs=await accountId(conn,'5100'),inventory=await accountId(conn,'1300');
   const jid=await journal(conn,dateOnly(report.report_date),'DISTRIBUTOR_SALE',id,`Penjualan distributor ${report.distributor_id} - ${report.report_code}`,[{account:ar,debit:sales,credit:0,description:'Piutang distributor'},{account:revenue,debit:0,credit:sales,description:'Penjualan distributor'},{account:cogs,debit:cost,credit:0,description:'HPP barang terjual'},{account:inventory,debit:0,credit:cost,description:'Pengurangan persediaan konsinyasi'}],req.identity!.id);
   for(const item of items)await conn.execute(`INSERT INTO stock_movements (movement_code,product_id,from_location_id,to_location_id,movement_type,quantity,unit_cost,reference_type,reference_id,note,created_by_user_id) VALUES (?,?,?,NULL,'CONSIGNMENT_SALE',?,?,'SALES_REPORT',?,?,?)`,[`${report.report_code}-${item.product_id}`,item.product_id,Number(loc[0].id),Number(item.quantity_sold),Number(item.unit_cost_snapshot),id,'Penjualan terverifikasi',req.identity!.id]);
-  for(const productId of new Set(items.map((item:any)=>Number(item.product_id))))await refreshProductAverageCost(conn,productId);
+  for(const productId of new Set(items.map((item:any)=>Number(item.product_id))))await refreshProductAverageCost(conn,req.identity!.tenantId,productId);
   const defaultDue=new Date(`${dateOnly(report.report_date)}T00:00:00Z`);defaultDue.setUTCDate(defaultDue.getUTCDate()+1);const dueDate=dueInput?String(dueInput):defaultDue.toISOString().slice(0,10);const invoiceCode=`INV-${report.report_code}`;await conn.execute(`UPDATE distributor_sales_reports SET status='APPROVED',invoice_code=?,due_date=?,reviewed_by_user_id=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?`,[invoiceCode,dueDate,req.identity!.id,id]);await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'APPROVE','DISTRIBUTOR_SALES_REPORT',?,?)`,[req.identity!.id,id,`Laporan disetujui; jurnal ${jid}`]);await conn.commit();return res.json({ok:true,message:'Laporan disetujui, stok titipan berkurang dan jurnal penjualan/HPP terbentuk.',journal_id:jid});
  }catch(e){await conn.rollback();return res.status(400).json({ok:false,message:safeOperationalMessage(e,'Gagal menyetujui laporan.')});}finally{conn.release();}
 });
