@@ -88,3 +88,12 @@ test("factory purchase returns always create supplier receivable 1210, never off
   assert.match(source, /Piutang Retur Pemasok 1210/);
   assert.doesNotMatch(source, /supplierReturnAllocation|payableOffset=money2\(/);
 });
+
+test("opening balance offset to equity 3900 is stored on the credit side", () => {
+  const source = readFileSync("src/modules/accounting/cash.ts", "utf8");
+  const equityInsert = source.slice(source.lastIndexOf("INSERT INTO opening_balances"));
+  assert.match(
+    equityInsert,
+    /account_id,balance_date,debit,credit,notes,batch_id,journal_entry_id,created_by_user_id\) VALUES \(\?,\?,\?,0,\?,\?,\?,\?,\?\)/,
+  );
+});
