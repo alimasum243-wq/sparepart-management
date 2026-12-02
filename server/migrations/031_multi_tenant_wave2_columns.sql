@@ -104,6 +104,9 @@ ALTER TABLE opening_balances ADD INDEX IF NOT EXISTS idx_opening_balances_tenant
 ALTER TABLE product_price_history ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE product_price_history ADD INDEX IF NOT EXISTS idx_product_price_history_tenant_id (tenant_id);
 
+ALTER TABLE products ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE products ADD INDEX IF NOT EXISTS idx_products_tenant_id (tenant_id);
+
 ALTER TABLE purchase_items ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE purchase_items ADD INDEX IF NOT EXISTS idx_purchase_items_tenant_id (tenant_id);
 
