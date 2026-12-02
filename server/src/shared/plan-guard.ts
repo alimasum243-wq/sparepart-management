@@ -23,6 +23,42 @@ export async function assertCanCreateUser(conn: PoolConnection, tenantId: number
   assertUserQuota(plan, Number(rows[0]?.active_users || 0));
 }
 
+
+/**
+ * Locks the tenant row and counts business transaction headers in the
+ * transaction's calendar month. Call inside the same DB transaction before
+ * inserting the new header; the tenant lock serializes concurrent creates.
+ */
+export async function assertCanCreateTenantTransaction(
+  conn: PoolConnection,
+  tenantId: number,
+  transactionDate: string
+): Promise<void> {
+  const plan = await loadActivePlan(conn, tenantId);
+  const monthStart = `${transactionDate.slice(0, 7)}-01`;
+  const [rows] = await conn.execute<RowDataPacket[]>(`
+    SELECT COUNT(*) AS transaction_count FROM (
+      SELECT id FROM purchases WHERE tenant_id=? AND purchase_date>=? AND purchase_date<DATE_ADD(?,INTERVAL 1 MONTH)
+      UNION ALL SELECT id FROM purchase_returns WHERE tenant_id=? AND return_date>=? AND return_date<DATE_ADD(?,INTERVAL 1 MONTH)
+      UNION ALL SELECT id FROM retail_sales WHERE tenant_id=? AND sale_date>=? AND sale_date<DATE_ADD(?,INTERVAL 1 MONTH)
+      UNION ALL SELECT id FROM retail_sale_returns WHERE tenant_id=? AND return_date>=? AND return_date<DATE_ADD(?,INTERVAL 1 MONTH)
+      UNION ALL SELECT id FROM consignment_deliveries WHERE tenant_id=? AND delivery_date>=? AND delivery_date<DATE_ADD(?,INTERVAL 1 MONTH)
+      UNION ALL SELECT id FROM distributor_sales_reports WHERE tenant_id=? AND report_date>=? AND report_date<DATE_ADD(?,INTERVAL 1 MONTH)
+      UNION ALL SELECT id FROM distributor_sales_returns WHERE tenant_id=? AND return_date>=? AND return_date<DATE_ADD(?,INTERVAL 1 MONTH)
+      UNION ALL SELECT id FROM distributor_payment_submissions WHERE tenant_id=? AND payment_date>=? AND payment_date<DATE_ADD(?,INTERVAL 1 MONTH)
+      UNION ALL SELECT id FROM distributor_consignment_return_requests WHERE tenant_id=? AND request_date>=? AND request_date<DATE_ADD(?,INTERVAL 1 MONTH)
+      UNION ALL SELECT id FROM distributor_shortage_claims WHERE tenant_id=? AND claim_date>=? AND claim_date<DATE_ADD(?,INTERVAL 1 MONTH)
+      UNION ALL SELECT id FROM expenses WHERE tenant_id=? AND expense_date>=? AND expense_date<DATE_ADD(?,INTERVAL 1 MONTH)
+      UNION ALL SELECT id FROM cash_transactions WHERE tenant_id=? AND transaction_date>=? AND transaction_date<DATE_ADD(?,INTERVAL 1 MONTH)
+      UNION ALL SELECT id FROM inventory_adjustments WHERE tenant_id=? AND adjustment_date>=? AND adjustment_date<DATE_ADD(?,INTERVAL 1 MONTH)
+      UNION ALL SELECT id FROM supplier_credit_settlements WHERE tenant_id=? AND settlement_date>=? AND settlement_date<DATE_ADD(?,INTERVAL 1 MONTH)
+      UNION ALL SELECT id FROM opening_balance_batches WHERE tenant_id=? AND balance_date>=? AND balance_date<DATE_ADD(?,INTERVAL 1 MONTH)
+      UNION ALL SELECT id FROM journal_entries WHERE tenant_id=? AND source_type='MANUAL' AND journal_date>=? AND journal_date<DATE_ADD(?,INTERVAL 1 MONTH)
+    ) monthly_transactions
+  `, Array.from({ length: 16 }, () => [tenantId, monthStart, monthStart]).flat());
+  assertMonthlyTransactionQuota(plan, Number(rows[0]?.transaction_count || 0));
+}
+
 export async function assertTenantTransactionQuota(conn: PoolConnection, tenantId: number, monthlyTransactions: number): Promise<void> {
   const plan = await loadActivePlan(conn, tenantId);
   assertMonthlyTransactionQuota(plan, monthlyTransactions);
