@@ -1,7 +1,6 @@
 import { type Request, type Response, type NextFunction } from 'express';
 import { createHmac, createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
-import type { PoolConnection } from 'mysql2/promise';
 import { pool } from '../../db.js';
 import { validBankBalanceSequence } from '../../audit-gap-simulation.js';
 import { money2, isDateOnly, hasAtMost2Decimals, hasAtMost3Decimals, netChannelAuditMetrics, auditPercentageChange, possibleCannibalizationSignal, detectLappingRiskFlags, channelNetContribution, channelCostAllocationWithinSource, salesQuantityMeetsMoq, expectedPhysicalStockAfterPendingReports, stockOpnameVariance, salesPriceFromStockSnapshots, validUnitCost, validShortageClaimQty, rapidPrintWithinThreshold, validConsignmentReturnLine, consignmentReturnQtyWithinAvailable, safeOperationalMessage, locationAverageUnitCost, cashAccountSourceAllows, validCashLedgerAccount } from '../../validation.js';
