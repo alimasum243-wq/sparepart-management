@@ -1440,7 +1440,9 @@ export function DistributorPortal({
           </p>
         </div>
       </div>
-      <DistributorShortageClaims token={token} stock={stock} deliveries={deliveryNotes} />
+      <div className="portal-tab-panel" hidden={activeTab !== "returns"}>
+        <DistributorShortageClaims token={token} stock={stock} deliveries={deliveryNotes} />
+      </div>
     </div>
   );
 }
@@ -1513,8 +1515,7 @@ export function DistributorShortageClaims({
     }
   }
   return (
-    <div className="portal-tab-panel" hidden={activeTab !== "returns"}>
-      <section className="panel purchase-panel">
+    <section className="panel purchase-panel">
         <div className="section-head">
           <div>
             <span className="eyebrow">KLAIM STOK</span>
@@ -1679,8 +1680,7 @@ export function DistributorShortageClaims({
             </table>
           </div>
         )}
-      </section>
-    </div>
+    </section>
   );
 }
 
