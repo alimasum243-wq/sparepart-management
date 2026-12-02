@@ -2295,3 +2295,39 @@ footer span {
     font-size: 10px;
   }
 }
+
+
+.print-document {
+  display: none;
+}
+@media print {
+  body.is-printing {
+    margin: 0 !important;
+    min-width: 0 !important;
+    background: #fff !important;
+  }
+  body.is-printing > *:not(.print-document) {
+    display: none !important;
+  }
+  body.is-printing > .print-document {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 10mm !important;
+    color: #111 !important;
+    background: #fff !important;
+    font: 12px Arial, sans-serif !important;
+  }
+  .print-document h1,
+  .print-document h2 { margin: 0 0 8px; }
+  .print-document p { margin: 4px 0 12px; }
+  .print-document table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  .print-document th,
+  .print-document td { border: 1px solid #bbb; padding: 7px; text-align: left; font-size: 11px; }
+  .print-document th { background: #eee !important; }
+  .print-document .print-brand { margin: 0 0 16px; text-align: center; }
+  .print-document .print-brand img { width: 240px; max-width: 70%; height: auto; }
+  .print-document .total { font-weight: bold; border-top: 2px solid #222; padding-top: 8px; }
+  .print-document .note { border: 1px solid #888; padding: 8px; margin: 12px 0; }
+}
