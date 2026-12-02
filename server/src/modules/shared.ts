@@ -1,4 +1,4 @@
-import type { RowDataPacket } from "mysql2";
+import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 import { pool } from "../db.js";
 import { money2 } from "../validation.js";
@@ -22,13 +22,41 @@ export const stockBalanceAtLocation = async (conn:PoolConnection,productId:numbe
     [locationId,locationId,locationId,locationId,productId,locationId,locationId]);
   return {qty:Number(rows[0]?.qty||0),value:Number(rows[0]?.value||0)};
 };
-export const refreshProductAverageCost = async (conn:PoolConnection,productId:number):Promise<void> => {
-  const [rows]=await conn.execute<RowDataPacket[]>(`SELECT
-    COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity ELSE 0 END),0) qty,
-    COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0) value
-    FROM stock_movements WHERE product_id=?`,[productId]);
-  const qty=Number(rows[0]?.qty||0),value=Number(rows[0]?.value||0);
-  await conn.execute(`UPDATE products SET average_cost=? WHERE id=?`,[qty>0?money2(value/qty):0,productId]);
+const assertValidTenantId = (tenantId:number):number => {
+  if (!Number.isSafeInteger(tenantId) || tenantId <= 0) {
+    throw new Error("Konteks tenant tidak valid.");
+  }
+  return tenantId;
+};
+
+export const refreshProductAverageCost = async (
+  conn:PoolConnection,
+  tenantId:number,
+  productId:number
+):Promise<void> => {
+  const tid = assertValidTenantId(tenantId);
+  if (!Number.isSafeInteger(productId) || productId <= 0) {
+    throw new Error("Produk tidak valid.");
+  }
+  const [rows] = await conn.execute<RowDataPacket[]>(
+    `SELECT
+      COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity ELSE 0 END),0)
+      - COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity ELSE 0 END),0) AS qty,
+      COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity * unit_cost ELSE 0 END),0)
+      - COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity * unit_cost ELSE 0 END),0) AS value
+    FROM stock_movements
+    WHERE tenant_id = ? AND product_id = ?`,
+    [tid, productId]
+  );
+  const qty = Number(rows[0]?.qty || 0);
+  const value = Number(rows[0]?.value || 0);
+  const [updated] = await conn.execute<ResultSetHeader>(
+    `UPDATE products SET average_cost = ? WHERE tenant_id = ? AND id = ?`,
+    [qty > 0 ? money2(value / qty) : 0, tid, productId]
+  );
+  if (updated.affectedRows !== 1) {
+    throw new Error("Produk tidak ditemukan pada tenant aktif.");
+  }
 };
 export const assertAccountingPeriodOpen = async (conn:PoolConnection,date:string):Promise<void> => {
   const [guard]=await conn.execute<RowDataPacket[]>("SELECT id FROM accounting_period_guard WHERE id=1 FOR UPDATE");
