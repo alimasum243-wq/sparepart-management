@@ -35,6 +35,9 @@ ALTER TABLE stock_movements ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL D
 ALTER TABLE product_price_history ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 
 -- Purchasing & returns
+ALTER TABLE purchase_return_items ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE supplier_payment_allocations ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE supplier_credit_settlements ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE purchases ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE purchase_items ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE purchase_returns ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
@@ -42,6 +45,17 @@ ALTER TABLE supplier_payments ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL
 ALTER TABLE supplier_credit_notes ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 
 -- Retail, consignment & Sales Canvas
+ALTER TABLE retail_sale_items ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE retail_sale_return_items ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE consignment_delivery_items ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE distributor_sales_report_items ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE distributor_sales_return_items ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE distributor_payment_allocations ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE distributor_shortage_claim_items ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE distributor_consignment_return_request_items ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE retail_sale_print_logs ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE consignment_delivery_print_logs ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE distributor_sales_report_print_logs ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE retail_sales ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE retail_sale_returns ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE consignment_deliveries ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
@@ -52,6 +66,11 @@ ALTER TABLE distributor_consignment_return_requests ADD COLUMN IF NOT EXISTS ten
 ALTER TABLE distributor_shortage_claims ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 
 -- Accounting & cash
+ALTER TABLE cash_transactions ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE cash_reconciliation_sessions ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE bank_statement_imports ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE bank_statement_rows ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE channel_cost_allocations ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE cash_accounts ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
@@ -73,6 +92,9 @@ ALTER TABLE purchases ADD INDEX IF NOT EXISTS idx_purchases_tenant_id (tenant_id
 ALTER TABLE purchase_items ADD INDEX IF NOT EXISTS idx_purchase_items_tenant_id (tenant_id);
 ALTER TABLE purchase_returns ADD INDEX IF NOT EXISTS idx_purchase_returns_tenant_id (tenant_id);
 ALTER TABLE supplier_payments ADD INDEX IF NOT EXISTS idx_supplier_payments_tenant_id (tenant_id);
+ALTER TABLE purchase_return_items ADD INDEX IF NOT EXISTS idx_purchase_return_items_tenant_id (tenant_id);
+ALTER TABLE supplier_payment_allocations ADD INDEX IF NOT EXISTS idx_supplier_payment_allocations_tenant_id (tenant_id);
+ALTER TABLE supplier_credit_settlements ADD INDEX IF NOT EXISTS idx_supplier_credit_settlements_tenant_id (tenant_id);
 ALTER TABLE supplier_credit_notes ADD INDEX IF NOT EXISTS idx_supplier_credit_notes_tenant_id (tenant_id);
 ALTER TABLE retail_sales ADD INDEX IF NOT EXISTS idx_retail_sales_tenant_id (tenant_id);
 ALTER TABLE retail_sale_returns ADD INDEX IF NOT EXISTS idx_retail_sale_returns_tenant_id (tenant_id);
@@ -82,6 +104,17 @@ ALTER TABLE distributor_sales_returns ADD INDEX IF NOT EXISTS idx_distributor_sa
 ALTER TABLE distributor_payment_submissions ADD INDEX IF NOT EXISTS idx_distributor_payment_submissions_tenant_id (tenant_id);
 ALTER TABLE distributor_consignment_return_requests ADD INDEX IF NOT EXISTS idx_distributor_consignment_return_requests_tenant_id (tenant_id);
 ALTER TABLE distributor_shortage_claims ADD INDEX IF NOT EXISTS idx_distributor_shortage_claims_tenant_id (tenant_id);
+ALTER TABLE retail_sale_items ADD INDEX IF NOT EXISTS idx_retail_sale_items_tenant_id (tenant_id);
+ALTER TABLE retail_sale_return_items ADD INDEX IF NOT EXISTS idx_retail_sale_return_items_tenant_id (tenant_id);
+ALTER TABLE consignment_delivery_items ADD INDEX IF NOT EXISTS idx_consignment_delivery_items_tenant_id (tenant_id);
+ALTER TABLE distributor_sales_report_items ADD INDEX IF NOT EXISTS idx_distributor_sales_report_items_tenant_id (tenant_id);
+ALTER TABLE distributor_sales_return_items ADD INDEX IF NOT EXISTS idx_distributor_sales_return_items_tenant_id (tenant_id);
+ALTER TABLE distributor_payment_allocations ADD INDEX IF NOT EXISTS idx_distributor_payment_allocations_tenant_id (tenant_id);
+ALTER TABLE distributor_shortage_claim_items ADD INDEX IF NOT EXISTS idx_distributor_shortage_claim_items_tenant_id (tenant_id);
+ALTER TABLE distributor_consignment_return_request_items ADD INDEX IF NOT EXISTS idx_consignment_return_request_items_tenant_id (tenant_id);
+ALTER TABLE retail_sale_print_logs ADD INDEX IF NOT EXISTS idx_retail_sale_print_logs_tenant_id (tenant_id);
+ALTER TABLE consignment_delivery_print_logs ADD INDEX IF NOT EXISTS idx_consignment_delivery_print_logs_tenant_id (tenant_id);
+ALTER TABLE distributor_sales_report_print_logs ADD INDEX IF NOT EXISTS idx_distributor_sales_report_print_logs_tenant_id (tenant_id);
 ALTER TABLE accounts ADD INDEX IF NOT EXISTS idx_accounts_tenant_id (tenant_id);
 ALTER TABLE cash_accounts ADD INDEX IF NOT EXISTS idx_cash_accounts_tenant_id (tenant_id);
 ALTER TABLE journal_entries ADD INDEX IF NOT EXISTS idx_journal_entries_tenant_id (tenant_id);
@@ -90,6 +123,11 @@ ALTER TABLE expenses ADD INDEX IF NOT EXISTS idx_expenses_tenant_id (tenant_id);
 ALTER TABLE opening_balances ADD INDEX IF NOT EXISTS idx_opening_balances_tenant_id (tenant_id);
 ALTER TABLE opening_balance_batches ADD INDEX IF NOT EXISTS idx_opening_balance_batches_tenant_id (tenant_id);
 ALTER TABLE accounting_periods ADD INDEX IF NOT EXISTS idx_accounting_periods_tenant_id (tenant_id);
+ALTER TABLE cash_transactions ADD INDEX IF NOT EXISTS idx_cash_transactions_tenant_id (tenant_id);
+ALTER TABLE cash_reconciliation_sessions ADD INDEX IF NOT EXISTS idx_cash_reconciliation_sessions_tenant_id (tenant_id);
+ALTER TABLE bank_statement_imports ADD INDEX IF NOT EXISTS idx_bank_statement_imports_tenant_id (tenant_id);
+ALTER TABLE bank_statement_rows ADD INDEX IF NOT EXISTS idx_bank_statement_rows_tenant_id (tenant_id);
+ALTER TABLE channel_cost_allocations ADD INDEX IF NOT EXISTS idx_channel_cost_allocations_tenant_id (tenant_id);
 
 -- Replace the known single-column business-code unique keys with per-tenant keys.
 -- DROP IF EXISTS makes this section re-runnable; confirm actual legacy index names
