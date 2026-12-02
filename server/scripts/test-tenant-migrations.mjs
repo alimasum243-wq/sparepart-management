@@ -121,6 +121,7 @@ try {
       "INSERT INTO products (id, tenant_id, sku, product_name) VALUES (990003, 1, ?, 'Duplicate Tenant One Product')",
       [sku],
     ),
+    (error) => error?.code === "ER_DUP_ENTRY" || error?.errno === 1062,
     "A duplicate SKU inside one tenant must be rejected.",
   );
 
@@ -134,6 +135,7 @@ try {
     () => connection.execute(
       "INSERT INTO users (id, tenant_id, username, full_name) VALUES (990003, 1, 'ci-shared-user', 'Duplicate Tenant One User')",
     ),
+    (error) => error?.code === "ER_DUP_ENTRY" || error?.errno === 1062,
     "A duplicate username inside one tenant must be rejected.",
   );
 
