@@ -72,6 +72,28 @@ try {
     path.join(root, "server/src/modules/auth/router.ts"),
     "utf8",
   );
+  const adminRoutesSource = await readFile(
+    path.join(root, "server/src/modules/sales-canvas/routes/admin.ts"),
+    "utf8",
+  );
+  const stockRouteStart = adminRoutesSource.indexOf("router.get('/distributor/stock'");
+  const stockRouteEnd = adminRoutesSource.indexOf("router.post('/distributor/sales-reports'", stockRouteStart);
+  assert.ok(stockRouteStart >= 0 && stockRouteEnd > stockRouteStart, "Distributor stock endpoint must be present.");
+  const distributorStockRoute = adminRoutesSource.slice(stockRouteStart, stockRouteEnd);
+  assert.match(distributorStockRoute, /sm\\.tenant_id=sl\\.tenant_id[\\s\\S]*p\\.tenant_id=sm\\.tenant_id[\\s\\S]*WHERE sl\\.tenant_id=\\? AND sl\\.distributor_id=\\?/);
+  assert.doesNotMatch(
+    distributorStockRoute,
+    /purchase_cost|average_cost|unit_cost|cost_total/i,
+    "Distributor stock API must not expose factory cost or HPP fields.",
+  );
+  const salesHistoryStart = operationsSource.indexOf("router.get('/distributor/sales-history'");
+  const salesHistoryEnd = operationsSource.indexOf("router.get('/distributor/payment-history'", salesHistoryStart);
+  assert.ok(salesHistoryStart >= 0 && salesHistoryEnd > salesHistoryStart, "Distributor sales history endpoint must be present.");
+  assert.doesNotMatch(
+    operationsSource.slice(salesHistoryStart, salesHistoryEnd),
+    /unit_cost_snapshot|average_cost|purchase_cost|cost_total/i,
+    "Distributor sales history API must not expose HPP fields.",
+  );
   assert.match(
     authSource,
     /AND \(\?='' OR t\.tenant_code=\?\)/,
