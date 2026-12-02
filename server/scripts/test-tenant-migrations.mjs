@@ -231,6 +231,34 @@ try {
     ["consignment_deliveries", "uq_consignment_deliveries_tenant_code", "tenant_id,delivery_code"],
     ["distributor_sales_reports", "uq_distributor_sales_reports_tenant_code", "tenant_id,report_code"],
     ["inventory_adjustments", "uq_inventory_adjustment_tenant_code", "tenant_id,adjustment_code"],
+    ["inventory_adjustment_items", "uq_inventory_adjustment_items_tenant_product", "tenant_id,adjustment_id,product_id"],
+    ["accounting_periods", "uq_accounting_period_tenant_start", "tenant_id,period_start"],
+    ["bank_statement_imports", "uq_bank_statement_tenant_file_fingerprint", "tenant_id,file_fingerprint"],
+    ["bank_statement_imports", "uq_bank_statement_import_tenant_code", "tenant_id,import_code"],
+    ["bank_statement_rows", "uq_bank_statement_tenant_journal_match", "tenant_id,matched_journal_entry_id"],
+    ["bank_statement_rows", "uq_bank_statement_tenant_row_fingerprint", "tenant_id,import_id,row_fingerprint"],
+    ["bank_statement_rows", "uq_bank_statement_tenant_row_number", "tenant_id,import_id,row_number"],
+    ["cash_reconciliation_sessions", "uq_cash_reconciliation_tenant_code", "tenant_id,session_code"],
+    ["cash_transactions", "uq_cash_transaction_tenant_code", "tenant_id,transaction_code"],
+    ["channel_cost_allocations", "uq_channel_cost_tenant_expense_channel", "tenant_id,expense_id,channel"],
+    ["distributor_consignment_return_request_items", "uq_consignment_return_item_tenant", "tenant_id,request_id,product_id,item_condition"],
+    ["distributor_consignment_return_requests", "uq_consignment_return_tenant_code", "tenant_id,request_code"],
+    ["distributor_payment_submissions", "uq_distributor_payment_tenant_code", "tenant_id,submission_code"],
+    ["distributor_sales_report_print_logs", "uq_sales_report_print_tenant_number", "tenant_id,report_id,print_number"],
+    ["distributor_sales_returns", "uq_distributor_sales_return_tenant_code", "tenant_id,return_code"],
+    ["distributor_shortage_claims", "uq_shortage_claim_tenant_code", "tenant_id,claim_code"],
+    ["opening_balance_batches", "uq_opening_balance_batch_tenant_code", "tenant_id,batch_code"],
+    ["opening_balance_batches", "uq_opening_balance_tenant_cash_account", "tenant_id,cash_account_id"],
+    ["opening_balance_batches", "uq_opening_balance_tenant_journal", "tenant_id,journal_entry_id"],
+    ["opening_balance_batches", "uq_opening_balance_tenant_ledger_account", "tenant_id,ledger_account_id"],
+    ["opening_balances", "uq_opening_balance_tenant_batch_account", "tenant_id,batch_id,account_id"],
+    ["purchase_returns", "uq_purchase_return_tenant_code", "tenant_id,return_code"],
+    ["retail_sale_returns", "uq_retail_sale_return_tenant_code", "tenant_id,return_code"],
+    ["supplier_credit_notes", "uq_supplier_credit_tenant_code", "tenant_id,credit_code"],
+    ["supplier_credit_notes", "uq_supplier_credit_tenant_return", "tenant_id,purchase_return_id"],
+    ["supplier_credit_settlements", "uq_supplier_credit_settlement_tenant_code", "tenant_id,settlement_code"],
+    ["supplier_credit_settlements", "uq_supplier_credit_settlement_tenant_journal", "tenant_id,journal_entry_id"],
+    ["supplier_payments", "uq_supplier_payments_tenant_code", "tenant_id,payment_code"],
     ["users", "uq_users_tenant_username", "tenant_id,username"],
   ];
   for (const [table, index, columns] of expectedTenantIndexes) {
@@ -259,6 +287,34 @@ try {
     ["consignment_deliveries", "uq_consignment_delivery_code"],
     ["distributor_sales_reports", "uq_distributor_report_code"],
     ["inventory_adjustments", "uq_inventory_adjustment_code"],
+    ["inventory_adjustment_items", "uq_inventory_adjustment_product"],
+    ["accounting_periods", "uq_accounting_period_start"],
+    ["bank_statement_imports", "uq_bank_statement_file_fingerprint"],
+    ["bank_statement_imports", "uq_bank_statement_import_code"],
+    ["bank_statement_rows", "uq_bank_statement_journal_match"],
+    ["bank_statement_rows", "uq_bank_statement_row_fingerprint"],
+    ["bank_statement_rows", "uq_bank_statement_row_number"],
+    ["cash_reconciliation_sessions", "uq_cash_reconciliation_code"],
+    ["cash_transactions", "uq_cash_transaction_code"],
+    ["channel_cost_allocations", "uq_channel_cost_expense_channel"],
+    ["distributor_consignment_return_request_items", "uq_consignment_return_request_item"],
+    ["distributor_consignment_return_requests", "uq_consignment_return_request_code"],
+    ["distributor_payment_submissions", "uq_distributor_payment_code"],
+    ["distributor_sales_report_print_logs", "uq_sales_report_print_number"],
+    ["distributor_sales_returns", "uq_distributor_sales_return_code"],
+    ["distributor_shortage_claims", "uq_shortage_claim_code"],
+    ["opening_balance_batches", "uq_opening_balance_batch_code"],
+    ["opening_balance_batches", "uq_opening_balance_cash_account"],
+    ["opening_balance_batches", "uq_opening_balance_journal"],
+    ["opening_balance_batches", "uq_opening_balance_ledger_account"],
+    ["opening_balances", "uq_opening_balance_batch_account"],
+    ["purchase_returns", "uq_purchase_return_code"],
+    ["retail_sale_returns", "uq_retail_sale_return_code"],
+    ["supplier_credit_notes", "uq_supplier_credit_code"],
+    ["supplier_credit_notes", "uq_supplier_credit_return"],
+    ["supplier_credit_settlements", "uq_supplier_credit_settlement_code"],
+    ["supplier_credit_settlements", "uq_supplier_credit_settlement_journal"],
+    ["supplier_payments", "payment_code"],
     ["users", "uq_users_username"],
   ];
   for (const [table, index] of legacyGlobalIndexes) {
@@ -275,7 +331,7 @@ try {
 
   console.log("PASS: 48 Phase 2 tables have tenant_id.");
   console.log("PASS: identical product SKU and username can exist across tenants, while tenant code resolves the correct login.");
-  console.log("PASS: all 15 tenant-scoped business-code and username unique indexes exist; legacy global indexes are absent.");
+  console.log("PASS: all 43 tenant-scoped unique indexes exist; 42 legacy global unique indexes are absent.");
   console.log("PASS: tenant audit settings were provisioned for the existing tenant.");
 } finally {
   if (connection) await connection.end();
