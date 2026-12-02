@@ -8,9 +8,12 @@ export class PlanGuardError extends Error {
 export type PlanTier = "FREE" | "JURAGAN" | "DISTRIBUTOR";
 export type PlanFeature = "SALES_CANVAS";
 
+// Package limits and feature restrictions are intentionally dormant during
+// the foundation phase. Do not enforce transaction, user, or feature quotas
+// until the Owner explicitly approves billing/package rules.
 const limits: Record<PlanTier, { activeUsers: number | null; monthlyTransactions: number | null; features: PlanFeature[] }> = {
-  FREE: { activeUsers: 1, monthlyTransactions: 150, features: [] },
-  JURAGAN: { activeUsers: 4, monthlyTransactions: null, features: ["SALES_CANVAS"] },
+  FREE: { activeUsers: null, monthlyTransactions: null, features: ["SALES_CANVAS"] },
+  JURAGAN: { activeUsers: null, monthlyTransactions: null, features: ["SALES_CANVAS"] },
   DISTRIBUTOR: { activeUsers: null, monthlyTransactions: null, features: ["SALES_CANVAS"] }
 };
 
