@@ -24,6 +24,7 @@
 - `server/migrations/030_multi_tenant_foundation.sql`: additive tenant foundation for users, auth sessions and audit logs.
 - `server/src/modules/auth/`: owner setup, login, logout and session routes.
 - `server/src/modules/sales-canvas/`: Sales, consignment, receivables, payments, claims and audit routes split by responsibility.
+- `server/src/modules/purchasing/`: purchasing domain routes.
 - `server/src/db.ts`: TiDB connection pool.
 - `server/src/validation.ts`: shared input and accounting validation helpers.
 - `server/src/audit-gap-simulation.ts`: audit simulation helpers.
@@ -43,6 +44,9 @@
 7. Preserve Hj. Umiyati's existing workflows, accounting history, inventory history and access boundaries.
 
 ## Engineering rules
+- **Release cadence: accumulate 5 completed feature/bugfix changes, then run the release cycle immediately.** Count distinct completed and tested feature/bugfix items, not files, commits, or line changes. Track the items in the PR/release notes. Do not wait for a sixth item.
+- At each 5-item release cycle, run CI (tests, type checks, and production builds), review all pending SQL migrations, and deploy the application to Enzonic. If the batch contains database schema changes, apply the matching reviewed migration before deploying the app, then perform live smoke tests and verify `/api/health` and `/api/health/db`. Record migration/deployment evidence and reset the batch counter after a successful release.
+- **Do not run a database migration solely because the five-item threshold was reached.** Apply migrations only when the release actually requires schema changes, in correct order, after review, verified backup, rollback/forward-recovery plan, and explicit Owner confirmation. If those safeguards or CI checks fail, block the release and report the blocker; do not force deploy or migration.
 - Never rerun database migration `027`, or change/apply production schema, without explicit Owner confirmation and a verified backup/plan.
 - Do not edit historical migrations to represent a new production change. New schema work requires a separately reviewed additive migration and explicit approval.
 - Keep every new or refactored source file focused and normally within 250–300 lines. Split by feature/domain rather than creating giant files.
