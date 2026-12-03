@@ -72,7 +72,7 @@ function orderedSchemaStatements(schema) {
       for (const dependencies of pending.values()) dependencies.delete(name);
     }
   }
-  assert.equal(ordered.length, 54, "Schema snapshot table count changed; review the integration fixture.");
+  assert.equal(ordered.length, 57, "Schema snapshot table count changed; review the integration fixture.");
   return ordered;
 }
 
