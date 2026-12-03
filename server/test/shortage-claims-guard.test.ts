@@ -72,11 +72,21 @@ test("enabled mutation guard passes control to the route", () => {
 
 test("all shortage-claim mutation routes use the feature-flag guard and GET routes short-circuit", () => {
   const source = readFileSync("src/modules/sales-canvas/routes/operations.ts", "utf8");
-  for (const action of ["distributor/shortage-claims", "admin/shortage-claims/:id/approve", "admin/shortage-claims/:id/reject", "admin/shortage-claims/:id/settlement"]) {
-    const route = source.match(new RegExp("router\\.post\\('\\/" + action.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&") + "'[^\\n]*"));
-    assert.ok(route, `POST route exists: ${action}`);
-    assert.match(route[0], /requireShortageClaimsEnabled/);
+  const mutationPaths = [
+    "/distributor/shortage-claims",
+    "/admin/shortage-claims/:id/approve",
+    "/admin/shortage-claims/:id/reject",
+    "/admin/shortage-claims/:id/settlement",
+  ];
+  for (const path of mutationPaths) {
+    const routeLine = source.split("\\n").find((line) => line.includes(`router.post('${path}'`));
+    assert.ok(routeLine, `POST route exists: ${path}`);
+    assert.match(routeLine, /requireShortageClaimsEnabled/);
   }
-  assert.match(source, /router\.get\('\/distributor\/shortage-claims'[\s\S]{0,180}shortageClaimsEnabled\(\)/);
-  assert.match(source, /router\.get\('\/admin\/shortage-claims'[\s\S]{0,180}shortageClaimsEnabled\(\)/);
+  const distributorGet = source.match(/router\\.get\\('\/distributor\/shortage-claims'[\\s\\S]{0,180}/);
+  const adminGet = source.match(/router\\.get\\('\/admin\/shortage-claims'[\\s\\S]{0,180}/);
+  assert.ok(distributorGet);
+  assert.ok(adminGet);
+  assert.match(distributorGet[0], /shortageClaimsEnabled\\(\\)/);
+  assert.match(adminGet[0], /shortageClaimsEnabled\\(\\)/);
 });
