@@ -19,7 +19,7 @@ router.post("/api/returns/retail-sale",async(req,res)=>{
  const conn=await pool.getConnection();
  try{
   await conn.beginTransaction();
-  await assertAccountingPeriodOpen(conn,date);
+  await assertAccountingPeriodOpen(conn,date,Number((req as any).tenantId));
   const [sales]=await conn.execute<RowDataPacket[]>(`SELECT id,sale_code,cash_account_id FROM retail_sales WHERE id=? AND status='POSTED' FOR UPDATE`,[saleId]);
   if(!sales.length)throw new Error("Transaksi penjualan retail tidak ditemukan.");
   const [cash]=await conn.execute<RowDataPacket[]>(`SELECT ca.id,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id,COALESCE(mapped.account_code,fallback.account_code) ledger_code FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.is_active=1 WHERE ca.id=? AND ca.is_active=1 FOR UPDATE`,[sales[0].cash_account_id]);
@@ -27,7 +27,7 @@ router.post("/api/returns/retail-sale",async(req,res)=>{
   const accountId=(code:string)=>Number(accounts.find((a:any)=>a.account_code===code)?.id||0);
   const returnsAccount=accountId("4200"),inventory=accountId("1300"),cogs=accountId("5100");
   if(!cash.length||!cash[0].ledger_id||!validCashLedgerAccount(String(cash[0].account_type),String(cash[0].ledger_code))||!returnsAccount||!inventory||!cogs)throw new Error("Akun kas/bank/ledger, retur penjualan (4200), persediaan, atau HPP belum tersedia atau tidak sesuai.");
-  const warehouseId=await getWarehouseLocationId(conn);
+  const warehouseId=await getWarehouseLocationId(conn,Number((req as any).tenantId));
   let refund=0,cost=0;const prepared:any[]=[];
   for(const item of normalized){
    const [rows]=await conn.execute<RowDataPacket[]>(`
@@ -44,7 +44,7 @@ router.post("/api/returns/retail-sale",async(req,res)=>{
    refund=Math.round((refund+refundLine)*100)/100;cost=Math.round((cost+costLine)*100)/100;prepared.push({...item,line,refundLine,costLine});
   }
   if(!Number.isFinite(refund)||refund>9000000000000000||!Number.isFinite(cost)||cost>9000000000000000)throw new Error('Total retur penjualan melebihi batas nominal sistem.');
-  await assertCashBalance(conn,Number(cash[0].ledger_id),refund,'kas/bank untuk refund retur retail');
+  await assertCashBalance(conn,Number(cash[0].ledger_id),refund,'kas/bank untuk refund retur retail',Number((req as any).tenantId));
   const code=`RJ-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
   const [ret]=await conn.execute<ResultSetHeader>(`INSERT INTO retail_sale_returns (return_code,retail_sale_id,return_date,refund_total,cost_total,status,notes) VALUES (?,?,?, ?,?,'POSTED',?)`,[code,saleId,date,refund,cost,String(req.body?.notes||"").slice(0,500)||null]);
   for(let i=0;i<prepared.length;i++){
@@ -75,7 +75,7 @@ router.post("/api/returns/distributor-sale",async(req,res)=>{
  const conn=await pool.getConnection();
  try{
   await conn.beginTransaction();
-  await assertAccountingPeriodOpen(conn,date);
+  await assertAccountingPeriodOpen(conn,date,Number((req as any).tenantId));
   const [reports]=await conn.execute<RowDataPacket[]>(`SELECT id,report_code,distributor_id FROM distributor_sales_reports WHERE id=? AND status='APPROVED' FOR UPDATE`,[reportId]);
   if(!reports.length)throw new Error("Laporan distributor tidak ditemukan atau belum disetujui.");
   const [location]=await conn.execute<RowDataPacket[]>(`SELECT id FROM stock_locations WHERE distributor_id=? AND location_type='DISTRIBUTOR' AND is_active=1 LIMIT 1 FOR UPDATE`,[reports[0].distributor_id]);

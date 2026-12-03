@@ -27,6 +27,7 @@ const purchaseSchema = z.object({
 
 // Mencatat pembelian dan menerima barang ke gudang.
 router.post("/api/purchases", async (req, res) => {
+  const tenantId=Number((req as any).tenantId);
   const parsed = purchaseSchema.safeParse(req.body);
 
   if (!parsed.success) {
@@ -53,15 +54,16 @@ router.post("/api/purchases", async (req, res) => {
 
   try {
     await connection.beginTransaction();
-    await assertAccountingPeriodOpen(connection,data.purchase_date);
+    
+    await assertAccountingPeriodOpen(connection,data.purchase_date,tenantId);
 
     // Pastikan supplier tersedia.
     const [supplierRows] = await connection.execute<RowDataPacket[]>(
       `SELECT id
        FROM suppliers
-       WHERE id = ? AND is_active = 1
+       WHERE id = ? AND tenant_id=? AND is_active = 1
        FOR UPDATE`,
-      [data.supplier_id]
+      [data.supplier_id,tenantId]
     );
 
     if (supplierRows.length === 0) {
@@ -72,18 +74,18 @@ router.post("/api/purchases", async (req, res) => {
       });
     }
 
-    const warehouseId=await getWarehouseLocationId(connection);
+    const warehouseId=await getWarehouseLocationId(connection,tenantId);
     let cashAccountId:number,cashLedgerId:number;
     const [cashRows]=await connection.execute<RowDataPacket[]>(
       `SELECT ca.id,ca.account_type,
         COALESCE(mapped.id,fallback.id) ledger_id,
         COALESCE(mapped.account_code,fallback.account_code) ledger_code
        FROM cash_accounts ca
-       LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.is_active=1
-       LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.is_active=1
-       WHERE ca.id=? AND ca.is_active=1
+       LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.tenant_id=? AND mapped.is_active=1
+       LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.tenant_id=? AND fallback.is_active=1
+       WHERE ca.id=? AND ca.tenant_id=? AND ca.is_active=1
        FOR UPDATE`,
-      [data.cash_account_id]
+      [tenantId,tenantId,data.cash_account_id,tenantId]
     );
     if(!cashRows.length||!cashRows[0].ledger_id||
        String(cashRows[0].account_type).toUpperCase()!==data.payment_method||
@@ -107,15 +109,16 @@ router.post("/api/purchases", async (req, res) => {
 
     subtotal = Math.round(subtotal * 100) / 100;
     if(!Number.isFinite(subtotal)||subtotal>9000000000000000)throw new Error('Total pembelian melebihi batas nominal sistem.');
-    if(cashLedgerId&&subtotal>0)await assertCashBalance(connection,cashLedgerId,subtotal,'kas/bank untuk pembelian');
+    if(cashLedgerId&&subtotal>0)await assertCashBalance(connection,cashLedgerId,subtotal,'kas/bank untuk pembelian',tenantId);
 
     const [purchaseResult] = await connection.execute<ResultSetHeader>(
       `INSERT INTO purchases
-       (purchase_code, supplier_invoice_no, supplier_id,cash_account_id,
+       (tenant_id,purchase_code, supplier_invoice_no, supplier_id,cash_account_id,
         purchase_date, subtotal, discount,
         shipping_cost, grand_total, notes, status)
-       VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 'POSTED')`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 'POSTED')`,
       [
+        tenantId,
         purchaseCode,
         invoiceNo,
         data.supplier_id,
@@ -136,9 +139,9 @@ router.post("/api/purchases", async (req, res) => {
       const [productRows] = await connection.execute<RowDataPacket[]>(
         `SELECT id, product_name
          FROM products
-         WHERE id = ? AND is_active = 1
+         WHERE id = ? AND tenant_id=? AND is_active = 1
          FOR UPDATE`,
-        [item.product_id]
+        [item.product_id,tenantId]
       );
 
       if (productRows.length === 0) {
@@ -157,8 +160,8 @@ router.post("/api/purchases", async (req, res) => {
            COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity * unit_cost ELSE 0 END), 0) -
            COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity * unit_cost ELSE 0 END), 0) AS current_value
          FROM stock_movements
-         WHERE product_id = ?`,
-        [item.product_id]
+         WHERE tenant_id=? AND product_id = ?`,
+        [tenantId,item.product_id]
       );
 
       const oldQty = Number(stockRows[0].current_qty || 0);
@@ -177,10 +180,11 @@ router.post("/api/purchases", async (req, res) => {
       // Simpan rincian faktur.
       await connection.execute(
         `INSERT INTO purchase_items
-         (purchase_id, product_id, product_name_snapshot,
+         (tenant_id,purchase_id, product_id, product_name_snapshot,
           quantity, unit_cost, line_total)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [
+          tenantId,
           purchaseId,
           item.product_id,
           productName,
@@ -194,11 +198,12 @@ router.post("/api/purchases", async (req, res) => {
       // unit_cost menyimpan harga beli aktual, bukan rata-rata baru.
       await connection.execute(
         `INSERT INTO stock_movements
-         (movement_code, product_id, from_location_id,
+         (tenant_id,movement_code, product_id, from_location_id,
           to_location_id, movement_type, quantity,
           unit_cost, reference_type, reference_id, note, created_by_user_id)
-         VALUES (?, ?, NULL, ?, 'PURCHASE_IN', ?, ?, 'PURCHASE', ?, ?, ?)`,
+         VALUES (?, ?, ?, NULL, ?, 'PURCHASE_IN', ?, ?, 'PURCHASE', ?, ?, ?)`,
         [
+          tenantId,
           `${purchaseCode}-${i + 1}`,
           item.product_id,
           warehouseId,
@@ -215,43 +220,44 @@ router.post("/api/purchases", async (req, res) => {
         `UPDATE products
          SET last_purchase_cost = ?,
              average_cost = ?
-         WHERE id = ?`,
+         WHERE id = ? AND tenant_id=?`,
         [
           item.unit_cost,
           Math.round(newAverageCost * 100) / 100,
-          item.product_id
+          item.product_id,
+          tenantId
         ]
       );
-      await connection.execute(`INSERT INTO product_price_history (product_id,effective_date,purchase_cost,last_purchase_cost,average_cost,distributor_price,retail_price,source,changed_by_user_id) SELECT id,?,purchase_cost,?, ?,distributor_price,retail_price,'PURCHASE',? FROM products WHERE id=?`,[data.purchase_date,item.unit_cost,Math.round(newAverageCost*100)/100,(req as any).identity?.id||null,item.product_id]);
+      await connection.execute(`INSERT INTO product_price_history (tenant_id,product_id,effective_date,purchase_cost,last_purchase_cost,average_cost,distributor_price,retail_price,source,changed_by_user_id) SELECT ?,id,?,purchase_cost,?, ?,distributor_price,retail_price,'PURCHASE',? FROM products WHERE id=? AND tenant_id=?`,[tenantId,data.purchase_date,item.unit_cost,Math.round(newAverageCost*100)/100,(req as any).identity?.id||null,item.product_id,tenantId]);
     }
 
     // Setiap pembelian wajib lunas: debit persediaan, kredit kas/bank.
-    const [inventoryAccounts] = await connection.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE account_code='1300' AND is_active=1 LIMIT 1`);
+    const [inventoryAccounts] = await connection.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE tenant_id=? AND account_code='1300' AND is_active=1 LIMIT 1`,[tenantId]);
     if (!inventoryAccounts.length || !cashLedgerId) throw new Error("Akun persediaan atau akun kas/bank belum tersedia.");
     const journalCode = `JU-${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0,14)}-${randomUUID().slice(0,6).toUpperCase()}`;
     const description = `Pembelian ${purchaseCode} - dibayar ${data.payment_method.toLowerCase()}`;
     const [journalResult] = await connection.execute<ResultSetHeader>(
-      `INSERT INTO journal_entries (journal_code,journal_date,source_type,source_id,description,status,created_by_user_id) VALUES (?,?, 'PURCHASE', ?, ?, 'POSTED', ?)`,
-      [journalCode,data.purchase_date,purchaseId,description,(req as any).identity?.id || null]
+      `INSERT INTO journal_entries (tenant_id,journal_code,journal_date,source_type,source_id,description,status,created_by_user_id) VALUES (?,?,?, 'PURCHASE', ?, ?, 'POSTED', ?)`,
+      [tenantId,journalCode,data.purchase_date,purchaseId,description,(req as any).identity?.id || null]
     );
     await connection.execute(
-      `INSERT INTO journal_lines (journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,0,?), (?,?,0,?,?)`,
-      [journalResult.insertId,inventoryAccounts[0].id,subtotal,'Penambahan persediaan',journalResult.insertId,cashLedgerId,subtotal,`Pembayaran dari ${data.payment_method.toLowerCase()}`]
+      `INSERT INTO journal_lines (tenant_id,journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,?,0,?), (?,?,?,0,?,?)`,
+      [tenantId,journalResult.insertId,inventoryAccounts[0].id,subtotal,'Penambahan persediaan',tenantId,journalResult.insertId,cashLedgerId,subtotal,`Pembayaran dari ${data.payment_method.toLowerCase()}`]
     );
 
     {
       const paymentCode = `BAY-${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0,14)}-${randomUUID().slice(0,6).toUpperCase()}`;
       const [paymentResult] = await connection.execute<ResultSetHeader>(
-        `INSERT INTO supplier_payments (payment_code,supplier_id,payment_date,payment_method,cash_account_id,amount,notes,posted_at) VALUES (?,?,?,?,?,?,?,CURRENT_TIMESTAMP)`,
-        [paymentCode,data.supplier_id,data.purchase_date,data.payment_method,cashAccountId,subtotal,`Pelunasan pembelian ${purchaseCode}`]
+        `INSERT INTO supplier_payments (tenant_id,payment_code,supplier_id,payment_date,payment_method,cash_account_id,amount,notes,posted_at) VALUES (?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)`,
+        [tenantId,paymentCode,data.supplier_id,data.purchase_date,data.payment_method,cashAccountId,subtotal,`Pelunasan pembelian ${purchaseCode}`]
       );
       await connection.execute(
-        `INSERT INTO supplier_payment_allocations (supplier_payment_id,purchase_id,allocated_amount) VALUES (?,?,?)`,
-        [paymentResult.insertId,purchaseId,subtotal]
+        `INSERT INTO supplier_payment_allocations (tenant_id,supplier_payment_id,purchase_id,allocated_amount) VALUES (?,?,?,?)`,
+        [tenantId,paymentResult.insertId,purchaseId,subtotal]
       );
     }
 
-    await connection.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'POST','PURCHASE',?,?)`,[(req as any).identity?.id||null,purchaseId,`Pembelian ${purchaseCode}; total ${subtotal}; metode ${data.payment_method}`]);
+    await connection.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?,'POST','PURCHASE',?,?)`,[tenantId,(req as any).identity?.id||null,purchaseId,`Pembelian ${purchaseCode}; total ${subtotal}; metode ${data.payment_method}`]);
   await connection.commit();
 
     return res.status(201).json({
