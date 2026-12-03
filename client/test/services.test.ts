@@ -5,8 +5,8 @@ import { csvCell, escapeHtml, money } from '../src/services/formatters.ts';
 import { parseBankCsv } from '../src/services/bank-csv.ts';
 
 test('money formats IDR without decimal fractions', () => {
-  assert.equal(money(0), 'Rp0');
-  assert.equal(money(12500), 'Rp12.500');
+  assert.equal(money(0).replace(/\u00a0/g, ' '), 'Rp 0');
+  assert.equal(money(12500).replace(/\u00a0/g, ' '), 'Rp 12.500');
 });
 
 test('csvCell quotes cells and neutralizes spreadsheet formulas', () => {
