@@ -48,6 +48,7 @@ import {
 import { API, request } from "../../services/api.js";
 import SearchableProductSelect from "../../components/SearchableProductSelect.js";
 import ActionModal from "../../components/ActionModal.js";
+import { useToast } from "../../components/ToastProvider.js";
 import { parseBankCsv } from "../../services/bank-csv.js";
 import {
   today,
@@ -200,6 +201,7 @@ export function BalanceSheet({ token }: { token: string }) {
 }
 
 export function Accounting({ token }: { token: string }) {
+  const toast = useToast();
   const [from, setFrom] = useState(() =>
     new Date(new Date().getFullYear(), new Date().getMonth(), 1).toLocaleDateString("en-CA"),
   );
