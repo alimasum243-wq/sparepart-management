@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { API, request } from '../../services/api.js'
 import ActionModal from '../../components/ActionModal.js'
+import { useToast } from '../../components/ToastProvider.js'
 import { today, money, csvCell, downloadCsv, escapeHtml, printHtml, datetimeLocalNow, datetimeLocalToUtcSql, displayUtcSqlDateTime } from '../../services/formatters.js'
 import type { User, Supplier, Product, Location, Item, Options } from '../../services/types.js'
 
@@ -34,6 +35,7 @@ export function ChannelAudit({token}:{token:string}){
 }
 
 export function ReviewCenter({token}:{token:string}){
+  const toast = useToast();
  const [reports,setReports]=useState<any[]>([]);const [payments,setPayments]=useState<any[]>([]);const [cash,setCash]=useState<any[]>([]);const [cashId,setCashId]=useState('');const [error,setError]=useState('');const [message,setMessage]=useState('');const [details,setDetails]=useState<Record<number,any>>({});const [dueDates,setDueDates]=useState<Record<number,string>>({});
  const [modal,setModal]=useState<{kind:'approve-report'|'reject-report'|'verify-payment'|'reject-payment';row:any}|null>(null);const [reason,setReason]=useState('');
  async function load(){try{const [r,p,c]=await Promise.all([request('/api/admin/sales-reports',token),request('/api/admin/payments',token),request('/api/admin/cash-accounts',token)]);setReports(r.reports||[]);setDueDates(prev=>{const next={...prev};for(const x of r.reports||[]){if(!next[x.id]){const d=new Date(String(x.report_date).slice(0,10)+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1);next[x.id]=x.due_date?String(x.due_date).slice(0,10):d.toISOString().slice(0,10)}}return next});setPayments(p.payments||[]);setCash(c.accounts||[]);if(!cashId&&c.accounts?.length)setCashId(String(c.accounts[0].id))}catch(e){setError(e instanceof Error?e.message:'Gagal memuat laporan')}}
