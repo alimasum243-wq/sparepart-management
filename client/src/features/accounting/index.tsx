@@ -1963,58 +1963,34 @@ export function CashReconciliation({ token }: { token: string }) {
       setBusy(false);
     }
   }
-  async function cancelSession(id: number) {
-    const reason = window.prompt("Alasan pembatalan sesi (minimal 10 karakter):");
-    if (!reason || reason.trim().length < 10) {
-      setError("Pembatalan tidak dilakukan; alasan minimal 10 karakter.");
-      return;
-    }
-    if (!window.confirm("Batalkan sesi yang masih terbuka? Tidak ada jurnal yang akan dibuat."))
-      return;
-    setBusy(true);
-    setError("");
-    setMessage("");
-    try {
-      const d = await request("/api/cash-reconciliation/sessions/" + id + "/cancel", token, {
-        method: "POST",
-        body: JSON.stringify({ reason: reason.trim() }),
-      });
-      setMessage(d.message || "Sesi dibatalkan");
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal membatalkan sesi");
-    } finally {
-      setBusy(false);
-    }
+  function cancelSession(id: number) {
+    setActionSessionId(id); setCancelReason(""); setActionModal("cancel");
   }
-  async function closeSession(id: number) {
+  function closeSession(id: number) {
     const amount = Number(closing[id]);
     if (!Number.isFinite(amount) || amount < 0 || Math.round(amount * 100) !== amount * 100) {
       setError("Saldo tutup harus positif atau nol dan maksimal dua desimal.");
       return;
     }
-    if (
-      !window.confirm(
-        "Tutup sesi? Sistem menghitung pergerakan GL selama sesi; selisih hanya dicatat, tidak membuat jurnal.",
-      )
-    )
+    setActionSessionId(id); setActionModal("close");
+  }
+  async function confirmCashAction() {
+    if (actionSessionId === null || !actionModal) return;
+    if (actionModal === "cancel" && cancelReason.trim().length < 10) {
+      setError("Pembatalan tidak dilakukan; alasan minimal 10 karakter.");
       return;
-    setBusy(true);
-    setError("");
-    setMessage("");
-    try {
-      const d = await request("/api/cash-reconciliation/sessions/" + id + "/close", token, {
-        method: "POST",
-        body: JSON.stringify({ closing_count: amount }),
-      });
-      setMessage(d.message || "Sesi ditutup");
-      setClosing({ ...closing, [id]: "" });
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal menutup sesi");
-    } finally {
-      setBusy(false);
     }
+    const id = actionSessionId;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const d = actionModal === "cancel"
+        ? await request("/api/cash-reconciliation/sessions/" + id + "/cancel", token, {method:"POST",body:JSON.stringify({reason:cancelReason.trim()})})
+        : await request("/api/cash-reconciliation/sessions/" + id + "/close", token, {method:"POST",body:JSON.stringify({closing_count:Number(closing[id])})});
+      setMessage(d.message || (actionModal === "cancel" ? "Sesi dibatalkan" : "Sesi ditutup"));
+      if (actionModal === "close") setClosing({ ...closing, [id]: "" });
+      setActionModal(null); setActionSessionId(null); setCancelReason(""); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Gagal memproses sesi"); }
+    finally { setBusy(false); }
   }
   async function exportPdfHistory() {
     setExporting(true);
