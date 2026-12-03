@@ -40,10 +40,12 @@ router.post('/auth/forgot-password',async(req,res)=>{
  if(rateLimit(key,3,15*60*1000))return res.status(429).json({ok:false,message:'Terlalu banyak permintaan OTP. Coba lagi 15 menit.'});
  const email=String(req.body?.email||'').trim().toLowerCase();
  if(!emailPattern.test(email)||email.length>190)return res.status(400).json({ok:false,message:'Alamat email tidak valid.'});
+ if(rateLimit('forgot-email:'+createHash('sha256').update(email).digest('hex'),3,15*60*1000))return res.status(429).json({ok:false,message:'Terlalu banyak permintaan OTP. Coba lagi 15 menit.'});
  try{
   const [users]=await pool.execute<RowDataPacket[]>(`SELECT id,email FROM users WHERE tenant_id=1 AND LOWER(email)=? AND is_active=1 AND password_hash IS NOT NULL LIMIT 1`,[email]);
   // Always use the same response to avoid revealing whether an account exists.
   if(users.length===1){
+   await pool.execute(`UPDATE auth_password_reset_tokens SET consumed_at=CURRENT_TIMESTAMP WHERE user_id=? AND consumed_at IS NULL`,[Number(users[0].id)]);
    const code=String(randomInt(0,1000000)).padStart(6,'0');
    await pool.execute(`INSERT INTO auth_password_reset_tokens (user_id,code_hash,expires_at) VALUES (?, ?, DATE_ADD(CURRENT_TIMESTAMP,INTERVAL 10 MINUTE))`,[Number(users[0].id),otpHash(code)]);
    try{await sendEmail(email,'OTP pemulihan password Sparepart Management',otpEmail(code,'Pemulihan password'));}catch{
