@@ -3,7 +3,7 @@ import { z } from "zod";
 import { pool } from "../../db.js";
 import { authMiddleware, ownerMiddleware } from "../../distributor.js";
 import { isDateOnly } from "../../validation.js";
-import { createDbHealthRouter } from "./db-health.js";
+import { createDbHealthHandler } from "./db-health.js";
 
 const router = Router();
 
@@ -15,7 +15,7 @@ router.get("/api/health", (_req, res) => {
   });
 });
 
-router.use(createDbHealthRouter(pool, process.env.DB_NAME || "sparepart_db"));
+router.get("/api/health/db", createDbHealthHandler(pool, process.env.DB_NAME || "sparepart_db"));
 
 // Memeriksa tabel database tanpa mengubah data.
 router.get("/api/setup/tables", authMiddleware, ownerMiddleware, async (_req, res) => {
