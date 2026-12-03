@@ -35,6 +35,7 @@ async function requestHealth(
 }
 
 async function closeServer(server: Server): Promise<void> {
+  server.closeAllConnections();
   await new Promise<void>((resolveClose, reject) =>
     server.close((error) => error ? reject(error) : resolveClose())
   );
