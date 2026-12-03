@@ -43,8 +43,10 @@ router.post('/auth/login', async (req,res) => {
     const normalizedEmail = identifier.toLowerCase();
     const [rows] = await pool.execute<RowDataPacket[]>(`SELECT u.id,u.tenant_id,u.username,u.full_name,u.role,u.distributor_id,u.password_hash,u.is_active
       FROM users u JOIN tenants t ON t.id=u.tenant_id AND t.status='ACTIVE'
-      WHERE u.tenant_id=1 AND (u.username=? OR LOWER(u.email)=? OR u.phone=?) AND (t.expires_at IS NULL OR t.expires_at>CURRENT_TIMESTAMP)
-      LIMIT 2`,[identifier,normalizedEmail,identifier]);
+      WHERE (u.username=? OR LOWER(u.email)=? OR u.phone=?)
+        AND (?='' OR t.tenant_code=?)
+        AND (t.expires_at IS NULL OR t.expires_at>CURRENT_TIMESTAMP)
+      LIMIT 2`,[identifier,normalizedEmail,identifier,tenantCode,tenantCode]);
     const user = rows.length===1 ? rows[0] : null;
     if (!user || !user.is_active || !user.password_hash || !verifyPassword(password,String(user.password_hash))) return res.status(401).json({ok:false,message:rows.length>1?'Identitas digunakan di lebih dari satu usaha. Masukkan kode usaha untuk memilih akun yang benar.':'Identitas atau password salah, atau kode usaha tidak cocok.'});
     if (!secret) return res.status(503).json({ok:false,message:'Server belum mengatur AUTH_TOKEN_SECRET.'});
