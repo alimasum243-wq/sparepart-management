@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { LayoutDashboard, Package, ShoppingCart, Truck, ReceiptText, Wallet, BarChart3, X, ShieldCheck, ChevronRight, ChevronDown, ClipboardList, History, RotateCcw, Users } from 'lucide-react'
 
 const navGroups = [
@@ -48,6 +49,13 @@ type Props = {
 }
 
 export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expandedGroups, setExpandedGroups, pendingCounts }: Props) {
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false) }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [menuOpen, setMenuOpen])
+
   const toggleGroup = (label: string) => setExpandedGroups(
     expandedGroups.includes(label) ? expandedGroups.filter((item) => item !== label) : [...expandedGroups, label],
   )
