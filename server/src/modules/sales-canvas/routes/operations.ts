@@ -97,7 +97,7 @@ router.post('/distributor/shortage-claims',authMiddleware,distributor,requireSho
 router.get('/admin/shortage-claims',authMiddleware,ownerMiddleware,async(req,res)=>{
   if(!shortageClaimsEnabled())return res.json({ok:true,enabled:false,claims:[]});
  const status=String(req.query.status||'').toUpperCase();if(status&&!['PENDING','APPROVED','REJECTED'].includes(status))return res.status(400).json({ok:false,message:'Filter status tidak valid.'});
- try{const [rows]=await pool.execute<RowDataPacket[]>(`SELECT c.*,d.distributor_name,i.id item_id,i.product_id,i.product_name_snapshot,i.quantity_claimed,i.quantity_approved,i.unit_cost_snapshot,i.charge_amount,i.decision_note FROM distributor_shortage_claims c JOIN distributors d ON d.id=c.distributor_id LEFT JOIN distributor_shortage_claim_items i ON i.claim_id=c.id WHERE (?='' OR c.status=?) ORDER BY c.created_at DESC,c.id DESC LIMIT 1000`,[status,status]);return res.json({ok:true,claims:rows});}
+ try{const [rows]=await pool.execute<RowDataPacket[]>(`SELECT c.*,d.distributor_name,i.id item_id,i.product_id,i.product_name_snapshot,i.quantity_claimed,i.quantity_approved,i.unit_cost_snapshot,i.charge_amount,i.decision_note FROM distributor_shortage_claims c JOIN distributors d ON d.id=c.distributor_id LEFT JOIN distributor_shortage_claim_items i ON i.claim_id=c.id WHERE (?='' OR c.status=?) ORDER BY c.created_at DESC,c.id DESC LIMIT 1000`,[status,status]);return res.json({ok:true,enabled:true,claims:rows});}
  catch{return res.status(503).json({ok:false,message:'Klaim belum tersedia; pastikan migration 025 diterapkan.'});}
 });
 router.post('/admin/shortage-claims/:id/reject',authMiddleware,ownerMiddleware,requireShortageClaimsEnabled,async(req:AuthedRequest,res)=>{
