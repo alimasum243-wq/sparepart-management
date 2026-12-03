@@ -8,10 +8,12 @@ import {
 } from 'lucide-react'
 import { API, request } from '../../services/api.js'
 import SearchableProductSelect from '../../components/SearchableProductSelect.js'
+import { useToast } from '../../components/ToastProvider.js'
 import { today, money, csvCell, downloadCsv, escapeHtml, printHtml, datetimeLocalNow, datetimeLocalToUtcSql, displayUtcSqlDateTime } from '../../services/formatters.js'
 import type { User, Supplier, Product, Location, Item, Options } from '../../services/types.js'
 
 export function Purchases({token}:{token:string}) {
+  const toast = useToast();
   const [options, setOptions] = useState<Options>({ suppliers: [], products: [], locations: [], cash_accounts: [] })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
