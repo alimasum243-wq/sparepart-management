@@ -60,7 +60,7 @@ test("tenant identity is never sourced from browser-controlled input", () => {
 test("shared tenant helpers require tenantId and keep tenant predicates", () => {
   const source = fs.readFileSync(path.join(root, "src/modules/shared.ts"), "utf8");
   for (const name of ["getWarehouseLocationId", "stockBalanceAtLocation", "refreshProductAverageCost", "assertAccountingPeriodOpen", "assertCashBalance"]) {
-    const match = source.match(new RegExp(`export (?:const|async function) ${name}[\\s\\S]*?\\n\\}`));
+    const match = source.match(new RegExp(`export (?:const|async function) ${name}[\\s\\S]*?(?=\\nexport |$)`));
     assert.ok(match, `shared helper missing: ${name}`);
     assert.match(match[0], /tenantId/, `${name} must accept/use tenantId`);
     assert.match(match[0], /tenant_id/, `${name} must scope SQL by tenant_id`);
