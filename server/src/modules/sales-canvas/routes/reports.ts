@@ -123,7 +123,7 @@ router.get('/admin/audit/remittances',authMiddleware,ownerMiddleware,async(req,r
 router.get('/admin/sales-reports',authMiddleware,ownerMiddleware,async(_req,res)=>{const [rows]=await pool.query<RowDataPacket[]>(`SELECT r.*,d.distributor_name,COALESCE(x.sales_total,0) sales_total,COALESCE(x.cost_total,0) cost_total FROM distributor_sales_reports r JOIN distributors d ON d.id=r.distributor_id LEFT JOIN (SELECT report_id,SUM(line_total) sales_total,SUM(cost_total) cost_total FROM distributor_sales_report_items GROUP BY report_id) x ON x.report_id=r.id ORDER BY r.created_at DESC`);res.json({ok:true,reports:rows});});
 router.post('/admin/sales-reports/:id/approve',authMiddleware,ownerMiddleware,async(req:AuthedRequest,res)=>{
  const dueInput=req.body?.due_date; if(dueInput!=null&&!isDateOnly(String(dueInput)))return res.status(400).json({ok:false,message:'Tanggal jatuh tempo tidak valid.'});
- const conn=await pool.getConnection();try{await conn.beginTransaction();const id=Number(req.params.id);const [rs]=await conn.execute<RowDataPacket[]>(`SELECT * FROM distributor_sales_reports WHERE id=? AND status='SUBMITTED' FOR UPDATE`,[id]);if(!rs.length)throw new Error('Laporan tidak ditemukan atau sudah diproses.');const report=rs[0];await assertAccountingPeriodOpen(conn,dateOnly(report.report_date,Number((req as any).tenantId)));const [items]=await conn.execute<RowDataPacket[]>(`SELECT * FROM distributor_sales_report_items WHERE report_id=?`,[id]);if(!items.length)throw new Error('Laporan tidak memiliki rincian.');
+ const conn=await pool.getConnection();try{await conn.beginTransaction();const id=Number(req.params.id);const [rs]=await conn.execute<RowDataPacket[]>(`SELECT * FROM distributor_sales_reports WHERE id=? AND status='SUBMITTED' FOR UPDATE`,[id]);if(!rs.length)throw new Error('Laporan tidak ditemukan atau sudah diproses.');const report=rs[0];await assertAccountingPeriodOpen(conn,dateOnly(report.report_date),Number((req as any).tenantId));const [items]=await conn.execute<RowDataPacket[]>(`SELECT * FROM distributor_sales_report_items WHERE report_id=?`,[id]);if(!items.length)throw new Error('Laporan tidak memiliki rincian.');
   const [loc]=await conn.execute<RowDataPacket[]>(`SELECT id FROM stock_locations WHERE distributor_id=? AND location_type='DISTRIBUTOR' AND is_active=1 LIMIT 1 FOR UPDATE`,[report.distributor_id]);if(!loc.length)throw new Error('Lokasi stok distributor tidak ditemukan.');
   for(const item of items){
    const [productLock]=await conn.execute<RowDataPacket[]>(`SELECT id FROM products WHERE id=? AND is_active=1 FOR UPDATE`,[Number(item.product_id)]);
@@ -170,7 +170,7 @@ router.post('/distributor/payments',authMiddleware,distributor,async(req:AuthedR
  const conn=await pool.getConnection();
  try{
   await conn.beginTransaction();
-  await assertAccountingPeriodOpen(conn,dateOnly(payment_date,Number((req as any).tenantId)));
+  await assertAccountingPeriodOpen(conn,dateOnly(payment_date),Number((req as any).tenantId));
   const distributorId=req.identity!.distributorId!;
   // Serialize balance checks for this distributor to prevent concurrent submissions exceeding receivables.
   const [locked]=await conn.execute<RowDataPacket[]>(`SELECT id FROM distributors WHERE id=? AND is_active=1 FOR UPDATE`,[distributorId]);
@@ -198,7 +198,7 @@ router.post('/distributor/payments',authMiddleware,distributor,async(req:AuthedR
  }finally{conn.release();}
 });
 router.get('/admin/payments',authMiddleware,ownerMiddleware,async(_req,res)=>{const [rows]=await pool.query<RowDataPacket[]>(`SELECT p.*,d.distributor_name FROM distributor_payment_submissions p JOIN distributors d ON d.id=p.distributor_id ORDER BY p.created_at DESC`);res.json({ok:true,payments:rows});});
-router.post('/admin/payments/:id/verify',authMiddleware,ownerMiddleware,async(req:AuthedRequest,res)=>{const conn=await pool.getConnection();try{await conn.beginTransaction();const [rows]=await conn.execute<RowDataPacket[]>(`SELECT * FROM distributor_payment_submissions WHERE id=? AND status='PENDING' FOR UPDATE`,[Number(req.params.id)]);if(!rows.length)throw new Error('Pembayaran tidak ditemukan atau sudah diproses.');const p=rows[0];await assertAccountingPeriodOpen(conn,dateOnly(p.payment_date,Number((req as any).tenantId)));
+router.post('/admin/payments/:id/verify',authMiddleware,ownerMiddleware,async(req:AuthedRequest,res)=>{const conn=await pool.getConnection();try{await conn.beginTransaction();const [rows]=await conn.execute<RowDataPacket[]>(`SELECT * FROM distributor_payment_submissions WHERE id=? AND status='PENDING' FOR UPDATE`,[Number(req.params.id)]);if(!rows.length)throw new Error('Pembayaran tidak ditemukan atau sudah diproses.');const p=rows[0];await assertAccountingPeriodOpen(conn,dateOnly(p.payment_date),Number((req as any).tenantId));
 // Serialize verifications and submissions against the same distributor balance row.
 const [distributorLock]=await conn.execute<RowDataPacket[]>(`SELECT id FROM distributors WHERE id=? AND is_active=1 FOR UPDATE`,[Number(p.distributor_id)]);
 if(!distributorLock.length)throw new Error('Distributor tidak aktif atau tidak ditemukan.');
