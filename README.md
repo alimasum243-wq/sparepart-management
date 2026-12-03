@@ -1,6 +1,6 @@
 # Sparepart Management System
 
-Aplikasi untuk mengelola usaha sparepart kompor Hj. Umiyati.
+Aplikasi untuk mengelola usaha sparepart 
 
 **Teknologi:** React, TypeScript, Express, Node.js, dan TiDB Cloud.
 
