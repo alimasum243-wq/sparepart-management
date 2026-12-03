@@ -10,7 +10,10 @@ const port = Number(process.env.TEST_TIDB_PORT || process.env.TIDB_PORT || 4000)
 const user = process.env.TEST_TIDB_USER || process.env.TIDB_USER;
 const password = process.env.TEST_TIDB_PASSWORD ?? process.env.TIDB_PASSWORD;
 const database = "sparepart_tenant_migration_test";
-const sslEnabled = String(process.env.DB_SSL ?? "true").toLowerCase() === "true";
+const sslEnabled = String(process.env.DB_SSL ?? "false").toLowerCase() === "true" || String(host ?? "").toLowerCase().endsWith(".tidbcloud.com");
+const sslConfig = process.env.DB_SSL_CA
+  ? { ca: process.env.DB_SSL_CA }
+  : { rejectUnauthorized: true };
 
 assert.ok(host, "TEST_TIDB_HOST is required.");
 assert.ok(user, "TEST_TIDB_USER is required.");
@@ -30,7 +33,7 @@ async function connectWhenReady() {
         connectTimeout: 5000,
         multipleStatements: true,
         // TiDB Cloud Serverless public endpoints require TLS; Node.js uses its trusted root CAs.
-        ...(sslEnabled ? { ssl: { minVersion: "TLSv1.2" } } : {}),
+        ...(sslEnabled ? { ssl: { minVersion: "TLSv1.2", ...sslConfig } } : {}),
       });
       const [rows] = await connection.query("SELECT DATABASE() AS database_name");
       assert.equal(rows[0]?.database_name, database, "Refusing to run outside the isolated tenant test database.");
