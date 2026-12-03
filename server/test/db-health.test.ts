@@ -1,4 +1,5 @@
 import test from "node:test";
+import express from "express";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -117,5 +118,56 @@ test("migration 030 provisions tenant identity columns and tenant registry requi
       migration030.includes(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1`),
       `Migration 030 must add tenant_id to ${table}`
     );
+  }
+});
+
+
+test("GET /api/health/db responds through a real Express HTTP server", async () => {
+  let mode: "compatible" | "missing" = "compatible";
+  const db = {
+    query: async (sql: string) => {
+      if (sql.startsWith("SELECT 1")) return [[], []];
+      const rows = schemaRows();
+      return [mode === "compatible"
+        ? rows
+        : rows.filter((row) => !(row.tableName === "users" && row.columnName === "password_hash")), []];
+    }
+  };
+
+  const app = express();
+  app.use(createDbHealthRouter(db as unknown as Pick<Pool, "query">, "sparepart_db"));
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve, reject) => {
+    server.once("listening", resolve);
+    server.once("error", reject);
+  });
+
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+
+  try {
+    const baseUrl = `http://127.0.0.1:${address.port}/api/health/db`;
+    const compatibleResponse = await fetch(baseUrl);
+    assert.equal(compatibleResponse.status, 200);
+    assert.deepEqual(await compatibleResponse.json(), {
+      ok: true,
+      database: "connected",
+      schema: "compatible"
+    });
+
+    mode = "missing";
+    const incompatibleResponse = await fetch(baseUrl);
+    assert.equal(incompatibleResponse.status, 503);
+    assert.deepEqual(await incompatibleResponse.json(), {
+      ok: false,
+      database: "connected",
+      schema: "incompatible",
+      message: "Database terhubung, tetapi struktur tabel autentikasi belum lengkap."
+    });
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => error ? reject(error) : resolve());
+    });
   }
 });
