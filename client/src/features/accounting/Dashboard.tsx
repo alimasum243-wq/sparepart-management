@@ -14,7 +14,7 @@ import { request } from "../../services/api.js";
 import { money } from "../../services/formatters.js";
 import type { User } from "../../services/types.js";
 
-type PendingCounts = { sales: number; payments: number; claims: number };
+type PendingCounts = { sales: number; payments: number };
 
 type DashboardSummary = {
   as_of?: string;
@@ -65,7 +65,6 @@ export function Dashboard({ token, onNavigate, pendingCounts }: Props) {
   const pendingActions = [
     { label: "Laporan penjualan menunggu", count: pendingCounts.sales, target: "Review & Setoran Sales" },
     { label: "Setoran menunggu verifikasi", count: pendingCounts.payments, target: "Review & Setoran Sales" },
-    { label: "Klaim kekurangan menunggu", count: pendingCounts.claims, target: "Klaim Kekurangan" },
   ].filter((item) => item.count > 0);
 
   const quickLinks = [
