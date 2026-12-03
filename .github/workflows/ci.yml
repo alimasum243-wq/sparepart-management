@@ -38,5 +38,7 @@ jobs:
         run: npm run typecheck --prefix server
       - name: Run server tests
         run: npm test --prefix server
+      - name: TypeScript client no-emit check
+        run: npm run typecheck --prefix client
       - name: Build server and client
         run: npm run build:artifacts
