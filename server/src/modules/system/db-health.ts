@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import type { Pool } from "mysql2/promise";
 
 export const authSchemaRequirements: Record<string, string[]> = {
@@ -11,10 +11,8 @@ export const authSchemaRequirements: Record<string, string[]> = {
   audit_logs: ["tenant_id", "user_id", "action", "entity_type", "entity_id", "description"]
 };
 
-export function createDbHealthRouter(db: Pick<Pool, "query">, databaseName: string) {
-  const router = Router();
-
-  router.get("/api/health/db", async (_req, res) => {
+export function createDbHealthHandler(db: Pick<Pool, "query">, databaseName: string) {
+  return async (_req: Request, res: Response) => {
     try {
       await db.query("SELECT 1 AS connected");
       const [rows] = await db.query(
@@ -52,7 +50,11 @@ export function createDbHealthRouter(db: Pick<Pool, "query">, databaseName: stri
         message: "Koneksi database gagal. Periksa konfigurasi server."
       });
     }
-  });
+  };
+}
 
+export function createDbHealthRouter(db: Pick<Pool, "query">, databaseName: string) {
+  const router = Router();
+  router.get("/api/health/db", createDbHealthHandler(db, databaseName));
   return router;
 }
