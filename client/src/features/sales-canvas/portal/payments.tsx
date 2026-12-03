@@ -1,7 +1,20 @@
+import { Package, RefreshCw } from "lucide-react";
 import SearchableProductSelect from "../../../components/SearchableProductSelect.js";
-
-type Props = Record<string, any>;
-
+import { today, money } from "../../../services/formatters.js";
+type Props = Record<string, any> & {
+  stock: any[];
+  deliveryHistory: any[];
+  salesHistory: any[];
+  paymentHistory: any[];
+  returnHistory: any[];
+  receivableNotes: any[];
+  allocations: any[];
+  returnItems: any[];
+  saleItems: any[];
+  deliveryNotes: any[];
+  salesNotes: any[];
+  custodyReconciliation: any[];
+};
 export function PaymentsTab(props: Props) {
   const { token, user, activeTab, stock, deliveryHistory, salesHistory, paymentHistory, returnHistory, receivableNotes, allocationDetail, allocations, returnDate, returnNotes, returnItems, summary, lastNote, error, receivableError, message, loading, busy, saleDate, saleArea, saleItems, saleNotes, paymentDate, paymentAmount, paymentMethod, proof, paymentNotes, deliveryNotes, salesNotes, quantityByUnit, quantityLabel, totalValue, pending, openForPayment, custodyReconciliation, reportTotal, setStock, setDeliveryHistory, setSalesHistory, setPaymentHistory, setReturnHistory, setReceivableNotes, setAllocationDetail, setAllocations, setReturnDate, setReturnNotes, setReturnItems, setSummary, setLastNote, setError, setReceivableError, setMessage, setLoading, setBusy, setSaleDate, setSaleArea, setSaleItems, setSaleNotes, setPaymentDate, setPaymentAmount, setPaymentMethod, setProof, setPaymentNotes, load, printDeliveryNote, printSalesHistoryNote, submitReport, printSalesNote, submitPayment, showAllocations, submitReturn } = props;
   return <>
