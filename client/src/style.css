@@ -59,7 +59,7 @@ button {
 }
 .nav-caption,
 .eyebrow {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 1.1px;
   color: #8793a5;
@@ -294,13 +294,13 @@ button {
   color: #68778b;
   border-radius: 30px;
   padding: 6px 10px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 }
 footer {
   padding: 30px 0 0;
   color: #9aa4b2;
-  font-size: 10px;
+  font-size: 12px;
 }
 footer span {
   padding: 0 5px;
@@ -527,7 +527,7 @@ footer span {
   font-size: 11px;
 }
 .warehouse-note small {
-  font-size: 10px;
+  font-size: 12px;
   color: #728096;
   margin-top: 4px;
 }
@@ -730,7 +730,7 @@ footer span {
   font-size: 11px;
 }
 .cash-note small {
-  font-size: 10px;
+  font-size: 12px;
   color: #5d7c68;
   margin-top: 4px;
 }
@@ -821,6 +821,8 @@ footer span {
   font: 800 17px Manrope;
 }
 .auth-card h1 {
+  white-space: normal;
+  overflow-wrap: anywhere;
   font: 800 24px Manrope;
   margin: 0;
   color: #203a58;
@@ -905,7 +907,7 @@ footer span {
 .stock-list small {
   display: block;
   color: #8a96a6;
-  font-size: 10px;
+  font-size: 12px;
   margin-top: 4px;
 }
 .stock-list strong {
@@ -996,7 +998,7 @@ footer span {
 .review-row small {
   display: block;
   color: #7f8c9e;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.6;
   margin-top: 4px;
   overflow-wrap: anywhere;
@@ -1037,6 +1039,8 @@ footer span {
   height: 48px;
 }
 .login-card h1 {
+  white-space: normal;
+  overflow-wrap: anywhere;
   font: 800 24px Manrope;
   margin: 0;
   color: #203b5b;
@@ -1159,7 +1163,7 @@ footer span {
   color: #53647b;
 }
 .product-table th {
-  font-size: 10px;
+  font-size: 12px;
   color: #8793a5;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -1173,7 +1177,7 @@ footer span {
   color: #304763;
 }
 .product-table td small {
-  font-size: 10px;
+  font-size: 12px;
   color: #8793a5;
   margin-top: 4px;
 }
@@ -1183,7 +1187,7 @@ footer span {
 }
 .product-actions .secondary-button {
   padding: 7px 9px;
-  font-size: 10px;
+  font-size: 12px;
 }
 .product-table .tag {
   margin: 0;
@@ -1295,7 +1299,7 @@ footer span {
   color: #142c43;
 }
 .login-brand small {
-  font-size: 10px;
+  font-size: 12px;
   color: #a56b35;
 }
 .portal {
@@ -1800,7 +1804,7 @@ footer span {
     border-radius: 10px;
   }
   .distributor-screen .portal-stats small {
-    font-size: 10px;
+    font-size: 12px;
   }
   .distributor-screen .portal-stats strong {
     font-size: 14px;
@@ -1905,7 +1909,7 @@ footer span {
     min-width: 650px;
   }
   .distributor-screen .notice {
-    font-size: 10px;
+    font-size: 12px;
     padding: 10px;
   }
 }
@@ -2201,8 +2205,13 @@ footer span {
   cursor: pointer;
 }
 .searchable-options button:hover,
-.searchable-options button[aria-selected="true"] {
+.searchable-options button[aria-selected="true"],
+.searchable-options button[aria-current="true"] {
   background: #edf3fa;
+}
+.searchable-options button[aria-current="true"] {
+  outline: 2px solid #5482b2;
+  outline-offset: -2px;
 }
 .searchable-options button span {
   font-size: 12px;
@@ -2212,7 +2221,7 @@ footer span {
 .searchable-options p {
   margin: 0;
   color: #7b8799;
-  font-size: 10px;
+  font-size: 12px;
 }
 .searchable-options p {
   padding: 12px;
@@ -2246,7 +2255,7 @@ footer span {
   gap: 3px;
   margin-top: 7px;
   color: #52759a;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 }
 .status-icon.violet {
@@ -2290,7 +2299,7 @@ footer span {
 }
 .portal-tabs button {
   flex: 0 0 auto;
-  min-height: 38px;
+  min-height: 40px;
   padding: 8px 13px;
   border: 0;
   border-radius: 8px;
@@ -2313,7 +2322,7 @@ footer span {
   }
   .portal-tabs button {
     padding-inline: 10px;
-    font-size: 10px;
+    font-size: 12px;
   }
 }
 
@@ -2520,7 +2529,7 @@ footer span {
 }
 .dashboard-kpi-meta {
   color: #8a96a6;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -2616,7 +2625,7 @@ footer span {
   min-width: 0;
 }
 .dashboard-quick-link strong { color: #3b526c; font-size: 12px; }
-.dashboard-quick-link small { color: #8995a5; font-size: 10px; }
+.dashboard-quick-link small { color: #8995a5; font-size: 12px; }
 .dashboard-purchase-summary {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2626,7 +2635,7 @@ footer span {
   border-top: 1px solid #edf0f4;
 }
 .dashboard-purchase-summary > div { display: grid; gap: 5px; min-width: 0; }
-.dashboard-purchase-summary span { color: #8995a5; font-size: 10px; line-height: 1.4; }
+.dashboard-purchase-summary span { color: #8995a5; font-size: 12px; line-height: 1.4; }
 .dashboard-purchase-summary strong {
   color: #344e69;
   font-size: 12px;
@@ -2644,7 +2653,7 @@ footer span {
   .dashboard-heading-actions button { flex: 1; justify-content: center; }
   .dashboard-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .dashboard-kpi { min-height: 148px; padding: 12px; gap: 7px; }
-  .dashboard-kpi-label { font-size: 10px; }
+  .dashboard-kpi-label { font-size: 12px; }
   .dashboard-kpi > strong { font-size: 16px; }
   .dashboard-kpi-meta { font-size: 9px; }
   .dashboard-lower-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -2672,3 +2681,74 @@ footer span {
 .danger-button{min-height:40px;padding:9px 14px;border:1px solid #b42318;border-radius:8px;background:#b42318;color:#fff;font-weight:600;cursor:pointer}
 .danger-button:disabled,.primary-button:disabled,.secondary-button:disabled{opacity:.6;cursor:not-allowed}
 @media (max-width:600px){.modal-backdrop{align-items:flex-end;padding:8px}.action-modal{max-height:calc(100vh - 16px);border-radius:14px;padding:16px}.action-modal-actions{flex-direction:column-reverse}.action-modal-actions button{width:100%}}
+
+
+/* Priority 3A: toast notifications and mobile touch targets */
+button {
+  min-height: 40px;
+}
+body {
+  overflow-x: hidden;
+}
+.main,
+.page-stack,
+.purchase-page,
+.portal,
+.distributor-screen {
+  min-width: 0;
+}
+.toast-viewport {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 100;
+  width: min(380px, calc(100vw - 40px));
+  display: grid;
+  gap: 10px;
+  pointer-events: none;
+}
+.toast {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 11px 12px;
+  border: 1px solid #dfe5ed;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 12px 30px #10243b20;
+  color: #304763;
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: auto;
+}
+.toast-success {
+  border-color: #cce9d6;
+}
+.toast-error {
+  border-color: #f2d1ce;
+}
+.toast button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #728096;
+  cursor: pointer;
+}
+.toast button:hover {
+  background: #f2f4f7;
+}
+@media (max-width: 520px) {
+  .toast-viewport {
+    top: 12px;
+    right: 12px;
+    bottom: auto;
+    width: calc(100vw - 24px);
+  }
+}

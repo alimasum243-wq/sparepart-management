@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { API, request } from '../../services/api.js'
 import ActionModal from '../../components/ActionModal.js'
+import { useToast } from '../../components/ToastProvider.js'
 import { today, money, csvCell, downloadCsv, escapeHtml, printHtml, datetimeLocalNow, datetimeLocalToUtcSql, displayUtcSqlDateTime } from '../../services/formatters.js'
 import type { User, Supplier, Product, Location, Item, Options } from '../../services/types.js'
 
@@ -28,12 +29,13 @@ export function PriceHistory({token}:{token:string}){
 }
 
 export function InventoryAdjustments({token}:{token:string}){
+  const toast = useToast();
  const [options,setOptions]=useState<any>({locations:[],products:[],stock:[]});const [rows,setRows]=useState<any[]>([]);const [type,setType]=useState('OPNAME');const [date,setDate]=useState(today());const [locationId,setLocationId]=useState('');const [reason,setReason]=useState('');const [items,setItems]=useState([{product_id:'',quantity:'1',counted_qty:''}]);const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [message,setMessage]=useState('');const [modal,setModal]=useState<{action:'post'|'cancel';id:number;code:string}|null>(null);
  async function load(){setLoading(true);try{const [o,h]=await Promise.all([request('/api/inventory-adjustments/options',token),request('/api/inventory-adjustments',token)]);setOptions(o);setRows(h.items||[]);if(!locationId&&o.locations?.length)setLocationId(String(o.locations[0].id));}catch(e){setError(e instanceof Error?e.message:'Gagal memuat data opname')}finally{setLoading(false)}}
  useEffect(()=>{load()},[]);
  const locationOptions=options.locations.filter((l:any)=>type==='WRITE_OFF'?l.location_type==='DAMAGED':type==='DAMAGE'?l.location_type!=='DAMAGED':type==='OPENING'?l.location_type==='WAREHOUSE':true);
  const stockQty=(productId:string)=>Number(options.stock?.find((x:any)=>String(x.product_id)===productId&&String(x.location_id)===locationId)?.stock_qty||0);
- async function createDraft(e:FormEvent){e.preventDefault();if(!items.length||items.some(x=>!x.product_id)||new Set(items.map(x=>x.product_id)).size!==items.length){setError('Pilih produk berbeda untuk setiap baris.');return;}setBusy(true);setError('');setMessage('');try{const body={adjustment_type:type,adjustment_date:date,location_id:Number(locationId),reason,items:items.map(x=>type==='OPNAME'?{product_id:Number(x.product_id),counted_qty:Number(x.counted_qty)}:{product_id:Number(x.product_id),quantity:Number(x.quantity)})};const d=await request('/api/inventory-adjustments',token,{method:'POST',body:JSON.stringify(body)});setMessage(`${d.adjustment.adjustment_code} dibuat sebagai draft; saldo belum berubah.`);setItems([{product_id:'',quantity:'1',counted_qty:''}]);setReason('');await load()}catch(e){setError(e instanceof Error?e.message:'Gagal membuat draft')}finally{setBusy(false)}}
+ async function createDraft(e:FormEvent){e.preventDefault();if(!items.length||items.some(x=>!x.product_id)||new Set(items.map(x=>x.product_id)).size!==items.length){setError('Pilih produk berbeda untuk setiap baris.');return;}setBusy(true);setError('');setMessage('');try{const body={adjustment_type:type,adjustment_date:date,location_id:Number(locationId),reason,items:items.map(x=>type==='OPNAME'?{product_id:Number(x.product_id),counted_qty:Number(x.counted_qty)}:{product_id:Number(x.product_id),quantity:Number(x.quantity)})};const d=await request('/api/inventory-adjustments',token,{method:'POST',body:JSON.stringify(body)});setMessage(`${d.adjustment.adjustment_code} dibuat sebagai draft; saldo belum berubah.`);toast.success(`Draft ${d.adjustment.adjustment_code} berhasil dibuat.`);setItems([{product_id:'',quantity:'1',counted_qty:''}]);setReason('');await load()}catch(e){setError(e instanceof Error?e.message:'Gagal membuat draft')}finally{setBusy(false)}}
  async function post(id:number,code:string){setModal({action:'post',id,code})}
  async function cancel(id:number,code:string){setModal({action:'cancel',id,code})}
  async function confirmAdjustment(){if(!modal)return;setBusy(true);setError('');setMessage('');try{const d=await request(`/api/inventory-adjustments/${modal.id}/${modal.action}`,token,{method:modal.action==='post'?'POST':'PATCH'});setMessage(d.message||'Penyesuaian berhasil diproses.');setModal(null);await load()}catch(e){setError(e instanceof Error?e.message:'Gagal memproses adjustment')}finally{setBusy(false)}}
