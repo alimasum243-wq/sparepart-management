@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { InMemoryRateLimitStore } from '../src/modules/sales-canvas/shared.ts';
+process.env.DB_HOST ??= 'test';
+process.env.DB_USER ??= 'test';
+process.env.DB_PASSWORD ??= 'test';
+process.env.DB_NAME ??= 'test';
+
+const { InMemoryRateLimitStore } = await import('../src/modules/sales-canvas/shared.ts');
 
 test('InMemoryRateLimitStore preserves map semantics needed by authRate', () => {
   const store = new InMemoryRateLimitStore();
