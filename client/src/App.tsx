@@ -9,7 +9,7 @@ import { Purchases } from './features/purchasing/Purchases.js'
 import { Returns, SupplierCredits } from './features/purchasing/Returns.js'
 import { AdminConsignments, AdminConsignmentReturns } from './features/sales-canvas/admin.js'
 import { DistributorPortal } from './features/sales-canvas/portal.js'
-import { ChannelAudit, ReviewCenter, ShortageClaims } from './features/sales-canvas/reports.js'
+import { ChannelAudit, ReviewCenter } from './features/sales-canvas/reports.js'
 import { BalanceSheet, Accounting, Dashboard, RetailSales, Expenses, TransactionHistory, ProfitLoss, ReceivablesAging, CashReconciliation, CashManagement, BankReconciliation, InvestorContribution } from './features/accounting/index.js'
 
 export default function App() {
@@ -22,12 +22,12 @@ export default function App() {
   const [apiStatus,setApiStatus]=useState<'checking'|'ok'|'error'>('checking')
   const [authLoading,setAuthLoading]=useState(Boolean(token))
   const [authError,setAuthError]=useState('')
-  const [pendingCounts,setPendingCounts]=useState({sales:0,payments:0,claims:0})
+  const [pendingCounts,setPendingCounts]=useState({sales:0,payments:0})
 
   useEffect(()=>{const syncRoute=()=>setActive(routeLabels[window.location.pathname]||'Dashboard');if(!routeLabels[window.location.pathname])window.history.replaceState({},'','/dashboard');window.addEventListener('popstate',syncRoute);return()=>window.removeEventListener('popstate',syncRoute)},[])
   useEffect(()=>{Promise.all([fetch(`${API}/api/health`,{credentials:'include'}),fetch(`${API}/api/health/db`,{credentials:'include'})]).then(async([api,db])=>{if(!api.ok||!db.ok)throw new Error();const d=await db.json();if(d.ok!==true||d.database!=='connected')throw new Error();setApiStatus('ok')}).catch(()=>setApiStatus('error'))},[])
   useEffect(()=>{if(!token){setAuthLoading(false);return} request('/api/auth/me',token).then(d=>setUser(d.user)).catch(()=>{setToken('cookie');setUser(null)}).finally(()=>setAuthLoading(false))},[token])
-  useEffect(()=>{if(!user||user.role==='DISTRIBUTOR'||!token)return;let alive=true;const load=()=>Promise.all([request('/api/admin/sales-reports',token),request('/api/admin/payments',token),request('/api/admin/shortage-claims?status=PENDING',token)]).then(([r,p,c])=>{if(alive)setPendingCounts({sales:(r.reports||[]).filter((x:any)=>x.status==='SUBMITTED').length,payments:(p.payments||[]).filter((x:any)=>x.status==='PENDING').length,claims:new Set((c.claims||[]).map((x:any)=>x.id)).size})}).catch(()=>{});load();const timer=setInterval(load,60000);return()=>{alive=false;clearInterval(timer)}},[token,user])
+  useEffect(()=>{if(!user||user.role==='DISTRIBUTOR'||!token)return;let alive=true;const load=()=>Promise.all([request('/api/admin/sales-reports',token),request('/api/admin/payments',token)]).then(([r,p])=>{if(alive)setPendingCounts({sales:(r.reports||[]).filter((x:any)=>x.status==='SUBMITTED').length,payments:(p.payments||[]).filter((x:any)=>x.status==='PENDING').length})}).catch(()=>{});load();const timer=setInterval(load,60000);return()=>{alive=false;clearInterval(timer)}},[token,user])
 
   async function login(identifier:string,password:string){setAuthError('');try{const r=await fetch(`${API}/api/auth/login`,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier,password})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.message||'Login gagal.');setToken('cookie');setUser(d.user)}catch(e){setAuthError(e instanceof Error?e.message:'Login gagal.')}}
   async function logout(){try{await fetch(`${API}/api/auth/logout`,{method:'POST',credentials:'include'})}finally{setToken('');setUser(null);setActive('Dashboard');window.history.replaceState({},'','/dashboard')}}
@@ -58,7 +58,7 @@ export default function App() {
        active==='Review & Setoran Sales'?<ReviewCenter token={token}/>:
        active==='Aging Piutang'?<ReceivablesAging token={token}/>:
        active==='Piutang Retur Pemasok'?<SupplierCredits token={token}/>:
-       active==='Klaim Kekurangan'?<ShortageClaims token={token}/>:
+       active==='Klaim Kekurangan'?<section className="panel purchase-panel"><div className="section-head"><div><h2>Klaim Kekurangan Dinonaktifkan</h2><p>Fitur klaim kekurangan belum dibuka untuk operasional karena perlakuan stok, piutang, kas, dan jurnal akuntansinya belum ditetapkan. Pengajuan, persetujuan, dan settlement tidak tersedia.</p></div></div></section>:
        active==='Rekonsiliasi Bank'?<BankReconciliation token={token}/>:
        active==='Kontribusi Investor'?<InvestorContribution token={token}/>:
        <section className="panel coming"><div className="panel-icon"><Package size={24}/></div><h2>{active}</h2><p>Modul ini masih dalam tahap implementasi. Data transaksi tidak diubah dari halaman ini.</p><span className="tag">Dalam pembangunan</span></section>}
