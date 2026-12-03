@@ -57,8 +57,8 @@ DELETE FROM auth_sessions;
 DELETE FROM users WHERE role='DISTRIBUTOR';
 DELETE FROM stock_locations WHERE location_type='DISTRIBUTOR';
 DELETE FROM distributors;
-DELETE FROM suppliers;
 DELETE FROM products;
+DELETE FROM suppliers;
 COMMIT;
 
 -- Verification counts for resettable transaction/master tables.
