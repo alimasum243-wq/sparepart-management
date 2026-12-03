@@ -34,6 +34,12 @@ async function requestHealth(
   };
 }
 
+async function closeServer(server: Server): Promise<void> {
+  await new Promise<void>((resolveClose, reject) =>
+    server.close((error) => error ? reject(error) : resolveClose())
+  );
+}
+
 test("DB health endpoint reports compatible schema", async () => {
   const calls: Array<{ sql: string; values?: unknown[] }> = [];
   const result = await requestHealth(async (sql: string, values?: unknown[]) => {
@@ -47,9 +53,7 @@ test("DB health endpoint reports compatible schema", async () => {
     assert.equal(calls.length, 2);
     assert.deepEqual(calls[1]?.values, ["sparepart_db", "tenants", "users", "auth_sessions", "audit_logs"]);
   } finally {
-    await new Promise<void>((resolveClose, reject) =>
-      result.server.close((error) => error ? reject(error) : resolveClose())
-    );
+    await closeServer(result.server);
   }
 });
 
@@ -63,9 +67,7 @@ test("DB health endpoint reports incompatible schema when a required column is m
     assert.equal(result.body.database, "connected");
     assert.equal(result.body.schema, "incompatible");
   } finally {
-    await new Promise<void>((resolveClose, reject) =>
-      result.server.close((error) => error ? reject(error) : resolveClose())
-    );
+    await closeServer(result.server);
   }
 });
 
@@ -79,9 +81,7 @@ test("DB health endpoint reports unavailable without leaking database errors", a
     assert.equal(result.body.database, "unavailable");
     assert.equal(String(result.body.message).includes("secret-host.internal"), false);
   } finally {
-    await new Promise<void>((resolveClose, reject) =>
-      result.server.close((error) => error ? reject(error) : resolveClose())
-    );
+    await closeServer(result.server);
   }
 });
 
@@ -96,19 +96,24 @@ test("DB health endpoint uses the configured database name", async () => {
     assert.equal(result.status, 200);
     assert.equal(metadataValues?.[0], "custom_sparepart_db");
   } finally {
-    await new Promise<void>((resolveClose, reject) =>
-      result.server.close((error) => error ? reject(error) : resolveClose())
-    );
+    await closeServer(result.server);
   }
 });
 
 test("health-check column requirements exist in the current schema snapshot", () => {
   for (const [table, columns] of Object.entries(authSchemaRequirements)) {
-    const tableMatch = schemaSql.match(new RegExp(`CREATE TABLE \`?${table}\`?\\s*\\(([\\s\\S]*?)\\)\\s*ENGINE`, "i"));
-    assert.ok(tableMatch, `Missing CREATE TABLE definition for ${table} in database/schema_current.sql`);
+    const tableStart = schemaSql.indexOf(`CREATE TABLE \`${table}\``);
+    assert.notEqual(tableStart, -1, `Missing CREATE TABLE definition for ${table} in database/schema_current.sql`);
+    const tableEnd = schemaSql.indexOf(") ENGINE", tableStart);
+    assert.notEqual(tableEnd, -1, `Malformed CREATE TABLE definition for ${table}`);
+    const tableDefinition = schemaSql.slice(tableStart, tableEnd);
     const declaredColumns = new Set(
-      [...tableMatch[1].matchAll(/^\\s*\`([^\`]+)\`/gm)].map((match) => match[1])
+      tableDefinition.split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line.startsWith("`"))
+        .map((line) => line.slice(1, line.indexOf("`", 1)))
     );
+
     for (const column of columns) {
       assert.ok(declaredColumns.has(column), `Missing required column ${table}.${column} in database/schema_current.sql`);
     }
@@ -116,11 +121,14 @@ test("health-check column requirements exist in the current schema snapshot", ()
 });
 
 test("migration 030 provisions tenant identity columns and tenant registry required by health check", () => {
-  assert.match(migration030, /CREATE TABLE IF NOT EXISTS tenants[\\s\\S]*?status VARCHAR\\(20\\)[\\s\\S]*?expires_at DATETIME/i);
+  assert.ok(migration030.includes("CREATE TABLE IF NOT EXISTS tenants"));
+  assert.ok(migration030.includes("status VARCHAR(20)"));
+  assert.ok(migration030.includes("expires_at DATETIME"));
+
   for (const table of ["users", "auth_sessions", "audit_logs"]) {
-    assert.match(
-      migration030,
-      new RegExp(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1`, "i")
+    assert.ok(
+      migration030.includes(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1`),
+      `Migration 030 must add tenant_id to ${table}`
     );
   }
 });
