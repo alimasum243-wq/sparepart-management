@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Menu, LogOut, Package } from 'lucide-react'
 import Login from './features/auth/Login.js'
 import Sidebar from './components/Sidebar.js'
-import { API, request } from './services/api.js'
+import { API, parseApiResponse, request } from './services/api.js'
 import type { User } from './services/types.js'
 import { StockCard, Products, PriceHistory, InventoryAdjustments } from './features/inventory/index.js'
 import { Purchases } from './features/purchasing/Purchases.js'
@@ -23,11 +23,11 @@ export default function App() {
   const [authError,setAuthError]=useState('')
   const [pendingCounts,setPendingCounts]=useState({sales:0,payments:0,claims:0})
 
-  useEffect(()=>{Promise.all([fetch(`${API}/api/health`,{credentials:'include'}),fetch(`${API}/api/health/db`,{credentials:'include'})]).then(async([api,db])=>{if(!api.ok||!db.ok)throw new Error();const d=await db.json();if(d.ok!==true||d.database!=='connected')throw new Error();setApiStatus('ok')}).catch(()=>setApiStatus('error'))},[])
+  useEffect(()=>{Promise.all([fetch(`${API}/api/health`,{credentials:'include'}),fetch(`${API}/api/health/db`,{credentials:'include'})]).then(async([api,db])=>{if(!api.ok||!db.ok)throw new Error();const d=await parseApiResponse(db);if(d.ok!==true||d.database!=='connected')throw new Error();setApiStatus('ok')}).catch(()=>setApiStatus('error'))},[])
   useEffect(()=>{if(!token){setAuthLoading(false);return} request('/api/auth/me',token).then(d=>setUser(d.user)).catch(()=>{setToken('cookie');setUser(null)}).finally(()=>setAuthLoading(false))},[token])
   useEffect(()=>{if(!user||user.role==='DISTRIBUTOR'||!token)return;let alive=true;const load=()=>Promise.all([request('/api/admin/sales-reports',token),request('/api/admin/payments',token),request('/api/admin/shortage-claims?status=PENDING',token)]).then(([r,p,c])=>{if(alive)setPendingCounts({sales:(r.reports||[]).filter((x:any)=>x.status==='SUBMITTED').length,payments:(p.payments||[]).filter((x:any)=>x.status==='PENDING').length,claims:new Set((c.claims||[]).map((x:any)=>x.id)).size})}).catch(()=>{});load();const timer=setInterval(load,60000);return()=>{alive=false;clearInterval(timer)}},[token,user])
 
-  async function login(identifier:string,password:string){setAuthError('');try{const r=await fetch(`${API}/api/auth/login`,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier,password})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.message||'Login gagal.');setToken('cookie');setUser(d.user)}catch(e){setAuthError(e instanceof Error?e.message:'Login gagal.')}}
+  async function login(identifier:string,password:string){setAuthError('');try{const response=await fetch(`${API}/api/auth/login`,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier,password})});const d=await parseApiResponse(response);if(!response.ok||!d.ok)throw new Error(d.message||'Login gagal.');setToken('cookie');setUser(d.user)}catch(e){setAuthError(e instanceof Error?e.message:'Login gagal.')}}
   async function logout(){try{await fetch(`${API}/api/auth/logout`,{method:'POST',credentials:'include'})}finally{setToken('');setUser(null);setActive('Dashboard')}}
 
   if(authLoading)return <div className="panel loading-panel">Memeriksa sesi masuk...</div>
