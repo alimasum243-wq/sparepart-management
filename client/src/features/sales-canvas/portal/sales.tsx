@@ -50,7 +50,7 @@ export function SalesTab(props: Props) {
               </small>
             </label>
           </div>
-          {saleItems.map((it, i) => (
+          {saleItems.map((it: any, i: number) => (
             <div className="item-fields" key={i}>
               <label className="field">
                 Barang *
@@ -58,8 +58,8 @@ export function SalesTab(props: Props) {
                   products={stock}
                   value={it.product_id}
                   onChange={(value) =>
-                    setSaleItems((a) =>
-                      a.map((x, j) => (j === i ? { ...x, product_id: value } : x)),
+                    setSaleItems((a: any) =>
+                      a.map((x: any, j: number) => (j === i ? { ...x, product_id: value } : x)),
                     )
                   }
                   required
@@ -75,8 +75,8 @@ export function SalesTab(props: Props) {
                   step="0.001"
                   value={it.quantity}
                   onChange={(e) =>
-                    setSaleItems((a) =>
-                      a.map((x, j) => (j === i ? { ...x, quantity: e.target.value } : x)),
+                    setSaleItems((a: any) =>
+                      a.map((x: any, j: number) => (j === i ? { ...x, quantity: e.target.value } : x)),
                     )
                   }
                   required
@@ -88,7 +88,7 @@ export function SalesTab(props: Props) {
                   {money(
                     (Number(it.quantity) || 0) *
                       Number(
-                        stock.find((p) => String(p.product_id) === it.product_id)
+                        stock.find((p: any) => String(p.product_id) === it.product_id)
                           ?.distributor_price || 0,
                       ),
                   )}
@@ -98,7 +98,7 @@ export function SalesTab(props: Props) {
                 type="button"
                 className="remove-button"
                 onClick={() =>
-                  setSaleItems((a) => (a.length === 1 ? a : a.filter((_, j) => j !== i)))
+                  setSaleItems((a: any) => (a.length === 1 ? a : a.filter((_: any, j: number) => j !== i)))
                 }
               >
                 Hapus
@@ -109,7 +109,7 @@ export function SalesTab(props: Props) {
             <button
               type="button"
               className="secondary-button"
-              onClick={() => setSaleItems((a) => [...a, { product_id: "", quantity: "1" }])}
+              onClick={() => setSaleItems((a: any) => [...a, { product_id: "", quantity: "1" }])}
             >
               Tambah barang
             </button>

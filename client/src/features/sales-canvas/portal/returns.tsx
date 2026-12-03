@@ -39,7 +39,7 @@ export function ReturnsTab(props: Props) {
               required
             />
           </label>
-          {returnItems.map((it, i) => (
+          {returnItems.map((it: any, i: number) => (
             <div className="item-fields" key={i}>
               <label className="field">
                 Barang *
@@ -47,8 +47,8 @@ export function ReturnsTab(props: Props) {
                   products={stock}
                   value={it.product_id}
                   onChange={(value) =>
-                    setReturnItems((a) =>
-                      a.map((x, j) => (j === i ? { ...x, product_id: value } : x)),
+                    setReturnItems((a: any) =>
+                      a.map((x: any, j: number) => (j === i ? { ...x, product_id: value } : x)),
                     )
                   }
                   required
@@ -64,8 +64,8 @@ export function ReturnsTab(props: Props) {
                   max="1000000"
                   value={it.quantity}
                   onChange={(e) =>
-                    setReturnItems((a) =>
-                      a.map((x, j) => (j === i ? { ...x, quantity: e.target.value } : x)),
+                    setReturnItems((a: any) =>
+                      a.map((x: any, j: number) => (j === i ? { ...x, quantity: e.target.value } : x)),
                     )
                   }
                   required
@@ -76,8 +76,8 @@ export function ReturnsTab(props: Props) {
                 <select
                   value={it.item_condition}
                   onChange={(e) =>
-                    setReturnItems((a) =>
-                      a.map((x, j) => (j === i ? { ...x, item_condition: e.target.value } : x)),
+                    setReturnItems((a: any) =>
+                      a.map((x: any, j: number) => (j === i ? { ...x, item_condition: e.target.value } : x)),
                     )
                   }
                 >
@@ -89,7 +89,7 @@ export function ReturnsTab(props: Props) {
                 type="button"
                 className="remove-button"
                 onClick={() =>
-                  setReturnItems((a) => (a.length === 1 ? a : a.filter((_, j) => j !== i)))
+                  setReturnItems((a: any) => (a.length === 1 ? a : a.filter((_: any, j: number) => j !== i)))
                 }
               >
                 Hapus
@@ -101,7 +101,7 @@ export function ReturnsTab(props: Props) {
               type="button"
               className="secondary-button"
               onClick={() =>
-                setReturnItems((a) => [
+                setReturnItems((a: any) => [
                   ...a,
                   { product_id: "", quantity: "1", item_condition: "GOOD" },
                 ])
