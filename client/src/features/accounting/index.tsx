@@ -270,7 +270,7 @@ export function Accounting({ token }: { token: string }) {
           })),
         }),
       });
-      setMessage(`${d.message} Nomor ${d.journal_code}`);
+      setMessage(`${d.message} Nomor ${d.journal_code}`); toast.success(`${d.message} Nomor ${d.journal_code}`);
       setDesc("");
       setLines([
         { account_id: "", debit: "", credit: "", description: "" },
@@ -278,7 +278,7 @@ export function Accounting({ token }: { token: string }) {
       ]);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal memposting jurnal");
+      setError(e instanceof Error ? e.message : "Gagal memposting jurnal"); toast.error(e instanceof Error ? e.message : "Gagal memposting jurnal");
     }
   }
   async function closePeriod(e: FormEvent) {
@@ -294,7 +294,7 @@ export function Accounting({ token }: { token: string }) {
         method: "POST",
         body: JSON.stringify({ period_start: closeStart, period_end: closeEnd, note: closeNote }),
       });
-      setMessage(d.message);
+      setMessage(d.message); toast.success(d.message);
       setCloseNote("");
       await load();
     } catch (e) {
