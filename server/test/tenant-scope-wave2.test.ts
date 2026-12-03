@@ -63,8 +63,6 @@ test("shared tenant helpers require tenantId and keep tenant predicates", () => 
     const match = source.match(new RegExp(`export (?:const|async function) ${name}[\\s\\S]*?\\n\\}`));
     assert.ok(match, `shared helper missing: ${name}`);
     assert.match(match[0], /tenantId/, `${name} must accept/use tenantId`);
-    if (name !== "assertAccountingPeriodOpen" || !/accounting_period_guard/.test(match[0])) {
-      assert.match(match[0], /tenant_id/, `${name} must scope SQL by tenant_id`);
-    }
+    assert.match(match[0], /tenant_id/, `${name} must scope SQL by tenant_id`);
   }
 });
