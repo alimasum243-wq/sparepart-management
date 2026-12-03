@@ -24,7 +24,7 @@ router.get("/api/returns/options",async (req,res)=>{
      pi.id purchase_item_id,pi.product_id,pi.product_name_snapshot,pi.quantity,pi.unit_cost,
      GREATEST(pi.quantity-COALESCE(r.returned_qty,0),0) remaining_qty
    FROM purchases p JOIN suppliers s ON s.id=p.supplier_id AND s.tenant_id=p.tenant_id JOIN purchase_items pi ON pi.purchase_id=p.id AND pi.tenant_id=p.tenant_id
-   LEFT JOIN (SELECT purchase_item_id,SUM(quantity) returned_qty FROM purchase_return_items WHERE tenant_id=? GROUP BY purchase_item_id) r ON r.purchase_item_id=pi.id AND pi.tenant_id=?
+   LEFT JOIN (SELECT pri.purchase_item_id,SUM(pri.quantity) returned_qty FROM purchase_return_items pri WHERE pri.tenant_id=? GROUP BY pri.purchase_item_id) r ON r.purchase_item_id=pi.id AND pi.tenant_id=?
    WHERE p.tenant_id=? AND p.status='POSTED' AND pi.quantity>COALESCE(r.returned_qty,0)
    ORDER BY p.purchase_date DESC,p.id DESC
   `,[tenantId,tenantId,tenantId]);
@@ -33,7 +33,7 @@ router.get("/api/returns/options",async (req,res)=>{
      si.quantity,si.unit_price,si.unit_cost,
      GREATEST(si.quantity-COALESCE(r.returned_qty,0),0) remaining_qty
    FROM retail_sales s JOIN retail_sale_items si ON si.sale_id=s.id AND si.tenant_id=s.tenant_id
-   LEFT JOIN (SELECT retail_sale_item_id,SUM(quantity) returned_qty FROM retail_sale_return_items WHERE tenant_id=? GROUP BY retail_sale_item_id) r ON r.retail_sale_item_id=si.id AND si.tenant_id=?
+   LEFT JOIN (SELECT rsri.retail_sale_item_id,SUM(rsri.quantity) returned_qty FROM retail_sale_return_items rsri WHERE rsri.tenant_id=? GROUP BY rsri.retail_sale_item_id) r ON r.retail_sale_item_id=si.id AND si.tenant_id=?
    WHERE s.tenant_id=? AND s.status='POSTED' AND si.quantity>COALESCE(r.returned_qty,0)
    ORDER BY s.sale_date DESC,s.id DESC
   `,[tenantId,tenantId,tenantId]);
@@ -44,7 +44,7 @@ router.get("/api/returns/options",async (req,res)=>{
      GREATEST(i.quantity_sold-COALESCE(x.returned_qty,0),0) remaining_qty
    FROM distributor_sales_reports r JOIN distributors d ON d.id=r.distributor_id AND d.tenant_id=r.tenant_id
    JOIN distributor_sales_report_items i ON i.report_id=r.id AND i.tenant_id=r.tenant_id
-   LEFT JOIN (SELECT sales_report_item_id,SUM(quantity) returned_qty FROM distributor_sales_return_items WHERE tenant_id=? GROUP BY sales_report_item_id) x ON x.sales_report_item_id=i.id AND i.tenant_id=?
+   LEFT JOIN (SELECT dsri.sales_report_item_id,SUM(dsri.quantity) returned_qty FROM distributor_sales_return_items dsri WHERE dsri.tenant_id=? GROUP BY dsri.sales_report_item_id) x ON x.sales_report_item_id=i.id AND i.tenant_id=?
    WHERE r.tenant_id=? AND r.status='APPROVED' AND i.quantity_sold>COALESCE(x.returned_qty,0)
    ORDER BY r.report_date DESC,r.id DESC
   `,[tenantId,tenantId,tenantId]);
