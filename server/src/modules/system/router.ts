@@ -53,7 +53,10 @@ router.get("/api/health/db", async (_req, res) => {
     }
 
     return res.json({ ok: true, database: "connected", schema: "compatible" });
-  } catch {
+  } catch (error) {
+    // Keep detailed diagnostics in server runtime logs; never expose DB details to clients.
+    const diagnostic = error instanceof Error ? error.message : String(error);
+    console.error("[health/db] Database probe failed:", diagnostic);
     return res.status(503).json({
       ok: false,
       database: "unavailable",
