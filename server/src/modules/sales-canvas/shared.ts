@@ -16,11 +16,26 @@ export const todayJakarta = ():string => {
 // Basic per-process throttling for sensitive auth endpoints. Production deployments
 // should also enforce edge/WAF limits because this map is not shared across instances.
 export type RateEntry = { count:number; resetAt:number };
-export const authRate = new Map<string,RateEntry>();
+export interface RateLimitStore {
+  readonly size:number;
+  get(key:string):RateEntry|undefined;
+  set(key:string,value:RateEntry):void;
+  delete(key:string):boolean;
+  entries():IterableIterator<[string,RateEntry]>;
+}
+export class InMemoryRateLimitStore implements RateLimitStore {
+  private readonly buckets = new Map<string,RateEntry>();
+  get size():number { return this.buckets.size; }
+  get(key:string):RateEntry|undefined { return this.buckets.get(key); }
+  set(key:string,value:RateEntry):void { this.buckets.set(key,value); }
+  delete(key:string):boolean { return this.buckets.delete(key); }
+  entries():IterableIterator<[string,RateEntry]> { return this.buckets.entries(); }
+}
+export const authRate:RateLimitStore = new InMemoryRateLimitStore();
 export const rateLimit = (key:string, max:number, windowMs:number) => {
   const now=Date.now();
   // Bound memory growth from arbitrary client IPs and remove expired buckets.
-  if(authRate.size>=2000){for(const [k,v] of authRate)if(v.resetAt<=now)authRate.delete(k);while(authRate.size>=2000){const oldest=authRate.keys().next().value;if(oldest===undefined)break;authRate.delete(oldest);}}
+  if(authRate.size>=2000){for(const [k,v] of authRate.entries())if(v.resetAt<=now)authRate.delete(k);while(authRate.size>=2000){const oldest=authRate.entries().next().value?.[0];if(oldest===undefined)break;authRate.delete(oldest);}}
   const current=authRate.get(key);
   if(!current || current.resetAt<=now){authRate.set(key,{count:1,resetAt:now+windowMs});return false;}
   current.count++;
