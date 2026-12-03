@@ -15,7 +15,6 @@ const navGroups = [
     { label: 'Gudang Sales', icon: Truck },
     { label: 'Review & Setoran Sales', icon: ReceiptText },
     { label: 'Aging Piutang', icon: BarChart3 },
-    { label: 'Klaim Kekurangan', icon: ClipboardList },
     { label: 'Audit Kanal Penjualan', icon: BarChart3 },
   ]},
   { label: 'Retur', items: [
@@ -45,7 +44,7 @@ type Props = {
   setMenuOpen: (value: boolean) => void
   expandedGroups: string[]
   setExpandedGroups: (value: string[]) => void
-  pendingCounts: { sales: number; payments: number; claims: number }
+  pendingCounts: { sales: number; payments: number }
 }
 
 export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expandedGroups, setExpandedGroups, pendingCounts }: Props) {
