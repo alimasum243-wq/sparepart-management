@@ -75,7 +75,8 @@ router.post('/admin/consignment-deliveries/:id/print-request',authMiddleware,own
 
 // === Audit-gap workflows: distributor shortage claims, bank statement reconciliation, investor drill-down ===
 router.get('/distributor/shortage-claims',authMiddleware,distributor,async(req:AuthedRequest,res)=>{
- try{const [rows]=await pool.execute<RowDataPacket[]>(`SELECT c.*,i.id item_id,i.product_id,i.product_name_snapshot,i.quantity_claimed,i.quantity_approved,i.charge_amount,i.decision_note FROM distributor_shortage_claims c LEFT JOIN distributor_shortage_claim_items i ON i.claim_id=c.id WHERE c.distributor_id=? ORDER BY c.created_at DESC,c.id DESC`,[req.identity!.distributorId]);return res.json({ok:true,claims:rows});}
+  if(!shortageClaimsEnabled())return res.json({ok:true,enabled:false,claims:[]});
+ try{const [rows]=await pool.execute<RowDataPacket[]>(`SELECT c.*,i.id item_id,i.product_id,i.product_name_snapshot,i.quantity_claimed,i.quantity_approved,i.charge_amount,i.decision_note FROM distributor_shortage_claims c LEFT JOIN distributor_shortage_claim_items i ON i.claim_id=c.id WHERE c.distributor_id=? ORDER BY c.created_at DESC,c.id DESC`,[req.identity!.distributorId]);return res.json({ok:true,enabled:true,claims:rows});}
  catch{return res.status(503).json({ok:false,message:'Riwayat klaim belum tersedia; pastikan migration 025 telah diterapkan.'});}
 });
 router.post('/distributor/shortage-claims',authMiddleware,distributor,requireShortageClaimsEnabled,async(req:AuthedRequest,res)=>{
@@ -94,6 +95,7 @@ router.post('/distributor/shortage-claims',authMiddleware,distributor,requireSho
  }catch(e){await conn.rollback();return res.status(400).json({ok:false,message:safeOperationalMessage(e,'Gagal mengajukan klaim kekurangan stok.')});}finally{conn.release();}
 });
 router.get('/admin/shortage-claims',authMiddleware,ownerMiddleware,async(req,res)=>{
+  if(!shortageClaimsEnabled())return res.json({ok:true,enabled:false,claims:[]});
  const status=String(req.query.status||'').toUpperCase();if(status&&!['PENDING','APPROVED','REJECTED'].includes(status))return res.status(400).json({ok:false,message:'Filter status tidak valid.'});
  try{const [rows]=await pool.execute<RowDataPacket[]>(`SELECT c.*,d.distributor_name,i.id item_id,i.product_id,i.product_name_snapshot,i.quantity_claimed,i.quantity_approved,i.unit_cost_snapshot,i.charge_amount,i.decision_note FROM distributor_shortage_claims c JOIN distributors d ON d.id=c.distributor_id LEFT JOIN distributor_shortage_claim_items i ON i.claim_id=c.id WHERE (?='' OR c.status=?) ORDER BY c.created_at DESC,c.id DESC LIMIT 1000`,[status,status]);return res.json({ok:true,claims:rows});}
  catch{return res.status(503).json({ok:false,message:'Klaim belum tersedia; pastikan migration 025 diterapkan.'});}
