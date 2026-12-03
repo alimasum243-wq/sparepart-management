@@ -83,11 +83,11 @@ test("Wave 2 inventory/purchasing SQL scopes every tenant-bearing FROM/JOIN tabl
 
       assert.match(normalized, /\btenant_id\b/i, relative + ": SQL without tenant_id: " + normalized.slice(0, 240));
 
-      const requiresQualifiedTenantPredicate = /\\bJOIN\\b/i.test(normalized) || tenantBearingReferences.length > 1;
+      const requiresQualifiedTenantPredicate = /\bJOIN\b/i.test(normalized) || tenantBearingReferences.length > 1;
       for (const { table, alias } of tenantBearingReferences) {
         const predicate = requiresQualifiedTenantPredicate
           ? new RegExp("\\b" + alias + "\\.tenant_id\\b|\\b" + table + "\\.tenant_id\\b", "i")
-          : /\\btenant_id\\b/i;
+          : /\btenant_id\b/i;
         assert.match(
           normalized,
           predicate,
