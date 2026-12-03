@@ -574,7 +574,7 @@ export function Dashboard({
   user: User;
   token: string;
   onNavigate: (page: string) => void;
-  pendingCounts: { sales: number; payments: number; claims: number };
+  pendingCounts: { sales: number; payments: number };
 }) {
   const [summary, setSummary] = useState<any | null>(null);
   const [error, setError] = useState("");
@@ -601,7 +601,6 @@ export function Dashboard({
       count: pendingCounts.payments,
       target: "Review & Setoran Sales",
     },
-    { label: "Klaim kekurangan menunggu", count: pendingCounts.claims, target: "Klaim Kekurangan" },
   ].filter((item) => item.count > 0);
   const cards: Array<{
     label: string;
