@@ -1,14 +1,15 @@
 import { Router, type Request, type Response } from "express";
 import type { Pool } from "mysql2/promise";
 
+// Only require schema used by the currently active single-tenant application.
+// Multi-tenant tables and tenant_id columns are dormant and must not block DB health.
 export const authSchemaRequirements: Record<string, string[]> = {
-  tenants: ["id", "status", "expires_at"],
   users: [
-    "id", "tenant_id", "username", "email", "phone", "full_name",
+    "id", "username", "email", "phone", "full_name",
     "role", "distributor_id", "password_hash", "is_active"
   ],
-  auth_sessions: ["session_id", "user_id", "tenant_id", "expires_at", "revoked_at"],
-  audit_logs: ["tenant_id", "user_id", "action", "entity_type", "entity_id", "description"]
+  auth_sessions: ["session_id", "user_id", "expires_at", "revoked_at"],
+  audit_logs: ["user_id", "action", "entity_type", "entity_id", "description"]
 };
 
 export function createDbHealthHandler(db: Pick<Pool, "query">, databaseName: string) {
@@ -18,7 +19,7 @@ export function createDbHealthHandler(db: Pick<Pool, "query">, databaseName: str
       const [rows] = await db.query(
         `SELECT TABLE_NAME AS tableName, COLUMN_NAME AS columnName
          FROM information_schema.COLUMNS
-         WHERE TABLE_SCHEMA = ? AND TABLE_NAME IN (?, ?, ?, ?)`,
+         WHERE TABLE_SCHEMA = ? AND TABLE_NAME IN (?, ?, ?)`,
         [databaseName, ...Object.keys(authSchemaRequirements)]
       );
 
