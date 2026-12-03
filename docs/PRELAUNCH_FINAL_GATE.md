@@ -2,6 +2,8 @@
 
 **Status: BLOCKED — not approved for real transactions.** A checkbox is completed only after a test and evidence are recorded. Passing CI alone is not business acceptance.
 
+**Operational execution guide:** follow [`docs/GO_LIVE_RUNBOOK.md`](./GO_LIVE_RUNBOOK.md) in order; it is a read-only preflight, controlled transaction UAT, postflight reconciliation, and backup/restore checklist.
+
 ## Critical five-area code audit — reviewed
 - [x] Transaction route review: purchase, retail sale, supplier payment, sale returns, distributor report approval/payment verification, consignment dispatch/return, and stock adjustment use transaction/rollback patterns; journal helper/manual journal enforce balanced totals.
 - [x] Closed-period guard: posting checks serialize through the accounting-period guard; distributor report/payment submissions were corrected to check their transaction dates.
