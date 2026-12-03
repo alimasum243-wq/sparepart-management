@@ -47,6 +47,7 @@ import {
 } from "lucide-react";
 import { API, request } from "../../services/api.js";
 import SearchableProductSelect from "../../components/SearchableProductSelect.js";
+import ActionModal from "../../components/ActionModal.js";
 import { parseBankCsv } from "../../services/bank-csv.js";
 import {
   today,
@@ -218,6 +219,7 @@ export function Accounting({ token }: { token: string }) {
     ),
     [closeEnd, setCloseEnd] = useState(today()),
     [closeNote, setCloseNote] = useState("");
+  const [actionModal, setActionModal] = useState<"journal" | "close-period" | null>(null);
   async function load() {
     setLoading(true);
     setError("");
@@ -246,12 +248,10 @@ export function Accounting({ token }: { token: string }) {
       setError("Jurnal wajib memiliki keterangan, akun lengkap, dan debit/kredit seimbang.");
       return;
     }
-    if (
-      !window.confirm(
-        `Posting jurnal manual ${money(debitTotal)}? Data akan langsung masuk pembukuan.`,
-      )
-    )
-      return;
+    setActionModal("journal");
+  }
+  async function confirmJournal() {
+    setActionModal(null);
     setError("");
     setMessage("");
     try {
@@ -281,12 +281,10 @@ export function Accounting({ token }: { token: string }) {
   }
   async function closePeriod(e: FormEvent) {
     e.preventDefault();
-    if (
-      !window.confirm(
-        `Kunci periode ${closeStart} s.d. ${closeEnd}? Transaksi dan jurnal baru pada rentang tersebut akan ditolak.`,
-      )
-    )
-      return;
+    setActionModal("close-period");
+  }
+  async function confirmClosePeriod() {
+    setActionModal(null);
     setError("");
     setMessage("");
     try {
@@ -559,6 +557,7 @@ export function Accounting({ token }: { token: string }) {
         Penguncian periode ini mencegah posting transaksi baru ke tanggal yang sudah ditutup. Ini
         belum membuat jurnal penutup laba-rugi atau rekonsiliasi bank.
       </div>
+  <ActionModal open={actionModal!==null} title={actionModal==="journal"?"Posting jurnal manual":"Kunci periode akuntansi"} description={actionModal==="journal"?<>Jurnal sebesar <strong>{money(debitTotal)}</strong> akan langsung masuk pembukuan.</>:<>Periode <strong>{closeStart} s.d. {closeEnd}</strong> akan dikunci. Transaksi dan jurnal baru pada rentang tersebut akan ditolak.</>} busy={false} confirmLabel={actionModal==="journal"?"Posting jurnal":"Kunci periode"} onClose={()=>setActionModal(null)} onConfirm={actionModal==="journal"?confirmJournal:confirmClosePeriod}/>
     </section>
   );
 }
@@ -1860,6 +1859,9 @@ export function CashReconciliation({ token }: { token: string }) {
     [loadedTo, setLoadedTo] = useState(""),
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
+  const [actionModal, setActionModal] = useState<"cancel" | "close" | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [actionSessionId, setActionSessionId] = useState<number | null>(null);
   async function load() {
     setLoading(true);
     setError("");
@@ -1960,58 +1962,34 @@ export function CashReconciliation({ token }: { token: string }) {
       setBusy(false);
     }
   }
-  async function cancelSession(id: number) {
-    const reason = window.prompt("Alasan pembatalan sesi (minimal 10 karakter):");
-    if (!reason || reason.trim().length < 10) {
-      setError("Pembatalan tidak dilakukan; alasan minimal 10 karakter.");
-      return;
-    }
-    if (!window.confirm("Batalkan sesi yang masih terbuka? Tidak ada jurnal yang akan dibuat."))
-      return;
-    setBusy(true);
-    setError("");
-    setMessage("");
-    try {
-      const d = await request("/api/cash-reconciliation/sessions/" + id + "/cancel", token, {
-        method: "POST",
-        body: JSON.stringify({ reason: reason.trim() }),
-      });
-      setMessage(d.message || "Sesi dibatalkan");
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal membatalkan sesi");
-    } finally {
-      setBusy(false);
-    }
+  function cancelSession(id: number) {
+    setActionSessionId(id); setCancelReason(""); setActionModal("cancel");
   }
-  async function closeSession(id: number) {
+  function closeSession(id: number) {
     const amount = Number(closing[id]);
     if (!Number.isFinite(amount) || amount < 0 || Math.round(amount * 100) !== amount * 100) {
       setError("Saldo tutup harus positif atau nol dan maksimal dua desimal.");
       return;
     }
-    if (
-      !window.confirm(
-        "Tutup sesi? Sistem menghitung pergerakan GL selama sesi; selisih hanya dicatat, tidak membuat jurnal.",
-      )
-    )
+    setActionSessionId(id); setActionModal("close");
+  }
+  async function confirmCashAction() {
+    if (actionSessionId === null || !actionModal) return;
+    if (actionModal === "cancel" && cancelReason.trim().length < 10) {
+      setError("Pembatalan tidak dilakukan; alasan minimal 10 karakter.");
       return;
-    setBusy(true);
-    setError("");
-    setMessage("");
-    try {
-      const d = await request("/api/cash-reconciliation/sessions/" + id + "/close", token, {
-        method: "POST",
-        body: JSON.stringify({ closing_count: amount }),
-      });
-      setMessage(d.message || "Sesi ditutup");
-      setClosing({ ...closing, [id]: "" });
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal menutup sesi");
-    } finally {
-      setBusy(false);
     }
+    const id = actionSessionId;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const d = actionModal === "cancel"
+        ? await request("/api/cash-reconciliation/sessions/" + id + "/cancel", token, {method:"POST",body:JSON.stringify({reason:cancelReason.trim()})})
+        : await request("/api/cash-reconciliation/sessions/" + id + "/close", token, {method:"POST",body:JSON.stringify({closing_count:Number(closing[id])})});
+      setMessage(d.message || (actionModal === "cancel" ? "Sesi dibatalkan" : "Sesi ditutup"));
+      if (actionModal === "close") setClosing({ ...closing, [id]: "" });
+      setActionModal(null); setActionSessionId(null); setCancelReason(""); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Gagal memproses sesi"); }
+    finally { setBusy(false); }
   }
   async function exportPdfHistory() {
     setExporting(true);
@@ -2338,10 +2316,10 @@ export function CashReconciliation({ token }: { token: string }) {
         akun ledger terkait. Pembukaan sesi harus dihitung fisik; bank dapat direkonsiliasi terhadap
         saldo rekening. Selisih tidak otomatis dianggap kehilangan/utang dan tidak membuat jurnal.
       </div>
+  <ActionModal open={actionModal!==null} title={actionModal==="cancel"?"Batalkan sesi rekonsiliasi":"Tutup sesi rekonsiliasi"} description={actionModal==="cancel"?"Sesi akan dibatalkan tanpa membuat jurnal.":"Sesi akan ditutup; selisih hanya dicatat untuk audit dan tidak membuat jurnal."} busy={busy} confirmLabel={actionModal==="cancel"?"Batalkan sesi":"Tutup sesi"} tone={actionModal==="cancel"?"danger":"primary"} confirmDisabled={actionModal==="cancel"&&!cancelReason.trim()} onClose={()=>{if(!busy)setActionModal(null)}} onConfirm={confirmCashAction}>{actionModal==="cancel"&&<label className="field">Alasan pembatalan *<textarea value={cancelReason} onChange={e=>setCancelReason(e.target.value)} minLength={10} maxLength={1000} required autoFocus /></label>}</ActionModal>
     </section>
   );
 }
-
 export function CashManagement({ token }: { token: string }) {
   const [accounts, setAccounts] = useState<any[]>([]);
   const [history, setHistory] = useState<any[]>([]);
@@ -2364,6 +2342,7 @@ export function CashManagement({ token }: { token: string }) {
   const [fromId, setFromId] = useState("");
   const [toId, setToId] = useState("");
   const [reason, setReason] = useState("");
+  const [actionModal, setActionModal] = useState<"opening" | "transaction" | null>(null);
   const availableOpeningAccounts = accounts.filter(
     (a) => !openingBalances.some((b) => Number(b.cash_account_id) === Number(a.id)),
   );
@@ -2458,13 +2437,10 @@ export function CashManagement({ token }: { token: string }) {
       return;
     }
     const account = accounts.find((a) => String(a.id) === openingCashAccountId);
-    if (
-      !window.confirm(
-        `Catat saldo awal ${account?.account_name || "kas/bank"} sebesar ${money(n)}? Jurnal Dr Kas/Bank dan Cr Ekuitas Saldo Awal akan dibuat. Ini bukan setoran modal pemilik.`,
-      )
-    )
-      return;
-    setBusy(true);
+    setActionModal("opening");
+  }
+  async function confirmOpeningBalance() {
+    const n=Number(openingAmount); const account=accounts.find((a) => String(a.id) === openingCashAccountId); setActionModal(null); setBusy(true);
     setOpeningError("");
     setError("");
     setMessage("");
@@ -2503,13 +2479,10 @@ export function CashManagement({ token }: { token: string }) {
       setError("Pilih akun kas/bank yang sesuai.");
       return;
     }
-    if (
-      !window.confirm(
-        `${type === "CAPITAL" ? "Catat setoran modal" : type === "DRAW" ? "Catat prive pemilik" : "Transfer kas/bank"} ${money(n)}? Jurnal akan langsung dibukukan.`,
-      )
-    )
-      return;
-    setBusy(true);
+    setActionModal("transaction");
+  }
+  async function confirmCashManagement() {
+    const n=Number(amount); setActionModal(null); setBusy(true);
     setError("");
     setMessage("");
     try {
@@ -2844,6 +2817,7 @@ export function CashManagement({ token }: { token: string }) {
             </table>
           </div>
         )}
+  <ActionModal open={actionModal!==null} title={actionModal==="opening"?"Catat saldo awal kas/bank":"Posting transaksi kas/bank"} description={actionModal==="opening"?<>Saldo awal <strong>{accounts.find((a)=>String(a.id)===openingCashAccountId)?.account_name||"kas/bank"}</strong> sebesar {money(Number(openingAmount))} akan dijurnal ke Kas/Bank dan Ekuitas Saldo Awal.</>:<>{type==="CAPITAL"?"Setoran modal":type==="DRAW"?"Prive pemilik":"Transfer kas/bank"} sebesar <strong>{money(Number(amount))}</strong> akan langsung dibukukan.</>} busy={busy} confirmLabel={actionModal==="opening"?"Catat saldo awal":"Posting transaksi"} onClose={()=>{if(!busy)setActionModal(null)}} onConfirm={actionModal==="opening"?confirmOpeningBalance:confirmCashManagement}/>
       </section>
     </div>
   );
