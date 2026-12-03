@@ -68,6 +68,7 @@ export function AdminConsignments({token}:{token:string}){
      </div>
      {resetError&&<div className="modal-error">{resetError}</div>}
    </label>
+ </ActionModal>
  </section>
 }
 
