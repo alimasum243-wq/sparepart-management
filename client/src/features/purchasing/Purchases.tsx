@@ -7,6 +7,7 @@ import {
   ArrowUp, Banknote, CircleDollarSign, Clock, UserRound, Settings, AlertTriangle
 } from 'lucide-react'
 import { API, request } from '../../services/api.js'
+import SearchableProductSelect from '../../components/SearchableProductSelect.js'
 import { today, money, csvCell, downloadCsv, escapeHtml, printHtml, datetimeLocalNow, datetimeLocalToUtcSql, displayUtcSqlDateTime } from '../../services/formatters.js'
 import type { User, Supplier, Product, Location, Item, Options } from '../../services/types.js'
 
@@ -192,10 +193,8 @@ export function Purchases({token}:{token:string}) {
               return <div className="purchase-item" key={index}>
                 <div className="item-topline"><strong>Barang {index + 1}</strong><button type="button" className="remove-button" onClick={() => removeItem(index)} disabled={items.length === 1}><Trash2 size={15}/> Hapus</button></div>
                 <label className="field">Nama barang *
-                  <select value={item.product_id} onChange={e => updateItem(index, 'product_id', e.target.value)} required>
-                    <option value="">Pilih barang</option>
-                    {options.products.map(p => <option key={p.id} value={p.id}>{p.product_name} — {p.sku}</option>)}
-                  </select>
+                  <SearchableProductSelect products={options.products} value={item.product_id}
+                    onChange={value => updateItem(index, 'product_id', value)} required />
                 </label>
                 <div className="item-fields">
                   <label className="field">Jumlah *
