@@ -1912,9 +1912,7 @@ footer span {
     font-size: 12px;
     padding: 10px;
   }
-}
-/* Hard guard against distributor portal horizontal overflow on narrow screens */
-@media (max-width: 760px) {
+
   html,
   body,
   #root {
@@ -1986,9 +1984,7 @@ footer span {
     max-width: 100%;
     overflow-wrap: anywhere;
   }
-}
-/* Mobile portal: keep page within viewport; scroll only wide data tables */
-@media (max-width: 760px) {
+
   html,
   body,
   #root {
@@ -2056,6 +2052,7 @@ footer span {
     overflow-wrap: anywhere;
     word-break: normal;
   }
+
 }
 /* Mobile UI polish: login, sales portal, and admin tables */
 .login-card,
@@ -2137,8 +2134,8 @@ footer span {
   .main .panel .product-table-wrap th,
   .main .panel .product-table-wrap td {
     white-space: nowrap;
-    padding: 10px 12px !important;
-    font-size: 13px !important;
+    padding: 10px 12px;
+    font-size: 13px;
   }
   .main .panel .table-wrap td:first-child,
   .main .panel .product-table-wrap td:first-child {
