@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { API, request } from '../../services/api.js'
 import ActionModal from '../../components/ActionModal.js'
+import { useToast } from '../../components/ToastProvider.js'
 import { today, money, csvCell, downloadCsv, escapeHtml, printHtml, datetimeLocalNow, datetimeLocalToUtcSql, displayUtcSqlDateTime } from '../../services/formatters.js'
 import type { User, Supplier, Product, Location, Item, Options } from '../../services/types.js'
 
@@ -28,6 +29,7 @@ export function PriceHistory({token}:{token:string}){
 }
 
 export function InventoryAdjustments({token}:{token:string}){
+  const toast = useToast();
  const [options,setOptions]=useState<any>({locations:[],products:[],stock:[]});const [rows,setRows]=useState<any[]>([]);const [type,setType]=useState('OPNAME');const [date,setDate]=useState(today());const [locationId,setLocationId]=useState('');const [reason,setReason]=useState('');const [items,setItems]=useState([{product_id:'',quantity:'1',counted_qty:''}]);const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [message,setMessage]=useState('');const [modal,setModal]=useState<{action:'post'|'cancel';id:number;code:string}|null>(null);
  async function load(){setLoading(true);try{const [o,h]=await Promise.all([request('/api/inventory-adjustments/options',token),request('/api/inventory-adjustments',token)]);setOptions(o);setRows(h.items||[]);if(!locationId&&o.locations?.length)setLocationId(String(o.locations[0].id));}catch(e){setError(e instanceof Error?e.message:'Gagal memuat data opname')}finally{setLoading(false)}}
  useEffect(()=>{load()},[]);
