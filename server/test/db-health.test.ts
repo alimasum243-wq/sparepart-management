@@ -54,7 +54,7 @@ test("GET /api/health/db is registered and reports compatible schema", async () 
   assert.equal(result.status, 200);
   assert.deepEqual(result.body, { ok: true, database: "connected", schema: "compatible" });
   assert.equal(calls.length, 2);
-  assert.deepEqual(calls[1]?.values, ["sparepart_db", "tenants", "users", "auth_sessions", "audit_logs"]);
+  assert.deepEqual(calls[1]?.values, ["sparepart_db", "users", "auth_sessions", "audit_logs"]);
 });
 
 test("GET /api/health/db reports incompatible schema when a required column is missing", async () => {
@@ -108,17 +108,14 @@ test("health-check column requirements exist in the current schema snapshot", ()
   }
 });
 
-test("migration 030 provisions tenant identity columns and tenant registry required by health check", () => {
-  assert.ok(migration030.includes("CREATE TABLE IF NOT EXISTS tenants"));
-  assert.ok(migration030.includes("status VARCHAR(20)"));
-  assert.ok(migration030.includes("expires_at DATETIME"));
-
+test("health check does not require dormant multi-tenant schema", () => {
+  assert.equal(Object.hasOwn(authSchemaRequirements, "tenants"), false);
   for (const table of ["users", "auth_sessions", "audit_logs"]) {
-    assert.ok(
-      migration030.includes(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1`),
-      `Migration 030 must add tenant_id to ${table}`
-    );
+    assert.equal(authSchemaRequirements[table]?.includes("tenant_id"), false);
   }
+
+  // Migration 030 remains present as dormant groundwork; health readiness does not depend on it.
+  assert.ok(migration030.includes("CREATE TABLE IF NOT EXISTS tenants"));
 });
 
 
