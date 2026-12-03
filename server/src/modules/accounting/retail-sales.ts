@@ -71,7 +71,7 @@ router.post("/api/retail/sales", async (req,res) => {
       `SELECT ca.id,ca.account_type,ca.source_type,COALESCE(mapped.id,fallback.id) ledger_id,COALESCE(mapped.account_code,fallback.account_code) ledger_code FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.is_active=1 WHERE ca.id=? AND ca.is_active=1 AND ca.source_type IN ('RETAIL','GENERAL') FOR UPDATE`,[cashAccountId]
     );
     if(!cash.length||!cash[0].ledger_id||!validCashLedgerAccount(String(cash[0].account_type),String(cash[0].ledger_code))) throw new Error("Akun kas/bank tidak aktif atau ledger-nya tidak sesuai kelompok akun.");
-    await assertCashBalance(conn,Number(cash[0].ledger_id,Number((req as any).tenantId)),0,'akun penerimaan penjualan retail');
+    await assertCashBalance(conn,Number(cash[0].ledger_id),0,'akun penerimaan penjualan retail',Number((req as any).tenantId));
     const warehouseId=await getWarehouseLocationId(conn,Number((req as any).tenantId));
     const cashCode=String(cash[0].account_type).toUpperCase()==="BANK"?"1110":"1100";
     const accountCodes=["4100","5100","1300"];
@@ -159,7 +159,7 @@ router.post('/api/expenses', async (req,res) => {
     const [expenseAccount] = await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE account_code='6100' AND is_active=1 LIMIT 1`);
     const [cashAccount] = await conn.execute<RowDataPacket[]>(`SELECT ca.id,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id,COALESCE(mapped.account_code,fallback.account_code) ledger_code FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.is_active=1 WHERE ca.id=COALESCE(?,(SELECT id FROM cash_accounts WHERE account_type=? AND is_active=1 ORDER BY id LIMIT 1)) AND ca.is_active=1 FOR UPDATE`,[data.cash_account_id||null,data.payment_method]);
     if (!expenseAccount.length || !cashAccount.length || !cashAccount[0].ledger_id || String(cashAccount[0].account_type).toUpperCase()!==data.payment_method || !validCashLedgerAccount(String(cashAccount[0].account_type),String(cashAccount[0].ledger_code))) throw new Error('Akun beban atau ledger kas/bank tidak tersedia atau tidak sesuai kelompok akun.');
-    await assertCashBalance(conn,Number(cashAccount[0].ledger_id,Number((req as any).tenantId)),data.amount,'kas/bank untuk pengeluaran');
+    await assertCashBalance(conn,Number(cashAccount[0].ledger_id),data.amount,'kas/bank untuk pengeluaran',Number((req as any).tenantId));
     const expenseCode = `BEB-${new Date().toISOString().replace(/[-:.TZ]/g,'').slice(0,14)}-${randomUUID().slice(0,6).toUpperCase()}`;
     const [result] = await conn.execute<ResultSetHeader>(`INSERT INTO expenses (expense_code,expense_date,category,description,amount,payment_method,cash_account_id,posted_at) VALUES (?,?,?,?,?,?,?,CURRENT_TIMESTAMP)`,[expenseCode,data.expense_date,data.category,data.description||null,data.amount,data.payment_method,cashAccount[0].id]);
     const journalCode = `JU-${new Date().toISOString().replace(/[-:.TZ]/g,'').slice(0,14)}-${randomUUID().slice(0,6).toUpperCase()}`;
