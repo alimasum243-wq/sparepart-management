@@ -21,6 +21,7 @@ jobs:
       TEST_TIDB_PORT: ${{ secrets.TEST_TIDB_PORT }}
       TEST_TIDB_USER: ${{ secrets.TEST_TIDB_USER }}
       TEST_TIDB_PASSWORD: ${{ secrets.TEST_TIDB_PASSWORD }}
+      DB_SSL: "true"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
