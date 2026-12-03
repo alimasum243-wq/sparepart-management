@@ -557,9 +557,8 @@ export function Accounting({ token }: { token: string }) {
         Penguncian periode ini mencegah posting transaksi baru ke tanggal yang sudah ditutup. Ini
         belum membuat jurnal penutup laba-rugi atau rekonsiliasi bank.
       </div>
-    </section>
-  );
   <ActionModal open={actionModal!==null} title={actionModal==="journal"?"Posting jurnal manual":"Kunci periode akuntansi"} description={actionModal==="journal"?<>Jurnal sebesar <strong>{money(debitTotal)}</strong> akan langsung masuk pembukuan.</>:<>Periode <strong>{closeStart} s.d. {closeEnd}</strong> akan dikunci. Transaksi dan jurnal baru pada rentang tersebut akan ditolak.</>} busy={false} confirmLabel={actionModal==="journal"?"Posting jurnal":"Kunci periode"} onClose={()=>setActionModal(null)} onConfirm={actionModal==="journal"?confirmJournal:confirmClosePeriod}/>
+    </section>
   );
 }
 
@@ -2317,9 +2316,8 @@ export function CashReconciliation({ token }: { token: string }) {
         akun ledger terkait. Pembukaan sesi harus dihitung fisik; bank dapat direkonsiliasi terhadap
         saldo rekening. Selisih tidak otomatis dianggap kehilangan/utang dan tidak membuat jurnal.
       </div>
-    </section>
-  );
   <ActionModal open={actionModal!==null} title={actionModal==="cancel"?"Batalkan sesi rekonsiliasi":"Tutup sesi rekonsiliasi"} description={actionModal==="cancel"?"Sesi akan dibatalkan tanpa membuat jurnal.":"Sesi akan ditutup; selisih hanya dicatat untuk audit dan tidak membuat jurnal."} busy={busy} confirmLabel={actionModal==="cancel"?"Batalkan sesi":"Tutup sesi"} tone={actionModal==="cancel"?"danger":"primary"} confirmDisabled={actionModal==="cancel"&&!cancelReason.trim()} onClose={()=>{if(!busy)setActionModal(null)}} onConfirm={confirmCashAction}>{actionModal==="cancel"&&<label className="field">Alasan pembatalan *<textarea value={cancelReason} onChange={e=>setCancelReason(e.target.value)} minLength={10} maxLength={1000} required autoFocus /></label>}</ActionModal>
+    </section>
   );
 }
 export function CashManagement({ token }: { token: string }) {
@@ -2819,10 +2817,9 @@ export function CashManagement({ token }: { token: string }) {
             </table>
           </div>
         )}
+  <ActionModal open={actionModal!==null} title={actionModal==="opening"?"Catat saldo awal kas/bank":"Posting transaksi kas/bank"} description={actionModal==="opening"?<>Saldo awal <strong>{accounts.find((a)=>String(a.id)===openingCashAccountId)?.account_name||"kas/bank"}</strong> sebesar {money(Number(openingAmount))} akan dijurnal ke Kas/Bank dan Ekuitas Saldo Awal.</>:<>{type==="CAPITAL"?"Setoran modal":type==="DRAW"?"Prive pemilik":"Transfer kas/bank"} sebesar <strong>{money(Number(amount))}</strong> akan langsung dibukukan.</>} busy={busy} confirmLabel={actionModal==="opening"?"Catat saldo awal":"Posting transaksi"} onClose={()=>{if(!busy)setActionModal(null)}} onConfirm={actionModal==="opening"?confirmOpeningBalance:confirmCashManagement}/>
       </section>
     </div>
-  );
-  <ActionModal open={actionModal!==null} title={actionModal==="opening"?"Catat saldo awal kas/bank":"Posting transaksi kas/bank"} description={actionModal==="opening"?<>Saldo awal <strong>{accounts.find((a)=>String(a.id)===openingCashAccountId)?.account_name||"kas/bank"}</strong> sebesar {money(Number(openingAmount))} akan dijurnal ke Kas/Bank dan Ekuitas Saldo Awal.</>:<>{type==="CAPITAL"?"Setoran modal":type==="DRAW"?"Prive pemilik":"Transfer kas/bank"} sebesar <strong>{money(Number(amount))}</strong> akan langsung dibukukan.</>} busy={busy} confirmLabel={actionModal==="opening"?"Catat saldo awal":"Posting transaksi"} onClose={()=>{if(!busy)setActionModal(null)}} onConfirm={actionModal==="opening"?confirmOpeningBalance:confirmCashManagement}/>
   );
 }
 
