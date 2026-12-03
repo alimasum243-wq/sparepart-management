@@ -3,6 +3,7 @@ import { z } from "zod";
 import { pool } from "../../db.js";
 import { authMiddleware, ownerMiddleware } from "../../distributor.js";
 import { isDateOnly } from "../../validation.js";
+import { createDbHealthRouter } from "./db-health.js";
 
 const router = Router();
 
@@ -14,56 +15,7 @@ router.get("/api/health", (_req, res) => {
   });
 });
 
-const authSchemaRequirements: Record<string, string[]> = {
-  tenants: ["id", "status", "expires_at"],
-  users: [
-    "id", "tenant_id", "username", "email", "phone", "full_name",
-    "role", "distributor_id", "password_hash", "is_active"
-  ],
-  auth_sessions: ["session_id", "user_id", "tenant_id", "expires_at", "revoked_at"],
-  audit_logs: ["tenant_id", "user_id", "action", "entity_type", "entity_id", "description"]
-};
-
-router.get("/api/health/db", async (_req, res) => {
-  try {
-    await pool.query("SELECT 1 AS connected");
-    const [rows] = await pool.query(
-      `SELECT TABLE_NAME AS tableName, COLUMN_NAME AS columnName
-       FROM information_schema.COLUMNS
-       WHERE TABLE_SCHEMA = ? AND TABLE_NAME IN (?, ?, ?, ?)`,
-      [process.env.DB_NAME || "sparepart_db", ...Object.keys(authSchemaRequirements)]
-    );
-
-    const availableColumns = new Set(
-      (rows as Array<{ tableName: string; columnName: string }>).map(
-        (row) => `${row.tableName}.${row.columnName}`
-      )
-    );
-    const schemaCompatible = Object.entries(authSchemaRequirements).every(
-      ([table, columns]) => columns.every((column) => availableColumns.has(`${table}.${column}`))
-    );
-
-    if (!schemaCompatible) {
-      return res.status(503).json({
-        ok: false,
-        database: "connected",
-        schema: "incompatible",
-        message: "Database terhubung, tetapi struktur tabel autentikasi belum lengkap."
-      });
-    }
-
-    return res.json({ ok: true, database: "connected", schema: "compatible" });
-  } catch (error) {
-    // Keep detailed diagnostics in server runtime logs; never expose DB details to clients.
-    const diagnostic = error instanceof Error ? error.message : String(error);
-    console.error("[health/db] Database probe failed:", diagnostic);
-    return res.status(503).json({
-      ok: false,
-      database: "unavailable",
-      message: "Koneksi database gagal. Periksa konfigurasi server."
-    });
-  }
-});
+router.use(createDbHealthRouter(pool, process.env.DB_NAME || "sparepart_db"));
 
 // Memeriksa tabel database tanpa mengubah data.
 router.get("/api/setup/tables", authMiddleware, ownerMiddleware, async (_req, res) => {
