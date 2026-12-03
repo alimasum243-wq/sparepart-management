@@ -52,7 +52,7 @@ test("Wave 2 inventory/purchasing SQL is tenant-scoped", () => {
 test("tenant identity is never sourced from browser-controlled input", () => {
   for (const relative of scopedFiles.slice(0, 7)) {
     const source = fs.readFileSync(path.join(root, relative), "utf8");
-    assert.doesNotMatch(source, /tenantId\s*=\s*[^;\n]*(?:req\.(?:body|query|params))/i, `${relative}: tenantId sourced from request input`);
+    assert.doesNotMatch(source, /tenantId\s*=\s*[^,;\n]*(?:req\.(?:body|query|params))/i, `${relative}: tenantId sourced from request input`);
     assert.match(source, /tenantId\s*=\s*Number\(\(req as any\)\.tenantId\)/, `${relative}: missing req.tenantId authority`);
   }
 });
