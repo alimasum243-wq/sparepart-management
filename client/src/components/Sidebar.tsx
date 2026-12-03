@@ -74,7 +74,6 @@ export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expa
                 <Icon size={17} /><span>{item.label}</span>
                 {item.label === 'Review & Setoran Sales' && pendingCounts.sales > 0 && <span className="nav-badge">{pendingCounts.sales}</span>}
                 {item.label === 'Review & Setoran Sales' && pendingCounts.payments > 0 && <span className="nav-badge payment-badge">{pendingCounts.payments}</span>}
-                {item.label === 'Klaim Kekurangan' && pendingCounts.claims > 0 && <span className="nav-badge">{pendingCounts.claims}</span>}
                 {active === item.label && <ChevronRight size={15} className="nav-arrow" />}
               </button>
             })}</div>}
