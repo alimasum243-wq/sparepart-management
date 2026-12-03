@@ -48,7 +48,7 @@ async function connectWhenReady() {
 }
 
 function orderedSchemaStatements(schema) {
-  const tables = [...schema.matchAll(/CREATE TABLE `([^\`]+)` \\(([\\s\\S]*?)\\) ENGINE=InnoDB[^;]*;/g)]
+  const tables = [...schema.matchAll(/CREATE TABLE `([^`]+)` \(([\s\S]*?)\) ENGINE=InnoDB[^;]*;/g)]
     .map((match) => ({
       name: match[1],
       sql: match[0],
