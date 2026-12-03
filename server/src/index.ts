@@ -4,7 +4,8 @@ import cors from "cors";
 import helmet from "helmet";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import distributorRouter, { authMiddleware, ownerMiddleware } from "./distributor.js";\nimport authRecoveryRouter from "./modules/auth/recovery.js";
+import distributorRouter, { authMiddleware, ownerMiddleware } from "./distributor.js";
+import authRecoveryRouter from "./modules/auth/recovery.js";
 import { tenantContextMiddleware } from "./middleware/tenant-context.js";
 import systemRouter from "./modules/system/router.js";
 import inventoryProductsRouter from "./modules/inventory/products.js";
@@ -38,7 +39,8 @@ app.use(express.json({ limit: "1mb" }));
 app.use(tenantContextMiddleware);
 
 app.use(systemRouter);
-app.use("/api", authRecoveryRouter);\napp.use("/api", distributorRouter);
+app.use("/api", authRecoveryRouter);
+app.use("/api", distributorRouter);
 app.use("/api", authMiddleware, ownerMiddleware);
 
 app.use(inventoryProductsRouter);
