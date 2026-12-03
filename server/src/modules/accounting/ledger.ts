@@ -47,7 +47,7 @@ router.post("/api/manual-journals",async(req,res)=>{
   const conn=await pool.getConnection();
   try{
     await conn.beginTransaction();
-    await assertAccountingPeriodOpen(conn,date);
+    await assertAccountingPeriodOpen(conn,date,Number((req as any).tenantId));
     const ids=[...new Set(lines.map(x=>x.accountId))].sort((a,b)=>a-b),ph=ids.map(()=>'?').join(',');
     const [accounts]=await conn.execute<RowDataPacket[]>(`SELECT id,account_code FROM accounts WHERE id IN (${ph}) AND is_active=1 ORDER BY id FOR UPDATE`,ids);
     if(accounts.length!==ids.length)throw new Error('Akun jurnal tidak aktif atau tidak ditemukan.');if(accounts.some((account:any)=>!manualJournalAccountAllowed(String(account.account_code))))throw new Error('Akun kontrol kas/bank, persediaan, piutang, utang, dan uang muka hanya boleh berubah melalui transaksi khusus agar subledger tetap seimbang.');
