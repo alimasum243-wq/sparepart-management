@@ -3,6 +3,7 @@ import { z } from "zod";
 import { pool } from "../../db.js";
 import { authMiddleware, ownerMiddleware } from "../../distributor.js";
 import { isDateOnly } from "../../validation.js";
+import { createDbHealthHandler } from "./db-health.js";
 
 const router = Router();
 
@@ -14,18 +15,7 @@ router.get("/api/health", (_req, res) => {
   });
 });
 
-router.get("/api/health/db", async (_req, res) => {
-  try {
-    await pool.query("SELECT 1 AS connected");
-    res.json({ ok: true, database: "connected" });
-  } catch {
-    res.status(503).json({
-      ok: false,
-      database: "unavailable",
-      message: "Koneksi database gagal. Periksa konfigurasi server."
-    });
-  }
-});
+router.get("/api/health/db", createDbHealthHandler(pool, process.env.DB_NAME || "sparepart_db"));
 
 // Memeriksa tabel database tanpa mengubah data.
 router.get("/api/setup/tables", authMiddleware, ownerMiddleware, async (_req, res) => {
