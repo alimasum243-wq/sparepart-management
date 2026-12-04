@@ -59,3 +59,15 @@ Shortage claims have no operational navigation entry; bank reconciliation and in
 - Added responsive CSS refinements for modal, toast, tab/table wrappers, topbar, inputs/touch targets, action wrapping and mobile item fields.
 - Added client CSS/form contract tests and a concise report at docs/reports/RPT-UIUX-TENANT-REGISTRATION.md.
 - GitHub Actions CI run 47366609020 (run #1789) passed on code/test commit `f5480da8435c2989bab3f62b2a9c75f35338728d`: server typecheck/tests, client typecheck/tests, and server/client artifact builds all PASS. Documentation-only updates are excluded by workflow path filters.
+
+
+## Auth routing and login UX hardening (branch `feat/auth-routing-login-tenant-ux`)
+- Login page now starts with only identity and password; tenant code appears only after the API explicitly reports `ambiguous: true`.
+- Login API resolves credentials across active, non-expired tenants and returns an explicit ambiguity flag when multiple tenants match; tenant-code filtering remains available as the secure fallback.
+- Added URL-aware unauthenticated/authenticated guards for `/login`, `/daftar-usaha`, `/register`, `/`, `/dashboard`, and existing module deep links. Successful login and logout normalize the address bar.
+- Tenant registration is available at a dedicated `/daftar-usaha` URL and returns to login with owner username and tenant code prefilled after successful provisioning.
+- Sidebar uses a fixed-height flex layout with only the central navigation region scrollable; dropdown groups no longer clip their expanded content and the active group auto-expands.
+- Dashboard header now separates the page title from the tenant/role identity badge; technical tenant codes are not displayed in the header.
+- Vanilla CSS refinements cover modal/toast components, mobile touch sizing, one-column item fields, login-card sizing and overflow containment. Post-V1 remains disabled unless explicitly enabled; no V1 accounting/journal logic was changed.
+- Client contract coverage added for styling, sidebar scroll behavior, auth routing, ambiguous-login fallback and tenant provisioning payload.
+- Validation status: pending GitHub Actions CI for this branch. No local test/build claim.
