@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { AlertCircle, ArrowLeft, CheckCircle2, Eye, EyeOff } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Eye, EyeOff } from 'lucide-react'
 
 type Mode = 'login' | 'signup' | 'forgot' | 'otp' | 'profile' | 'reset'
 type OtpPurpose = 'signup' | 'forgot'
@@ -134,7 +134,7 @@ export default function Login({ onLogin, error, ambiguous = false, initialMode, 
 
   return (
     <main className="login-screen">
-      <form className="panel login-card" onSubmit={submit} noValidate>
+      <form className="panel login-card" onSubmit={submit}>
         <div className="login-brand">
           <img className="login-brand-logo" src="/brand/sparepart-enzonic.png" alt="Sparepart Enzonic" />
         </div>
