@@ -105,4 +105,4 @@ Shortage claims have no operational navigation entry; bank reconciliation and in
 - Tenant provisioning now generates an owner username server-side when omitted; the regular login identity remains Email / Nomor telepon.
 - Auth UI adds Google/Facebook buttons and provider status handling, OAuth onboarding and ambiguity resolution, Indonesian copy, clickable legal modals, navy dashboard-style card header, corrected remember-me checkbox sizing, and error-only technical status warning.
 - No OAuth credentials are committed. Configure the four provider credentials and optionally `OAUTH_REDIRECT_BASE_URL` in the server environment. OAuth provider console callback URLs must match `/api/auth/oauth/google/callback` and `/api/auth/oauth/facebook/callback` on that origin.
-- Migration SQL is committed only; no production TiDB SQL was executed. GitHub Actions CI #1839 PASS: server/client typecheck, server/client tests, and both builds via `npm run build:artifacts`.
+- Migration SQL is committed only; no production TiDB SQL was executed. GitHub Actions CI #1841 PASS: server/client typecheck, server/client tests, and both builds via `npm run build:artifacts`.
