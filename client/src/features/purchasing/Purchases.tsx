@@ -8,10 +8,12 @@ import {
 } from 'lucide-react'
 import { API, request } from '../../services/api.js'
 import SearchableProductSelect from '../../components/SearchableProductSelect.js'
+import { useToast } from '../../components/ToastProvider.js'
 import { today, money, csvCell, downloadCsv, escapeHtml, printHtml, datetimeLocalNow, datetimeLocalToUtcSql, displayUtcSqlDateTime } from '../../services/formatters.js'
 import type { User, Supplier, Product, Location, Item, Options } from '../../services/types.js'
 
 export function Purchases({token}:{token:string}) {
+  const toast = useToast();
   const [options, setOptions] = useState<Options>({ suppliers: [], products: [], locations: [], cash_accounts: [] })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -121,12 +123,12 @@ export function Purchases({token}:{token:string}) {
       })
       const data = await response.json()
       if (!response.ok || !data.ok) throw new Error(data.message || data.error || 'Transaksi gagal disimpan.')
-      setSuccess(`Pembelian berhasil disimpan${data.purchase?.purchase_code ? ` dengan nomor ${data.purchase.purchase_code}` : ''}. Stok masuk ke ${warehouse?.location_name || 'gudang'}.`)
+      setSuccess(`Pembelian berhasil disimpan${data.purchase?.purchase_code ? ` dengan nomor ${data.purchase.purchase_code}` : ''}. Stok masuk ke ${warehouse?.location_name || 'gudang'}.`); toast.success(`Pembelian berhasil disimpan${data.purchase?.purchase_code ? ` — ${data.purchase.purchase_code}` : ''}.`); toast.success(`Pembelian berhasil disimpan${data.purchase?.purchase_code ? ` — ${data.purchase.purchase_code}` : ''}.`)
       setInvoice(''); setNotes('')
       setItems([{ product_id: '', quantity: '1', unit_cost: '' }])
       await loadOptions()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Terjadi kesalahan saat menyimpan transaksi.')
+      setError(e instanceof Error ? e.message : 'Terjadi kesalahan saat menyimpan transaksi.'); toast.error(e instanceof Error ? e.message : 'Terjadi kesalahan saat menyimpan transaksi.'); toast.error(e instanceof Error ? e.message : 'Terjadi kesalahan saat menyimpan transaksi.')
     } finally { setSaving(false) }
   }
 

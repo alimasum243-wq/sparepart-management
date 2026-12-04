@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { LayoutDashboard, Package, ShoppingCart, Truck, ReceiptText, Wallet, BarChart3, X, ShieldCheck, ChevronRight, ChevronDown, ClipboardList, History, RotateCcw, Users } from 'lucide-react'
 
 const navGroups = [
@@ -15,7 +16,6 @@ const navGroups = [
     { label: 'Gudang Sales', icon: Truck },
     { label: 'Review & Setoran Sales', icon: ReceiptText },
     { label: 'Aging Piutang', icon: BarChart3 },
-    { label: 'Klaim Kekurangan', icon: ClipboardList },
     { label: 'Audit Kanal Penjualan', icon: BarChart3 },
   ]},
   { label: 'Retur', items: [
@@ -45,10 +45,17 @@ type Props = {
   setMenuOpen: (value: boolean) => void
   expandedGroups: string[]
   setExpandedGroups: (value: string[]) => void
-  pendingCounts: { sales: number; payments: number; claims: number }
+  pendingCounts: { sales: number; payments: number }
 }
 
 export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expandedGroups, setExpandedGroups, pendingCounts }: Props) {
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false) }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [menuOpen, setMenuOpen])
+
   const toggleGroup = (label: string) => setExpandedGroups(
     expandedGroups.includes(label) ? expandedGroups.filter((item) => item !== label) : [...expandedGroups, label],
   )
@@ -75,7 +82,6 @@ export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expa
                 <Icon size={17} /><span>{item.label}</span>
                 {item.label === 'Review & Setoran Sales' && pendingCounts.sales > 0 && <span className="nav-badge">{pendingCounts.sales}</span>}
                 {item.label === 'Review & Setoran Sales' && pendingCounts.payments > 0 && <span className="nav-badge payment-badge">{pendingCounts.payments}</span>}
-                {item.label === 'Klaim Kekurangan' && pendingCounts.claims > 0 && <span className="nav-badge">{pendingCounts.claims}</span>}
                 {active === item.label && <ChevronRight size={15} className="nav-arrow" />}
               </button>
             })}</div>}

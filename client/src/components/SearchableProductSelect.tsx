@@ -36,6 +36,8 @@ export default function SearchableProductSelect({
     : "";
   const [query, setQuery] = useState(selectedLabel);
   const [open, setOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     if (!open) setQuery(selectedLabel);
@@ -55,10 +57,17 @@ export default function SearchableProductSelect({
       .slice(0, 30);
   }, [products, query, selectedLabel]);
 
+  useEffect(() => { setHighlightedIndex(filtered.length ? 0 : -1); }, [filtered]);
+
+  useEffect(() => {
+    if (highlightedIndex >= 0) optionRefs.current[highlightedIndex]?.scrollIntoView({ block: "nearest" });
+  }, [highlightedIndex]);
+
   function choose(product: ProductOption) {
     onChange(String(product.id ?? product.product_id));
     setQuery(`${product.sku ? `${product.sku} · ` : ""}${product.product_name}`);
     setOpen(false);
+    setHighlightedIndex(-1);
   }
 
   return (
@@ -88,20 +97,30 @@ export default function SearchableProductSelect({
         }}
         onBlur={() => window.setTimeout(() => setOpen(false), 140)}
         onKeyDown={(event) => {
-          if (event.key === "Escape") setOpen(false);
-          if (event.key === "Enter" && open && filtered.length === 1) {
+          if (event.key === "Escape") { setOpen(false); setHighlightedIndex(-1); }
+          if (event.key === "ArrowDown" && open && filtered.length) {
             event.preventDefault();
-            choose(filtered[0]);
+            setHighlightedIndex((index) => Math.min(index + 1, filtered.length - 1));
+          }
+          if (event.key === "ArrowUp" && open && filtered.length) {
+            event.preventDefault();
+            setHighlightedIndex((index) => Math.max(index - 1, 0));
+          }
+          if (event.key === "Enter" && open && filtered.length) {
+            event.preventDefault();
+            choose(filtered[Math.max(0, highlightedIndex)]);
           }
         }}
       />
       {open && !disabled && (
         <div className="searchable-options" id={listId} role="listbox">
-          {filtered.length ? filtered.map((product) => (
+          {filtered.length ? filtered.map((product, index) => (
             <button
               type="button"
               role="option"
               aria-selected={String(product.id ?? product.product_id) === value}
+              aria-current={index === highlightedIndex ? "true" : undefined}
+              ref={(element) => { optionRefs.current[index] = element; }}
               key={String(product.id ?? product.product_id)}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => choose(product)}
