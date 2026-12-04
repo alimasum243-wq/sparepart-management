@@ -40,7 +40,7 @@ export default function App() {
   if(authLoading)return <div className="panel loading-panel">Memeriksa sesi masuk...</div>
   const registrationPath=locationPath==='/daftar-usaha'||locationPath==='/register'
   const authPublicPath=locationPath==='/login'||registrationPath
-  if(!token||!user){if(!authPublicPath)return <div className="panel loading-panel">Mengarahkan ke halaman login...</div>;return <Login key={locationPath} onLogin={login} error={authError} ambiguous={ambiguousLogin} initialMode={registrationPath?'provision':'login'} apiStatus={apiStatus}/>}
+  if(!token||!user){if(!authPublicPath)return <div className="panel loading-panel">Mengarahkan ke halaman login...</div>;return <Login key={locationPath} onLogin={login} error={authError} ambiguous={ambiguousLogin} initialMode={registrationPath?'signup':'login'} apiStatus={apiStatus}/>}
   if(locationPath==='/'||locationPath==='/login'||registrationPath||!routeLabels[locationPath])return <div className="panel loading-panel">Membuka dashboard...</div>
   if(user.role==='DISTRIBUTOR')return <DistributorPortal token={token} user={user} onLogout={logout}/>
 
