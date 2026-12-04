@@ -32,10 +32,18 @@ Shortage claims have no operational navigation entry; bank reconciliation and in
 - Integration fixtures now include tenant ID and accounting-period guard invocation follows `(conn, tenantId, date)` signature. Added COA/auth/cash-source contract tests.
 - This is code-only work. No production TiDB SQL, deployment, UAT, or backup/restore was run.
 
+## TiDB migration runner automation (PR branch `feat/tidb-migration-runner-serverless-v2`)
+- Added `server/scripts/migrate-tidb.ts` and `npm run migrate:tidb` with TLS matching `server/src/db.ts`, `--dry-run` / `--apply`, and SHA-256 `schema_migrations` ledger.
+- Existing app databases verify required core tables/columns and baseline-record historical 001–032 without executing SQL; recorded 027 is never rerun. Truly empty databases bootstrap historical migrations in order.
+- Migration 033 performs duplicate preflight for all 27 tenant/code pairs, plans skip/drop+add/add-only from information_schema index state, and verifies indexes before recording.
+- Migration 034 uses TiDB-safe v2 table swap (no in-place clustered primary key drop), preserves tenant IDs if source includes tenant_id, and verifies composite PK. Runner supports recovery after interrupted atomic rename.
+- Added offline contract tests and `.github/workflows/tidb-migrate.yml` (main push auto-apply, dispatch apply/dry-run, serialized concurrency, DB Secrets check, optional post-apply integration tests).
+- No production SQL was executed from sandbox. Owner backup/recovery, UAT, and restore gates remain outstanding.
+
 ## [NEXT] Go-live gates
-1. GitHub Actions CI green: server/client typecheck, tests, builds and migration contract checks.
-2. Owner snapshot backup and preflight/apply 026/030/031/032/033 once following checklist (no SQL auto-run).
-3. Run `RUN_DB_TESTS=true npm run test:integration` in approved isolated DB context.
+1. GitHub Actions CI for migration automation PR green, including runner contract tests.
+2. Owner confirms required GitHub Actions DB Secrets and verified TiDB snapshot/recovery plan before merge. Merge to main triggers migration workflow; Owner may also dispatch dry-run/apply.
+3. Confirm migration workflow evidence and post-apply DB integration tests.
 4. UAT eight daily transaction flows and isolated backup/restore check.
 5. Only with evidence, update status to GO_LIVE_VERIFIED and enable tenant production access.
 
