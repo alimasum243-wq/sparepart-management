@@ -79,6 +79,15 @@ Shortage claims have no operational navigation entry; bank reconciliation and in
 - Before migration 033, preflight validates every one of its 27 target tables and `tenant_id` column using information_schema and aggregates missing objects. Missing non-legacy tables remain blockers with diagnostics.
 - Added tests for the 27-target preflight contract, information_schema table/column checks, official schema DDL equality, and existing-table skip behavior. CI evidence pending PR checks; no SQL executed from sandbox.
 
+## Authentication page visual refresh (branch `feat/auth-pages-ui-refresh`)
+- Reworked the public authentication UI into distinct Login, Buat Akun, Lupa Kata Sandi, Verifikasi OTP, Lengkapi Profil Usaha, and Atur Kata Sandi Baru screens.
+- Applied Indonesian copy, input placeholders, password visibility toggles, six separate OTP digit fields, resend countdown, bottom-of-card navigation, and API/database status footer.
+- Public `/daftar-usaha` and `/register` routes now open the new signup screen instead of the legacy administrator provisioning form.
+- This PR is intentionally UI-only. Signup/recovery OTP sending, OTP verification, account activation, and password reset submission remain unconnected until the email provider is configured. No email sender, secret, database, or production environment configuration was changed.
+- Added client contract tests for the new authentication copy, routes, responsive styles, and deferred OTP integration.
+- GitHub Actions CI run `47400746390` (run #1814) PASS on head `930d3660f6e14d42e5909966c9c9aefcab0d1af6`: server/client typecheck, server/client tests, and server/client artifact builds all PASS.
+- Local typecheck/tests/build and production deployment are not claimed.
+
 ## Dashboard financial UX refresh (branch `feat/dashboard-financial-ux-refresh`)
 - Added tenant-scoped dashboard summary fields for yesterday retail sales, month-to-date retail sales, prior-month net profit, and a complete seven-day Jakarta-date retail sales series while retaining all legacy response fields.
 - Reworked the financial dashboard with a navy net-profit hero, animated Rupiah count-up, persistent privacy toggle, prior-month delta, seven-day sparkline, two hero submetrics, and four compact KPI cards.
