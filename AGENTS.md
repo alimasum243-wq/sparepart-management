@@ -44,19 +44,25 @@
 7. Preserve Hj. Umiyati's existing workflows, accounting history, inventory history and access boundaries.
 
 ## Engineering rules
-- **Release cadence: accumulate 5 completed feature/bugfix changes, then run the release cycle immediately.** Count distinct completed and tested feature/bugfix items, not files, commits, or line changes. Track the items in the PR/release notes. Do not wait for a sixth item.
-- At each 5-item release cycle, run CI (tests, type checks, and production builds), review all pending SQL migrations, and deploy the application to Enzonic. If the batch contains database schema changes, apply the matching reviewed migration before deploying the app, then perform live smoke tests and verify `/api/health` and `/api/health/db`. Record migration/deployment evidence and reset the batch counter after a successful release.
-- **Do not run a database migration solely because the five-item threshold was reached.** Apply migrations only when the release actually requires schema changes, in correct order, after review, verified backup, rollback/forward-recovery plan, and explicit Owner confirmation. If those safeguards or CI checks fail, block the release and report the blocker; do not force deploy or migration.
-- Never rerun database migration `027`, or change/apply production schema, without explicit Owner confirmation and a verified backup/plan.
-- Do not edit historical migrations to represent a new production change. New schema work requires a separately reviewed additive migration and explicit approval.
+- **Selesaikan satu alur end-to-end pada setiap siklus pengerjaan.** Jangan menahan perubahan yang sudah selesai dan teruji untuk mengumpulkan lima perubahan. Catat ruang lingkup, kriteria lulus, hasil pengujian, dan hal yang belum selesai untuk setiap alur.
+- **Target penyelesaian multi-tenant tahap pertama:** dua tenant uji dapat menyelesaikan satu alur operasional harian yang disepakati tanpa membaca atau mengubah data tenant lain, baik melalui UI maupun akses API langsung.
+- Sebelum menyatakan alur multi-tenant selesai, telusuri semua query bisnis yang terlibat—termasuk inventory, purchasing, sales-canvas, receivables/payments, dan accounting. Pastikan operasi baca, tulis, join, update, dan delete memakai `tenant_id` dari konteks tepercaya di server.
+- Jangan menerima `tenant_id` dari input browser atau klaim JWT sebagai sumber otoritatif. Identitas tenant berasal dari identitas terautentikasi dan record `users.tenant_id` di backend.
+- Tambahkan tes isolasi tenant A/B untuk operasi baca dan tulis lintas tenant, termasuk permintaan API langsung dengan ID record milik tenant lain. Tes harus memverifikasi akses berhasil untuk data tenant sendiri dan ditolak untuk data tenant lain.
+- Uji migrasi dan alur end-to-end pada lingkungan non-produksi atau database disposable dengan data uji. Jangan memakai data produksi untuk pengujian.
+- Jalankan server tests, client tests, typechecks, dan production builds yang relevan sebelum menyatakan alur selesai. Catat hasil smoke test end-to-end.
+- **Kriteria selesai untuk satu alur:** query dan transaksi terkait sudah tercakup tenant; tes isolasi tenant lulus; test, typecheck, dan build yang relevan lulus; hasil smoke test dicatat; serta pekerjaan tersisa dinyatakan jelas.
+- Untuk database lokal/non-produksi yang memang disposable, backup tidak diwajibkan sebelum pengujian atau eksperimen. Jika data uji perlu dipertahankan, gunakan snapshot/backup sesuai kebutuhan.
+- **Perubahan produksi:** Owner yang ditunjuk secara eksplisit harus menyetujui migrasi atau perubahan skema/data produksi. Sebelum diterapkan, wajib tersedia backup atau bukti pemulihan yang terverifikasi beserta rencana pemulihan.
+- Jangan menjalankan migrasi hanya karena target rilis tercapai. Jangan pernah menjalankan ulang migrasi `027` atau menerapkan perubahan skema produksi tanpa persetujuan Owner dan backup terverifikasi.
+- Jangan mengedit historical migrations untuk perubahan baru. Buat migration additive terpisah dan tinjau terlebih dahulu bila perubahan skema memang diperlukan.
+- Rilis satu alur yang sudah memenuhi kriteria secara mandiri; jangan menunggu pekerjaan lain yang tidak berkaitan. Jangan mengklaim deployment berhasil tanpa bukti build Enzonic dan live smoke test.
 - Keep every new or refactored source file focused and normally within 250–300 lines. Split by feature/domain rather than creating giant files.
-- Target modular domains: `auth`, `inventory`, `sales-canvas`, `purchasing`, and `accounting`.
-- Prepare every new database query/repository method for multi-tenancy: require a trusted `tenant_id` context and scope reads, writes, joins, updates and deletes by tenant. Never trust a client-supplied tenant identifier.
-- Phase 1 tenant identity is read from `users.tenant_id` after authentication; never accept a tenant identifier from browser input or JWT claims as authority.
-- Tenant #1 is Hj. Umiyati (`UMI-001`); migration 030 assigns existing users, sessions and audit rows to tenant 1 by default.
-- Migration 030 is a reviewed additive SQL artifact only. Never execute it automatically, in CI, or against production without explicit Owner approval and a verified backup.
-- Phase 1 scopes identity/session/audit foundation only; business-domain tables still require later tenant-scoping work before onboarding another live tenant.
-- Keep secrets in environment variables; never commit credentials or production data.
-- Preserve parameterized SQL, Zod validation, backend role checks and transaction boundaries.
-- Run server tests, TypeScript checks and production builds before proposing merge. Do not claim deployment without Enzonic build evidence and a live smoke test.
-- Documentation-only changes should not trigger GitHub CI builds; Enzonic deployment triggers must be verified in Enzonic settings separately.
+- Target modular domains: `auth`, `inventory`, `sales-canvas`, `purchasing`, dan `accounting`.
+- Setiap query/repository baru harus siap multi-tenant: membutuhkan konteks `tenant_id` tepercaya dan membatasi baca, tulis, join, update, serta delete berdasarkan tenant. Jangan percaya tenant ID dari klien.
+- Tenant #1 adalah Hj. Umiyati (`UMI-001`); migration 030 menetapkan tenant 1 untuk pengguna, sesi, dan audit yang sudah ada.
+- Migration 030 hanya artefak SQL additive yang ditinjau. Jangan jalankan otomatis, di CI, atau pada produksi tanpa persetujuan eksplisit Owner dan backup terverifikasi.
+- Fase 1 hanya mencakup fondasi identitas/sesi/audit. Tabel domain bisnis masih perlu tenant scoping sebelum tenant live lain dapat onboard.
+- Simpan rahasia di environment variables; jangan commit kredensial atau data produksi.
+- Pertahankan parameterized SQL, validasi Zod, pemeriksaan role backend, dan batas transaksi.
+- Documentation-only changes tidak seharusnya memicu GitHub CI builds; pemicu deployment Enzonic perlu diverifikasi terpisah di pengaturannya.
