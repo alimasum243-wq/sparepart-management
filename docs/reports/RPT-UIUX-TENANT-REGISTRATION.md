@@ -24,3 +24,12 @@
 
 ## Status
 CI GitHub Actions PASS. PR #92 terbuka menunggu review Owner.
+
+
+## Signup OTP and login UX revision
+- Branch: `feat/auth-signup-email-wa-otp` (from `main`).
+- Client: login/signup/OTP/profile stages and requested microcopy; conditional tenant fallback; clean footer; auto-login dashboard transition.
+- Server: public request OTP, verify OTP, and complete signup endpoints; hash OTP and verification token, 5-minute OTP expiry, five failed-attempt lock, IP/email/phone throttling, Indonesian E.164 normalization, email via Resend, optional WA gateway; active tenant/OWNER provision plus session cookie.
+- Migration: `server/migrations/035_auth_signup_otp.sql` adds OTP and one-time verification token ledger.
+- Tests: `client/test/auth-routing-tenant-contract.test.ts` and `server/test/auth-signup-contract.test.ts` contract coverage.
+- CI: pending run result; no local execution claim and no SQL executed against TiDB from sandbox.
