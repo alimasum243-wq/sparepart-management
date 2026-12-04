@@ -3017,6 +3017,7 @@ html,body,#root { width:100%; max-width:100%; overflow-x:clip; }
 /* Operational lists become cards on phones; dense report tables retain .table-wrap scrolling. */
 @media (max-width: 640px) {
   .product-table-wrap { overflow: visible; }
+  .table-wrap:has(> table.product-table.mobile-cards) { overflow: visible; }
   table.product-table.mobile-cards { display: block; width: 100%; min-width: 0; border: 0; border-collapse: separate; border-spacing: 0; }
   table.product-table.mobile-cards thead { display: none; }
   table.product-table.mobile-cards tbody { display: grid; gap: 10px; width: 100%; }
