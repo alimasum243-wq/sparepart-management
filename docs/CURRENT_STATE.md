@@ -41,7 +41,7 @@ Shortage claims have no operational navigation entry; bank reconciliation and in
 - No production SQL was executed from sandbox. Owner backup/recovery, UAT, and restore gates remain outstanding.
 
 ## [NEXT] Go-live gates
-1. GitHub Actions CI for migration automation PR green, including runner contract tests.
+1. GitHub Actions CI for migration automation PR green, including runner contract tests. Follow-up hardening commit `3012ab4cfcb2e113549a805aa8f1b054d630262a` passed CI run `47361338664` (server/client typecheck, server/client tests, server/client builds). Docs evidence update is being committed separately.
 2. Owner confirms required GitHub Actions DB Secrets and verified TiDB snapshot/recovery plan before merge. Merge to main triggers migration workflow; Owner may also dispatch dry-run/apply.
 3. Confirm migration workflow evidence and post-apply DB integration tests.
 4. UAT eight daily transaction flows and isolated backup/restore check.
