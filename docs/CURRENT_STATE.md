@@ -58,4 +58,4 @@ Shortage claims have no operational navigation entry; bank reconciliation and in
 - App authentication flow and V1 accounting/journal backend are unchanged. Post-V1 remains hidden by default.
 - Added responsive CSS refinements for modal, toast, tab/table wrappers, topbar, inputs/touch targets, action wrapping and mobile item fields.
 - Added client CSS/form contract tests and a concise report at docs/reports/RPT-UIUX-TENANT-REGISTRATION.md.
-- Runtime test/typecheck/build and CI outcome pending; do not consider validated until PR checks complete.
+- GitHub Actions CI run 47366609020 (run #1789) passed on code/test commit `f5480da8435c2989bab3f62b2a9c75f35338728d`: server typecheck/tests, client typecheck/tests, and server/client artifact builds all PASS. Documentation-only updates are excluded by workflow path filters.
