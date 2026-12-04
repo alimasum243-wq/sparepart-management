@@ -328,7 +328,7 @@ export function TransactionHistory({ token }: { token: string }) {
         {rows.length} transaksi dimuat{hasMore ? " (masih ada halaman berikutnya)" : ""}.
       </p>
       <div className="table-wrap">
-        <table>
+        <table className="product-table mobile-cards">
           <thead>
             <tr>
               <th>Tanggal</th>
@@ -343,13 +343,13 @@ export function TransactionHistory({ token }: { token: string }) {
           <tbody>
             {rows.map((r, i) => (
               <tr key={r.transaction_code + "-" + i}>
-                <td>{String(r.transaction_date).slice(0, 10)}</td>
-                <td>{r.transaction_code}</td>
-                <td>{r.transaction_type}</td>
-                <td>{r.party_name || "-"}</td>
-                <td>{money(Number(r.amount))}</td>
-                <td>{formatDocStatus(r.status)}</td>
-                <td>
+                <td data-label="Tanggal">{String(r.transaction_date).slice(0, 10)}</td>
+                <td data-label="Nomor">{r.transaction_code}</td>
+                <td data-label="Jenis">{r.transaction_type}</td>
+                <td data-label="Pihak">{r.party_name || "-"}</td>
+                <td data-label="Nominal">{money(Number(r.amount))}</td>
+                <td data-label="Status">{formatDocStatus(r.status)}</td>
+                <td data-label="Nota">
                   {r.source_type === "RETAIL_SALE" && r.status === "POSTED" ? (
                     <button
                       className="secondary-button"
