@@ -38,7 +38,7 @@ test("034 swaps table without in-place clustered primary-key drop",()=>{
   assert.match(sql034,/COALESCE\(tenant_id, 1\)/);
   assert.match(sql034,/RENAME TABLE audit_rule_settings TO audit_rule_settings_legacy_034/);
   assert.match(runner,/information_schema\.STATISTICS[\s\S]*INDEX_NAME='PRIMARY'/);
-  assert.match(runner,/TRUNCATE TABLE audit_rule_settings_v2/);
+  assert.match(sql034,/TRUNCATE TABLE audit_rule_settings_v2/);
 });
 
 test("runner is independent from app-only secrets and uses TiDB TLS settings",()=>{
