@@ -51,3 +51,11 @@ Shortage claims have no operational navigation entry; bank reconciliation and in
 - GitHub Actions CI run 47353746978 passed for source changes (server/client typecheck, server/client tests, and builds); documentation update commit requires its own CI pass.
 - Local tests/typecheck/build: not claimed.
 - Production TiDB SQL, deployment, smoke tests: not performed.
+
+
+## Frontend UX / tenant registration follow-up (PR branch `feat/uiux-registration-responsive`)
+- Added a public login-screen tenant provisioning flow wired to POST /api/system/tenants/provision with x-provision-key; validates confirmation locally and displays tenant code, owner username, COA seed count, and a direct login-fill action.
+- App authentication flow and V1 accounting/journal backend are unchanged. Post-V1 remains hidden by default.
+- Added responsive CSS refinements for modal, toast, tab/table wrappers, topbar, inputs/touch targets, action wrapping and mobile item fields.
+- Added client CSS/form contract tests and a concise report at docs/reports/RPT-UIUX-TENANT-REGISTRATION.md.
+- Runtime test/typecheck/build and CI outcome pending; do not consider validated until PR checks complete.
