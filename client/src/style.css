@@ -3032,3 +3032,5 @@ html,body,#root { width:100%; max-width:100%; overflow-x:clip; }
 }
 
 .form-helper-note { margin: 2px 0 10px; color: #728399; font-size: 10px; line-height: 1.55; }
+
+/* Mobile UX verification checkpoint: operational card tables must not widen the viewport. */
