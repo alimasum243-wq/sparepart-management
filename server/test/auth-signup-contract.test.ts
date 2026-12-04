@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const signup=readFileSync("src/modules/auth/signup.ts","utf8");
+const migration=readFileSync("migrations/035_auth_signup_otp.sql","utf8");
+const index=readFileSync("src/index.ts","utf8");
+const tenants=readFileSync("src/modules/system/tenants.ts","utf8");
+test("signup OTP endpoints are public and mounted before authenticated routes",()=>{assert.match(index,/app.use\("\/api", signupRouter\);\s*app.use\("\/api", authRecoveryRouter\);\s*app.use\("\/api", distributorRouter\);/);for(const endpoint of ["request-otp","verify-otp","complete"])assert.match(signup,new RegExp('router.post\\("\\/auth\\/signup\\/'+endpoint+'"'));});
+test("request OTP validates Indonesian phone, rate limits and sends required email/optional WhatsApp template",()=>{assert.match(signup,/normalizeIndonesianPhone/);assert.match(signup,/rateLimit\("signup-otp:/);assert.match(signup,/AUTH_EMAIL_API_KEY/);assert.match(signup,/Kode Verifikasi OTP - Sparepart Enzonic/);assert.match(signup,/WA_GATEWAY_URL/);assert.match(signup,/WA_GATEWAY_TOKEN/);assert.match(signup,/Kode OTP pendaftaran Anda adalah/);assert.match(signup,/INTERVAL 5 MINUTE/);});
+test("OTP is hashed, attempt limited and verification token is single-use",()=>{assert.match(signup,/createHash\("sha256"\)/);assert.match(signup,/attempts\)>=5/);assert.match(signup,/verification_token_hash/);assert.match(signup,/verification_token_used_at IS NULL/);assert.match(migration,/code_hash CHAR\(64\)/);assert.match(migration,/attempts INT NOT NULL DEFAULT 0/);assert.match(migration,/verification_token_hash CHAR\(64\)/);assert.match(migration,/verification_token_used_at DATETIME NULL/);});
+test("completion provisions active OWNER through shared tenant provisioner and creates login session",()=>{assert.match(signup,/provisionTenant\(pool/);assert.match(tenants,/status,'ACTIVE'/);assert.match(tenants,/VALUES \(\?,\?,\?,'OWNER',\?,1,\?,\?\)/);assert.match(signup,/INSERT INTO auth_sessions/);assert.match(signup,/setAuthCookie\(res,sign\(identity,sessionId\)\)/);assert.match(signup,/password.length<12/);});
