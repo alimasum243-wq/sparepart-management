@@ -82,3 +82,10 @@ Code hardening PRs #14–#18, #20 and #22 have been merged to main and passed CI
 - `bank_statement_imports` / `bank_statement_rows`: normalized bank statement batches/rows, fingerprint duplicate controls, unmatched/matched state, linked journal and reviewer audit. Matching does not create or edit journal entries. A unique matched-journal index prevents one posted journal from being matched to multiple statement rows.
 - API/UI code has been added on the audit branch. Owner must preflight schema in `sparepart_db`, apply migration 025 only when reviewed, and then test on isolated synthetic data before production.
 - No SQL has been executed by the coding agent.
+
+
+## Authentication recovery addition — migration 032 (not applied)
+- Adds a table to store only hashed one-time password-reset OTP codes with a ten-minute expiry and consumed status.
+- Public account-access request and email OTP recovery require `AUTH_EMAIL_API_KEY`, `AUTH_EMAIL_FROM`, and `AUTH_ACCESS_REQUEST_TO` server environment values.
+- Account access requests email owner/admin for manual identity and role verification; this flow does not create an enabled account or grant a role.
+- No TiDB SQL or live email delivery has been executed by the coding agent.

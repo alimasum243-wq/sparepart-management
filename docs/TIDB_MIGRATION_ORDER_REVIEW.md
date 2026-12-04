@@ -65,3 +65,6 @@ See `TIDB_MIGRATION_STATEMENT_REVIEW.md` for the preliminary per-migration safet
 ## Audit requirement
 
 Before preparing an execution package, produce an exact migration-by-migration table: file, SQL statements, live existing/missing objects, re-run safety, dependencies, TiDB compatibility, data impact, and postflight query. Mark statements conditional based on schema. The current order is provisional and is not approval to execute. Run the transaction integrity audit only after migration 027 is also confirmed, because its supplier-return reconciliation query reads the columns and tables added there.
+
+## Additional auth recovery migration
+- `server/migrations/032_auth_password_reset_tokens.sql` is a new additive table for hashed, expiring password-reset OTPs. Include it after migration 031 in the provisional inventory; confirm live schema and TiDB syntax during preflight before application.
