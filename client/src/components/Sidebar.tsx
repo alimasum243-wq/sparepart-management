@@ -75,13 +75,13 @@ export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expa
       </div>
       <div className="nav-caption">MENU UTAMA</div>
       <nav className="nav-groups">
+        <div className="nav-section-caption">OPERASIONAL HARIAN</div>
         <button className={`nav-item nav-dashboard ${active === 'Beranda' ? 'selected' : ''}`} onClick={() => { setActive('Beranda'); setMenuOpen(false) }}>
           <LayoutDashboard size={18} /><span>Beranda</span>{active === 'Beranda' && <ChevronRight size={16} className="nav-arrow" />}
         </button>
         {navGroups.map((group, index) => {
           const open = expandedGroups.includes(group.label)
           return <div className="nav-group-slot" key={group.label}>
-            {index === 0 && <div className="nav-section-caption">OPERASIONAL HARIAN</div>}
             {index === 5 && <div className="nav-section-caption nav-section-caption-finance">KEUANGAN &amp; PEMBUKUAN</div>}
             <section className="nav-group">
             <button className={`nav-group-toggle ${group.items.some((item) => item.label === active) ? 'group-active' : ''}`} aria-expanded={open} onClick={() => toggleGroup(group.label)}>
