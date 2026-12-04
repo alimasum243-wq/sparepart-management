@@ -74,11 +74,12 @@ function clearCookie(res: Response, name: string): void {
 function safeBaseUrl(req: Request): string {
   const configured = String(process.env.OAUTH_REDIRECT_BASE_URL || "").trim();
   if (configured) {
-    const url = new URL(configured);
-    if (url.protocol !== "https:" && url.hostname !== "localhost" && url.hostname !== "127.0.0.1") {
-      throw new Error("OAUTH_REDIRECT_BASE_URL harus menggunakan HTTPS.");
+    try {
+      const url = new URL(configured);
+      if (url.protocol === "https:" || url.hostname === "localhost" || url.hostname === "127.0.0.1") return url.origin;
+    } catch {
+      // Use the validated request/client origin when the optional override is malformed.
     }
-    return url.origin;
   }
 
   const allowed = String(process.env.CLIENT_ORIGIN || "http://localhost:5173")
@@ -89,18 +90,27 @@ function safeBaseUrl(req: Request): string {
       const origin = new URL(source).origin;
       if (allowed.includes(origin)) return origin;
     } catch {
-      // Fall through to the configured same-origin default.
+      // Fall through to a configured same-origin default.
     }
   }
-  if (allowed.length) return allowed[0];
-
-  const host = req.get("host") || "";
-  if (!/^[a-zA-Z0-9.:[\]-]+$/.test(host)) throw new Error("Origin OAuth tidak valid.");
-  const origin = new URL(req.protocol + "://" + host);
-  if (origin.protocol !== "https:" && origin.hostname !== "localhost" && origin.hostname !== "127.0.0.1") {
-    throw new Error("OAuth memerlukan HTTPS.");
+  for (const candidate of allowed) {
+    try {
+      const url = new URL(candidate);
+      if (url.protocol === "https:" || url.hostname === "localhost" || url.hostname === "127.0.0.1") return url.origin;
+    } catch {
+      // Ignore invalid CLIENT_ORIGIN entries.
+    }
   }
-  return origin.origin;
+  const host = req.get("host") || "";
+  if (/^[a-zA-Z0-9.:[\]-]+$/.test(host)) {
+    try {
+      const origin = new URL(req.protocol + "://" + host);
+      if (origin.protocol === "https:" || origin.hostname === "localhost" || origin.hostname === "127.0.0.1") return origin.origin;
+    } catch {
+      // Use the safe local fallback below.
+    }
+  }
+  return "http://localhost:5173";
 }
 
 function redirectTo(req: Request, res: Response, path: string): void {
@@ -346,6 +356,7 @@ async function handleProfile(req: Request, res: Response, provider: Provider): P
   try {
     const profile = await exchangeProfile(provider, code, redirectUri);
     if (await loginExistingIdentity(provider, profile.providerUserId, tenantCode, res)) {
+      clearCookie(res, "oauth_state_" + provider);
       redirectTo(req, res, "/dashboard");
       return;
     }
@@ -355,6 +366,7 @@ async function handleProfile(req: Request, res: Response, provider: Provider): P
       const selected = await findUsersByEmail(profile.email, tenantCode);
       if (selected.length === 1) {
         await linkIdentityAndLogin(profile, selected[0], res);
+        clearCookie(res, "oauth_state_" + provider);
         redirectTo(req, res, "/dashboard");
         return;
       }
@@ -364,6 +376,7 @@ async function handleProfile(req: Request, res: Response, provider: Provider): P
       }
     } else if (allMatches.length === 1) {
       await linkIdentityAndLogin(profile, allMatches[0], res);
+      clearCookie(res, "oauth_state_" + provider);
       redirectTo(req, res, "/dashboard");
       return;
     } else if (allMatches.length > 1) {
