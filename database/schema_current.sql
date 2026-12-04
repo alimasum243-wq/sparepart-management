@@ -1015,7 +1015,7 @@ CREATE TABLE `tenant_settings` (
   UNIQUE KEY `uq_tenant_settings_tenant` (`tenant_id`)
 ) ENGINE=InnoDB;
 
-CREATE TABLE `auth_password_reset_tokens` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `user_id` bigint NOT NULL,\n  `code_hash` char(64) NOT NULL,\n  `expires_at` datetime NOT NULL,\n  `consumed_at` datetime NULL,\n  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`id`),\n  KEY `idx_auth_password_reset_user` (`user_id`, `consumed_at`, `expires_at`),\n  KEY `idx_auth_password_reset_expiry` (`expires_at`)\n) ENGINE=InnoDB;\n\nCREATE TABLE `schema_migrations` (
+CREATE TABLE `auth_password_reset_tokens` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `user_id` bigint NOT NULL,\n  `code_hash` char(64) NOT NULL,\n  `expires_at` datetime NOT NULL,\n  `consumed_at` datetime NULL,\n  `attempts` int NOT NULL DEFAULT 0,\n  `locked_at` datetime NULL,\n  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`id`),\n  KEY `idx_auth_password_reset_user` (`user_id`, `consumed_at`, `expires_at`),\n  KEY `idx_auth_password_reset_expiry` (`expires_at`)\n) ENGINE=InnoDB;\n\nCREATE TABLE `schema_migrations` (
   `version` varchar(120) NOT NULL,
   `checksum` varchar(64) NOT NULL,
   `applied_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
