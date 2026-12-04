@@ -27,7 +27,7 @@ export function planIndexChange(s:IndexState,oldName:string,newName:string):stri
  return s.oldExists?["DROP INDEX "+oldName,"ADD UNIQUE INDEX "+newName]:["ADD UNIQUE INDEX "+newName];
 }
 export function historicalPolicy(version:string,empty:boolean):"execute"|"baseline-verify"|"protected-skip"{
- const n=Number(version.slice(0,3));if(n===27)return "protected-skip";if(n>=1&&n<=32)return empty?"execute":"baseline-verify";return "execute";
+ const n=Number(version.slice(0,3));if(n>=1&&n<=32)return empty?"execute":"baseline-verify";return "execute";
 }
 export function checksum(sql:string):string{return crypto.createHash("sha256").update(sql).digest("hex");}
 function files():string[]{return fs.readdirSync(dir).filter(f=>/^\d{3}_.+\.sql$/.test(f)).sort((a,b)=>a.localeCompare(b));}
@@ -53,9 +53,9 @@ async function apply033(pool:Pool,sql:string,pairs:IndexPair[],dry:boolean,by:st
 async function apply034(pool:Pool,sql:string,dry:boolean,by:string):Promise<void>{
  if(!await exists(pool,"audit_rule_settings"))throw Error("audit_rule_settings missing");
  const hasTenant=await column(pool,"audit_rule_settings","tenant_id"),pk=await compositePk(pool);
- if(hasTenant&&pk){if(!dry)await mark(pool,"034",checksum(sql),by,"tenant composite PK already verified");console.log("034 idempotent skip; compatible schema.");return;}
+ if(hasTenant&&pk){if(!dry){if(await exists(pool,"audit_rule_settings_legacy_034"))await pool.query("DROP TABLE audit_rule_settings_legacy_034");await mark(pool,"034",checksum(sql),by,"tenant composite PK already verified");}console.log("034 idempotent skip; compatible schema.");return;}
  if(hasTenant!==pk)throw Error("034 partial state detected; manual inspection required.");
- if(await exists(pool,"audit_rule_settings_v2"))throw Error("audit_rule_settings_v2 exists in unexpected state; stopping.");
+ if(!await exists(pool,"audit_rule_settings")&&await exists(pool,"audit_rule_settings_legacy_034")&&await exists(pool,"audit_rule_settings_v2")){if(dry){console.log("034 preflight PASS; interrupted atomic swap can be resumed.");return;}await pool.query("RENAME TABLE audit_rule_settings_v2 TO audit_rule_settings");await pool.query("DROP TABLE audit_rule_settings_legacy_034");await mark(pool,"034",checksum(sql),by,"resumed table swap and verified");return;}
  if(dry){console.log("034 preflight PASS; safe table swap planned.");return;}
  for(const s of splitSqlStatements(sql))await pool.query(s);
  if(!await column(pool,"audit_rule_settings","tenant_id")||!await compositePk(pool))throw Error("034 post-swap verification failed.");
@@ -63,22 +63,22 @@ async function apply034(pool:Pool,sql:string,dry:boolean,by:string):Promise<void
 }
 async function regular(pool:Pool,v:string,sql:string,dry:boolean,by:string):Promise<void>{if(dry){console.log(v,"statements planned:",splitSqlStatements(sql).length);return;}for(const s of splitSqlStatements(sql))await pool.query(s);await mark(pool,v,checksum(sql),by,"applied");}
 export async function runMigrationPlan(pool:Pool,list:string[],dry:boolean,by="github-actions"):Promise<void>{
- await ledger(pool);const presence:Record<string,boolean>={};for(const t of core)presence[t]=await exists(pool,t);
+ if(!dry)await ledger(pool);const hasLedger=await exists(pool,"schema_migrations");const presence:Record<string,boolean>={};for(const t of core)presence[t]=await exists(pool,t);
  const empty=Object.values(presence).every(x=>!x)&&!await exists(pool,"users")&&!await exists(pool,"products");
  const hist=list.filter(f=>Number(f.slice(0,3))>=1&&Number(f.slice(0,3))<=32);
  if(!empty)await baseline(pool);
  for(const f of hist){const v=f.replace(/\.sql$/,""),sql=fs.readFileSync(path.join(dir,f),"utf8"),policy=historicalPolicy(f,empty);
   if(policy==="protected-skip"){if(!dry&&!await recorded(pool,v))await mark(pool,v,checksum(sql),by,"027 protected; baseline-verified, never executed");console.log(v,"protected against rerun.");continue;}
-  if(policy==="baseline-verify"){if(!dry&&!await recorded(pool,v))await mark(pool,v,checksum(sql),by,"baseline-verified; historical SQL not executed");console.log(v,"baseline-verified.");continue;}
-  if(await recorded(pool,v)){console.log(v,"already recorded; skip.");continue;}await regular(pool,v,sql,dry,by);
+  if(policy==="baseline-verify"){if(!dry&&hasLedger&&!await recorded(pool,v))await mark(pool,v,checksum(sql),by,"baseline-verified; historical SQL not executed");console.log(v,"baseline-verified.");continue;}
+  if(hasLedger&&await recorded(pool,v)){console.log(v,"already recorded; skip.");continue;}await regular(pool,v,sql,dry,by);
  }
- const f33=list.find(f=>f.startsWith("033_"));if(f33){const sql=fs.readFileSync(path.join(dir,f33),"utf8");if(!await recorded(pool,"033"))await apply033(pool,sql,parseMigration033(sql),dry,by);else console.log("033 recorded; skip.");}
- for(const f of list.filter(f=>Number(f.slice(0,3))>=34)){const v=f.slice(0,3),sql=fs.readFileSync(path.join(dir,f),"utf8");if(await recorded(pool,v)){console.log(v,"recorded; skip.");continue;}if(v==="034")await apply034(pool,sql,dry,by);else await regular(pool,v,sql,dry,by);}
+ const f33=list.find(f=>f.startsWith("033_"));if(f33){const sql=fs.readFileSync(path.join(dir,f33),"utf8");if(!hasLedger||!await recorded(pool,"033"))await apply033(pool,sql,parseMigration033(sql),dry,by);else console.log("033 recorded; skip.");}
+ for(const f of list.filter(f=>Number(f.slice(0,3))>=34)){const v=f.slice(0,3),sql=fs.readFileSync(path.join(dir,f),"utf8");if(hasLedger&&await recorded(pool,v)){console.log(v,"recorded; skip.");continue;}if(v==="034")await apply034(pool,sql,dry,by);else await regular(pool,v,sql,dry,by);}
 }
 async function main():Promise<void>{
  const dry=process.argv.includes("--dry-run"),apply=process.argv.includes("--apply");if(dry===apply)throw Error("Pass exactly one: --dry-run OR --apply.");
  for(const k of ["DB_HOST","DB_USER","DB_PASSWORD","DB_NAME"])if(!process.env[k])throw Error("Missing required environment variable "+k);
- const ssl=process.env.DB_SSL==="true"?{minVersion:"TLSv1.2" as const,servername:process.env.DB_HOST,rejectUnauthorized:true,...(process.env.DB_SSL_CA?{ca:process.env.DB_SSL_CA.replace(/\\\\n/g,"\n")}: {})}:undefined;
+ const ssl=process.env.DB_SSL==="true"?{minVersion:"TLSv1.2" as const,servername:process.env.DB_HOST,rejectUnauthorized:true,...(process.env.DB_SSL_CA?{ca:process.env.DB_SSL_CA.replace(/\\n/g,"\n")}: {})}:undefined;
  if(!ssl)throw Error("DB_SSL=true required for TiDB TLS.");
  const pool=mysql.createPool({host:process.env.DB_HOST,port:Number(process.env.DB_PORT||4000),user:process.env.DB_USER,password:process.env.DB_PASSWORD,database:process.env.DB_NAME,ssl,connectTimeout:10000,waitForConnections:true,connectionLimit:2});
  try{const list=files();console.log("mode",dry?"dry-run":"apply","migrations discovered",list.length);await runMigrationPlan(pool,list,dry,process.env.GITHUB_ACTOR||"github-actions");}finally{await pool.end();}
