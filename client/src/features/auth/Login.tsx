@@ -316,28 +316,37 @@ export default function Login({ onLogin, error, ambiguous = false, initialMode, 
                   <input autoComplete="organization" placeholder="Masukkan kode usaha" value={tenantCode} onChange={event => setTenantCode(event.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))} minLength={3} maxLength={30} pattern="[A-Z0-9-]{3,30}" />
                 </label>
               )}
-              <label className="field">
-                Email / Nomor telepon
-                <input autoComplete="username" inputMode="text" placeholder="Contoh: budi@email.com" value={identifier} onChange={event => setIdentifier(event.target.value)} required />
-              </label>
-              <label className="field">
-                Kata sandi
-                <div className="auth-password-wrap">
-                  <input type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Masukkan kata sandi" value={password} onChange={event => setPassword(event.target.value)} required />
-                  <button type="button" aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'} onClick={() => setShowPassword(value => !value)}>
-                    {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
-                  </button>
-                </div>
-              </label>
-              <div className="auth-login-options">
-                <label className="auth-remember">
-                  <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />
-                  <span>Ingat saya</span>
-                </label>
-                <button type="button" className="auth-text-button" onClick={() => switchMode('forgot')}>Lupa kata sandi?</button>
-              </div>
-              <button className="primary-button auth-submit" type="submit">Masuk</button>
-              {showTenantChoice && <button className="auth-secondary-action" type="button" onClick={resolveOAuthTenant}>Lanjutkan dengan kode usaha</button>}
+              {oauthError !== 'ambiguous' && (
+                <>
+                  <label className="field">
+                    Email / Nomor telepon
+                    <input autoComplete="username" inputMode="text" placeholder="Contoh: budi@email.com" value={identifier} onChange={event => setIdentifier(event.target.value)} required />
+                  </label>
+                  <label className="field">
+                    Kata sandi
+                    <div className="auth-password-wrap">
+                      <input type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Masukkan kata sandi" value={password} onChange={event => setPassword(event.target.value)} required />
+                      <button type="button" aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'} onClick={() => setShowPassword(value => !value)}>
+                        {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                      </button>
+                    </div>
+                  </label>
+                  <div className="auth-login-options">
+                    <label className="auth-remember">
+                      <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />
+                      <span>Ingat saya</span>
+                    </label>
+                    <button type="button" className="auth-text-button" onClick={() => switchMode('forgot')}>Lupa kata sandi?</button>
+                  </div>
+                  <button className="primary-button auth-submit" type="submit">Masuk</button>
+                </>
+              )}
+              {oauthError === 'ambiguous' && (
+                <>
+                  <button className="auth-secondary-action" type="button" onClick={resolveOAuthTenant}>Lanjutkan dengan kode usaha</button>
+                  <button className="auth-back" type="button" onClick={() => setOauthError('')}>Masuk dengan email / nomor telepon</button>
+                </>
+              )}
               <div className="auth-social-divider"><span>atau masuk dengan</span></div>
               <div className="auth-social-actions">
                 <button className="auth-google-button" type="button" onClick={() => startOAuth('google', 'login')}><GoogleIcon />Masuk dengan Google</button>
