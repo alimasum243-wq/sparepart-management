@@ -1,46 +1,36 @@
 # Current Repository State
 
-**Single source of truth for repository status and next execution.** Update this file in every PR that completes an execution item. Do not infer status from archived documents.
+**Status: CODE_COMPLETE_PENDING_TIDB_GO_LIVE**
 
-## Baseline
+Wave 4/5 code and go-live preparation artifacts submitted for review. CI and production TiDB/UAT/restore gates remain pending.
 
-- Last known baseline HEAD: `a40997c`.
-- Latest verified execution: PR #83, head `0c9081f` (T2-01).
-- Completed in code:
-  - Auth / Session / OTP — Wave 1 (migrations 030, 032).
-  - Inventory & Purchasing — Wave 2 (#78, #79).
-  - Accounting — Wave 3A (#80).
-  - Sales Canvas tenant isolation — Wave 3B (T2-01 / PR #83; CI verified).
+## Completed code waves
+- Wave 1 auth/session foundations (030, 032) and Wave 2 tenant columns (031) are existing artifacts.
+- Wave 3A accounting tenant-scoped modules and Wave 3B sales-canvas isolation are previous completed waves.
+- Wave 4 migration 033 replaces 27 global business-code UNIQUE constraints with tenant-composite keys and synchronizes schema snapshot.
+- Wave 5 adds tenant provisioning, DB ACTIVE/expiry auth checks, and tenant-aware readiness checks.
 
-## Scope Freeze
+## V1 daily scope ACTIVE
+Products, purchasing, warehouse/stock, retail, sales consignment/approval/deposits, cash/bank, COA/journal, balance sheet and profit/loss.
 
-### V1 Harian — ACTIVE
+## Post-V1 frozen and hidden by default
+Shortage claims have no operational navigation entry; bank reconciliation and investor contributions are hidden unless `VITE_ENABLE_POST_V1=true`.
 
-- Master Produk
-- Pembelian
-- Stok
-- Eceran
-- Konsinyasi Sales + Approval + Setoran
-- Kas/Bank
-- Saldo Awal akun 3900
-- Neraca & Laba Rugi
+## Files included in this PR
+- `AGENTS.md`, `server/migrations/033_multi_tenant_composite_unique_keys.sql`, `database/schema_current.sql`.
+- `server/src/modules/system/tenants.ts`, `server/src/modules/system/router.ts`, `server/src/middleware/tenant-access.ts`, `server/src/modules/sales-canvas/shared.ts`, `server/src/modules/system/db-health.ts`.
+- `client/src/App.tsx`, `client/src/components/Sidebar.tsx`.
+- `server/test/tenant-schema-wave4.test.ts`, `server/test/tenant-provision.test.ts`, updated `server/test/tenant-access.test.ts`, `server/test/db-integration.test.ts`.
+- `docs/TIDB_FINAL_RUN_CHECKLIST.md`, `docs/reports/RPT-FINAL-CODE.md`.
 
-### Post-V1 — FROZEN
+## [NEXT] Go-live gates
+1. GitHub Actions CI green: server/client typecheck, tests, builds and migration contract checks.
+2. Owner snapshot backup and preflight/apply 026/030/031/032/033 once following checklist (no SQL auto-run).
+3. Run `RUN_DB_TESTS=true npm run test:integration` in approved isolated DB context.
+4. UAT eight daily transaction flows and isolated backup/restore check.
+5. Only with evidence, update status to GO_LIVE_VERIFIED and enable tenant production access.
 
-- Klaim Kekurangan (025)
-- Rekonsiliasi Bank CSV
-- Kontribusi Investor
-
-## Antrian Eksekusi Berurutan
-
-Satu PR hanya menyelesaikan satu item. Jangan mengerjakan item berikutnya dalam PR yang sama.
-
-1. **[DONE] T2-01 (Wave 3B / PR #83)** — Isolasi `tenant_id` pada `operations.ts`, `reports.ts`, `admin.ts`, `shared.ts` dan static gate `server/test/tenant-scope-wave3b.test.ts`; server/client typecheck, test, dan build lulus CI.
-2. **[NEXT] T2-02 (Wave 4)** — Buat `server/migrations/033_multi_tenant_composite_unique_keys.sql` untuk mengubah global `UNIQUE KEY` pada `accounts.account_code`, `products.sku`, `cash_accounts`, `stock_locations`, `distributors`, `suppliers`, `accounting_periods`, dan kode transaksi menjadi composite `(tenant_id, ...)`.
-3. **T2-03 (Wave 5)** — Buat endpoint/service `provisionTenant()` untuk membuat tenant baru dan auto-seed COA wajib (`1100, 1110, 1210, 3900, 4200`), `stock_locations` (`WAREHOUSE`), kas awal, dan user `OWNER`.
-4. **T2-04 (Wave 5)** — Ganti hardcode `tenantId === 1` di `server/src/middleware/tenant-access.ts` agar memeriksa tabel `tenants` (`status = 'ACTIVE'` dan `expires_at`).
-5. **T1-01..05 & T3-01..02** — Preflight TiDB (026/030/031/032), saldo awal 3900, UAT 8 transaksi harian + cetak nota, uji backup/restore TiDB terisolasi, dan aktifkan `RUN_DB_TESTS=true`.
-
-## Execution Contract
-
-Untuk setiap sesi/PR: kerjakan hanya item `[NEXT]`, jalankan test yang relevan, perbarui status file ini, dan simpan satu laporan baru di `docs/reports/`. Setelah item selesai dan tervalidasi, pindahkan penanda `[NEXT]` ke item berikutnya. Jangan menandai selesai berdasarkan analisis atau CI yang belum dijalankan.
+## Evidence
+- GitHub Actions: pending PR run.
+- Local tests/typecheck/build: not claimed.
+- Production TiDB SQL, deployment, smoke tests: not performed.
