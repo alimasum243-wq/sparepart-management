@@ -87,8 +87,8 @@ export const sign = (identity:Identity, sessionId:string) => {
 };
 export const authMiddleware = async (req:AuthedRequest,res:Response,next:NextFunction) => {
   if (req.identity && req.tenantId) {
-    if (!isTenantEnabled(req.tenantId)) return res.status(403).json({ok:false,message:'Tenant ini belum diaktifkan. Isolasi data lintas tenant masih dalam tahap validasi.'});
-    return next();
+    if (!isTenantEnabled(req.tenantId)) return res.status(403).json({ok:false,message:'Tenant context tidak valid.'});
+    try { const [activeTenant]=await pool.execute<RowDataPacket[]>("SELECT id FROM tenants WHERE id=? AND status='ACTIVE' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1",[req.tenantId]); if(!activeTenant.length) return res.status(403).json({ok:false,message:'Tenant tidak aktif atau masa paket telah berakhir.'}); return next(); } catch { return res.status(503).json({ok:false,message:'Validasi tenant gagal.'}); }
   }
   try {
     if (!secret) return res.status(503).json({ok:false,message:'AUTH_TOKEN_SECRET belum diatur di server.'});
