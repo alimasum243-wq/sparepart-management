@@ -1,7 +1,7 @@
 -- TiDB Cloud production schema reference; updated from the supplied 2026-12-02 production audit.
--- Production reports 57 tables. This snapshot includes DDL for all 57:
+-- Production reports 58 tables. This snapshot includes DDL for all 58:
 -- 51 tenant-scoped operational/audit/session tables, tenant_settings, tenants,
--- 3 global guard tables, and schema_migrations.
+-- 3 global guard tables, auth_password_reset_tokens, and schema_migrations.
 -- The 51 tenant-scoped tables carry tenant_id BIGINT NOT NULL DEFAULT 1 and
 -- idx_<table>_tenant_id. tenant_settings retains uq_tenant_settings_tenant.
 -- users has uq_users_tenant_username; the reported duplicate distributor_id
@@ -1013,6 +1013,20 @@ CREATE TABLE `tenant_settings` (
   `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_tenant_settings_tenant` (`tenant_id`)
+) ENGINE=InnoDB;
+
+CREATE TABLE `auth_password_reset_tokens` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `user_id` bigint NOT NULL,
+  `code_hash` char(64) NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `consumed_at` datetime NULL,
+  `attempts` int NOT NULL DEFAULT 0,
+  `locked_at` datetime NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_auth_password_reset_user` (`user_id`, `consumed_at`, `expires_at`),
+  KEY `idx_auth_password_reset_expiry` (`expires_at`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `schema_migrations` (

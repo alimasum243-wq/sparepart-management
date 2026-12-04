@@ -70,3 +70,8 @@ This is a repository-SQL review only. The actual `sparepart_db` schema, unique-i
 - Record exact statement/result/error and stop on any unexplained discrepancy.
 
 **Status:** preliminary SQL review completed from repository files. Live TiDB compatibility and actual-schema reconciliation are still pending.
+
+## Migration 032 — password-reset OTP storage (not applied)
+- Adds `auth_password_reset_tokens` for hashed, one-time OTP codes with a 10-minute expiry and consumed timestamp.
+- Preflight must verify table absence or reconcile the existing table shape; no business rows are modified by this additive DDL.
+- Password recovery is not operational until the migration and Resend email environment values are configured and delivery is tested.
