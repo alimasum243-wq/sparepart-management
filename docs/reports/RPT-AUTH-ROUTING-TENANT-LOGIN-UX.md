@@ -23,6 +23,12 @@
 - Post-V1 stays hidden unless `VITE_ENABLE_POST_V1=true`; this PR does not enable it.
 - No production database SQL or migration execution.
 
-## Validation
-- GitHub Actions CI result will be recorded after the PR checks finish.
+## Validation — GitHub Actions CI PASS
+- Workflow run [47374453466](https://github.com/alimasum243-wq/sparepart-management/actions/runs/47374453466), run #1793.
+- Server TypeScript typecheck: PASS.
+- Server tests: PASS.
+- Client TypeScript typecheck: PASS.
+- Client tests (including auth routing, tenant fallback, provisioning payload and sidebar CSS contracts): PASS.
+- Server/client artifact build: PASS.
+- Tested source/test commit: `c452212a5c9bf6455718d9ef3f791d929c5ab910`.
 - Local tests/typecheck/build were not run in the sandbox.
