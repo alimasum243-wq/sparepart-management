@@ -23,7 +23,7 @@ router.get("/api/dashboard/summary", async (req,res) => {
     const previousMonthEnd=monthStart;
     const [retail]=await pool.query<RowDataPacket[]>(`SELECT COALESCE(SUM(total),0) total FROM retail_sales WHERE status='POSTED' AND sale_date>=? AND sale_date<DATE_ADD(?,INTERVAL 1 DAY) AND tenant_id=?`,[today,today,tenantId]);
     const [retailYesterday]=await pool.query<RowDataPacket[]>(`SELECT COALESCE(SUM(total),0) total FROM retail_sales WHERE status='POSTED' AND sale_date>=? AND sale_date<DATE_ADD(?,INTERVAL 1 DAY) AND tenant_id=?`,[yesterday,yesterday,tenantId]);
-    const [retailMonth]=await pool.query<RowDataPacket[]>(`SELECT COALESCE(SUM(total),0) total FROM retail_sales WHERE status='POSTED' AND sale_date>=? AND sale_date<DATE_ADD(?,INTERVAL 1 MONTH) AND tenant_id=?`,[monthStart,monthStart,tenantId]);
+    const [retailMonth]=await pool.query<RowDataPacket[]>(`SELECT COALESCE(SUM(total),0) total FROM retail_sales WHERE status='POSTED' AND sale_date>=? AND sale_date<DATE_ADD(?,INTERVAL 1 DAY) AND tenant_id=?`,[monthStart,today,tenantId]);
     const [retailSevenDays]=await pool.query<RowDataPacket[]>(`SELECT DATE_FORMAT(DATE(sale_date),'%Y-%m-%d') sale_day,COALESCE(SUM(total),0) total FROM retail_sales WHERE status='POSTED' AND sale_date>=? AND sale_date<DATE_ADD(?,INTERVAL 1 DAY) AND tenant_id=? GROUP BY DATE(sale_date) ORDER BY DATE(sale_date)`,[sevenDaysStart,today,tenantId]);
     const [purchases]=await pool.query<RowDataPacket[]>(`SELECT COALESCE(SUM(grand_total),0) total FROM purchases WHERE status='POSTED' AND purchase_date>=? AND purchase_date<DATE_ADD(?,INTERVAL 1 MONTH) AND tenant_id=?`,[monthStart,monthStart,tenantId]);
     const [supplierCredits]=await pool.query<RowDataPacket[]>(`
