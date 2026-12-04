@@ -16,8 +16,7 @@ test("dashboard summary preserves legacy response fields and adds optional compa
 
 test("dashboard comparison queries use Jakarta calendar dates and tenant-scoped SQL", () => {
   assert.ok(source.includes("todayJakarta()"));
-  assert.match(source, /retail_sales WHERE status='POSTED' AND sale_date=\? AND tenant_id=\?/);
-  assert.match(source, /retail_sales WHERE status='POSTED' AND sale_date>=\? AND sale_date<=\? AND tenant_id=\?/);
+  assert.match(source, /retail_sales WHERE status='POSTED' AND sale_date>=\? AND sale_date<DATE_ADD\(\?,INTERVAL 1 DAY\) AND tenant_id=\?/);
   assert.match(source, /je\.tenant_id=\? AND je\.status='POSTED'/);
   assert.ok(source.includes("[tenantId,previousMonthStart,previousMonthEnd]"));
   assert.ok(source.includes("[sevenDaysStart,today,tenantId]"));
