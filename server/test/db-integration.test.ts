@@ -39,7 +39,7 @@ if (process.env.RUN_DB_TESTS !== "true") {
       await conn.execute("INSERT INTO accounting_periods (tenant_id,id,period_start,period_end,status,note) VALUES (?,?,?,?,?,?)",[1,periodId,periodStart,"2099-12-31","CLOSED","db integration fixture"]);
       await conn.commit();
       await conn.beginTransaction();
-      await assert.rejects(()=>assertAccountingPeriodOpen(conn,1,periodStart),/ditutup|CLOSED/i);
+      await assert.rejects(()=>assertAccountingPeriodOpen(conn,periodStart,1),/ditutup|CLOSED/i);
       await conn.rollback();
     } finally {
       await conn.rollback().catch(()=>{});
