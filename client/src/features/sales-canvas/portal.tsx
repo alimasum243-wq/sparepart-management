@@ -190,7 +190,7 @@ export function DistributorPortal({
         log.print_count +
         " · " +
         escapeHtml(String(log.printed_at || "")) +
-        "</div><table><thead><tr><th>Barang</th><th>Qty</th><th>Harga distributor</th><th>Nilai</th></tr></thead><tbody>" +
+        "</div><table><thead><tr><th>Barang</th><th>Qty</th><th>Harga Sales</th><th>Nilai</th></tr></thead><tbody>" +
         rows +
         '</tbody></table><p class="total">Total nilai titipan: ' +
         money(note.total) +
@@ -252,7 +252,7 @@ export function DistributorPortal({
         )
         .join("");
       const html =
-        '<h1>Nota Laporan Penjualan Distributor</h1><div class="meta">Nomor: ' +
+        '<h1>Nota Laporan Penjualan Sales</h1><div class="meta">Nomor: ' +
         escapeHtml(note.report_code) +
         "<br/>Tanggal laporan: " +
         escapeHtml(String(note.report_date).slice(0, 10)) +
@@ -264,7 +264,7 @@ export function DistributorPortal({
         log.print_request_count +
         " · " +
         escapeHtml(String(log.print_requested_at || "")) +
-        "</div><table><thead><tr><th>Barang</th><th>Qty</th><th>Harga distributor</th><th>Subtotal</th></tr></thead><tbody>" +
+        "</div><table><thead><tr><th>Barang</th><th>Qty</th><th>Harga Sales</th><th>Subtotal</th></tr></thead><tbody>" +
         rows +
         '</tbody></table><p class="total">Total laporan: ' +
         money(note.total) +
