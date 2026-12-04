@@ -60,7 +60,8 @@ import {
   datetimeLocalNow,
   datetimeLocalToUtcSql,
   displayUtcSqlDateTime,
-, formatDocStatus} from "../../services/formatters.js";
+  formatDocStatus,
+} from "../../services/formatters.js";
 import type { User, Supplier, Product, Location, Item, Options } from "../../services/types.js";
 
 export function TransactionHistory({ token }: { token: string }) {
