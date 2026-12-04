@@ -88,6 +88,10 @@ export function Dashboard({ token, onNavigate, pendingCounts }: Props) {
     catch { return true; }
   });
   const [animatedProfit, setAnimatedProfit] = useState(0);
+  const [quickStartDismissed, setQuickStartDismissed] = useState(() => {
+    try { return window.localStorage.getItem("sparepart-dashboard-quick-start-dismissed") === "true"; }
+    catch { return false; }
+  });
   const lastProfit = useRef(0);
 
   async function load() {
@@ -153,6 +157,15 @@ export function Dashboard({ token, onNavigate, pendingCounts }: Props) {
   const previousProfit = numeric(summary?.net_profit_prev_month);
   const profitDelta = previousProfit !== 0 ? ((profit - previousProfit) / Math.abs(previousProfit)) * 100 : null;
   const dateLabel = summary?.as_of ? formatDateIndonesia(summary.as_of) : "Ringkasan transaksi usaha";
+  const isNewBusiness = !loading && !!summary
+    && numeric(summary.inventory_value) === 0
+    && numeric(summary.retail_sales_today) === 0
+    && numeric(summary.retail_sales_month) === 0
+    && numeric(summary.purchases_month) === 0;
+  function dismissQuickStart() {
+    setQuickStartDismissed(true);
+    try { window.localStorage.setItem("sparepart-dashboard-quick-start-dismissed", "true"); } catch { /* Storage may be unavailable. */ }
+  }
 
   return (
     <section className="dashboard-simple">
@@ -207,6 +220,19 @@ export function Dashboard({ token, onNavigate, pendingCounts }: Props) {
         </div>
       </section>
 
+      {isNewBusiness && !quickStartDismissed && (
+        <section className="dashboard-quick-start" aria-labelledby="dashboard-quick-start-title">
+          <div className="dashboard-quick-start-heading">
+            <div><span className="dashboard-quick-start-kicker">PANDUAN AWAL</span><h3 id="dashboard-quick-start-title">Mulai Cepat dalam 3 Langkah</h3><p>Siapkan hal dasar usaha. Anda bisa mulai dari langkah yang paling mudah.</p></div>
+            <button type="button" className="dashboard-quick-start-dismiss" onClick={dismissQuickStart} aria-label="Tutup panduan mulai cepat">×</button>
+          </div>
+          <div className="dashboard-quick-start-steps">
+            <button type="button" onClick={() => onNavigate("Kas, Modal & Transfer")}><span className="dashboard-quick-start-number">1</span><span><strong>Isi Saldo Kas Awal</strong><small>Catat uang kas atau saldo bank awal usaha Anda.</small></span><ChevronRight size={17}/></button>
+            <button type="button" onClick={() => onNavigate("Produk & Persediaan")}><span className="dashboard-quick-start-number">2</span><span><strong>Tambah Daftar Barang</strong><small>Masukkan nama barang, harga modal, dan harga jual.</small></span><ChevronRight size={17}/></button>
+            <button type="button" onClick={() => onNavigate("Pembelian")}><span className="dashboard-quick-start-number">3</span><span><strong>Catat Pembelian / Penjualan Pertama</strong><small>Mulai catat stok masuk atau penjualan toko hari ini.</small></span><ChevronRight size={17}/></button>
+          </div>
+        </section>
+      )}
       <div className="dashboard-kpis">
         <button className="dashboard-kpi" type="button" onClick={() => onNavigate("Kasir Eceran")}>
           <span className="dashboard-kpi-icon blue"><ShoppingCart size={18} /></span>

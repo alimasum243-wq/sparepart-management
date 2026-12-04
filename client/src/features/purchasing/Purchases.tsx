@@ -213,7 +213,7 @@ export function Purchases({token}:{token:string}) {
           <button type="button" className="add-item-button" onClick={addItem}><Plus size={16}/> Tambah barang</button>
           <div className="purchase-total"><span>Total pembelian</span><strong>{money(total)}</strong></div>
         </div>
-        <div className="submit-row"><span>Periksa kembali jumlah dan harga sebelum menyimpan.</span><button className="primary-button" type="submit" disabled={saving || !supplierId || !cashAccountId || !options.products.length || (options.purchase_schema_missing||[]).length>0}><Save size={17}/>{saving ? 'Menyimpan...' : 'Simpan pembelian'}</button></div>
+        <div className="submit-row"><span>Periksa kembali pemasok, jumlah, dan harga. Setelah disimpan, stok dan saldo utang diperbarui.</span><button className="primary-button" type="submit" disabled={saving || !supplierId || !cashAccountId || !options.products.length || (options.purchase_schema_missing||[]).length>0}><Save size={17}/>{saving ? 'Menyimpan...' : 'Simpan pembelian'}</button></div>
       </form>}
   </section>
 }
