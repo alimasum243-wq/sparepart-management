@@ -6,6 +6,8 @@ const source=(path:string)=>readFileSync(new URL(path,import.meta.url),"utf8");
 const coaSource=source("../src/modules/system/tenants.ts");
 const authSource=source("../src/modules/auth/router.ts");
 const reportsSource=source("../src/modules/sales-canvas/routes/reports.ts");
+const auditSettingsMigration=source("../migrations/034_tenant_audit_rule_settings.sql");
+const schemaSnapshot=source("../../database/schema_current.sql");
 
 const expectedCoa:Record<string,string>={
   "1100":"ASSET","1110":"ASSET","1200":"ASSET","1210":"ASSET","1300":"ASSET",
@@ -51,4 +53,16 @@ test("cash-sources audit contains nine tenant-filtered operational queries",()=>
   for(const table of ["cash_accounts","accounts","retail_sales","retail_sale_returns","distributor_payment_submissions","supplier_credit_settlements","journal_entries","journal_lines"]){
     assert.ok(endpoint.includes(table),`cash-sources audit should include ${table}`);
   }
+});
+
+
+test("audit rule settings are tenant-scoped in migration, schema snapshot, runtime queries, and provisioning",()=>{
+  assert.ok(auditSettingsMigration.includes("ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1"));
+  assert.ok(auditSettingsMigration.includes("ADD PRIMARY KEY (tenant_id, id)"));
+  assert.ok(schemaSnapshot.includes("CREATE TABLE `audit_rule_settings` (\n  `tenant_id` bigint NOT NULL DEFAULT 1"));
+  assert.ok(schemaSnapshot.includes("PRIMARY KEY (`tenant_id`,`id`)"));
+  const settingsRoutes=reportsSource.slice(reportsSource.indexOf("router.get('/admin/audit/settings'"),reportsSource.indexOf("router.get('/admin/audit/channel-costs'"));
+  assert.ok(settingsRoutes.includes("WHERE tenant_id=${tenantId} AND id=1"));
+  assert.ok(settingsRoutes.includes("WHERE tenant_id=${tenantId} AND id=1 FOR UPDATE"));
+  assert.ok(coaSource.includes("INSERT INTO audit_rule_settings (tenant_id,id,retail_drop_threshold_percent,sales_rise_threshold_percent,rapid_sales_note_minutes)"));
 });
