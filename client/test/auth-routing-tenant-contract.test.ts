@@ -83,7 +83,7 @@ test('beginner-friendly sidebar sections remain visible without changing active-
 
 
 test('shared authenticated UI never renders tenant business names', () => {
-  assert.doesNotMatch(app, /user\.businessName|businessName=\{//);
+  assert.doesNotMatch(app, /user\.businessName|businessName=\{/);
   assert.doesNotMatch(sidebar, /businessName|tenant business/i);
   assert.ok(sidebar.includes('Masuk sebagai'));
 });
