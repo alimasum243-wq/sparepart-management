@@ -11,11 +11,16 @@
 - client/test/ui-ux-contract.test.ts
 - docs/CURRENT_STATE.md
 
-## Validasi
-- Unit/contract test ditambahkan; eksekusi test/build belum dilakukan di sandbox karena keterbatasan runtime dependencies.
-- GitHub Actions CI akan menjadi pemeriksaan build/test authoritative setelah PR.
+## Validasi — GitHub Actions CI PASS
+- Workflow run: [47366609020](https://github.com/alimasum243-wq/sparepart-management/actions/runs/47366609020) (run #1789).
+- Server TypeScript typecheck: PASS.
+- Server tests: PASS.
+- Client TypeScript typecheck: PASS.
+- Client tests (termasuk kontrak CSS/form tenant): PASS.
+- Build server dan client artifacts: PASS.
+- CI source/test commit: `f5480da8435c2989bab3f62b2a9c75f35338728d`. Tidak mengklaim test lokal; runtime dependencies sandbox tidak tersedia.
 - Tidak ada perubahan backend accounting/journal atau database.
 - Post-V1 tetap hidden default (`VITE_ENABLE_POST_V1` tidak diaktifkan).
 
 ## Status
-Menunggu CI GitHub Actions dan review.
+CI GitHub Actions PASS. PR #92 terbuka menunggu review Owner.
