@@ -274,7 +274,7 @@ export function TransactionHistory({ token }: { token: string }) {
         d.print_count +
         ":</strong> " +
         escapeHtml(String(d.printed_at || "")) +
-        "</p><table><thead><tr><th>Produk / SKU</th><th>Qty</th><th>Harga</th><th>Subtotal</th></tr></thead><tbody>" +
+        "</p><table><thead><tr><th>Produk / Kode Barang</th><th>Qty</th><th>Harga</th><th>Subtotal</th></tr></thead><tbody>" +
         rows +
         '</tbody></table><p class="total">TOTAL: ' +
         money(d.sale.total) +
