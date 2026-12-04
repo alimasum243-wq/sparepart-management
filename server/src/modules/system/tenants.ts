@@ -17,15 +17,7 @@ export const tenantProvisionSchema = z.object({
 export type TenantProvisionInput = z.infer<typeof tenantProvisionSchema>;
 export type OAuthIdentityLink = { provider: "google" | "facebook"; providerUserId: string; email: string };
 
-export const requiredCoaSeed = [
-  ["1100","Kas","ASSET"],["1110","Bank","ASSET"],["1200","Piutang Distributor","ASSET"],
-  ["1210","Piutang Retur Pemasok","ASSET"],["1300","Persediaan","ASSET"],["2100","Utang Usaha","LIABILITY"],
-  ["2200","Uang Muka / Penerimaan Distributor Belum Dialokasikan","LIABILITY"],["3100","Modal Pemilik","EQUITY"],
-  ["3200","Prive","EQUITY"],["3900","Ekuitas Saldo Awal","EQUITY"],["4100","Penjualan","REVENUE"],
-  ["4200","Retur Penjualan","REVENUE"],["4900","Keuntungan Penyesuaian Persediaan","REVENUE"],
-  ["5100","Harga Pokok Penjualan","EXPENSE"],["6100","Beban Operasional","EXPENSE"],
-  ["6500","Kerugian Persediaan / Barang Hilang","EXPENSE"]
-] as const;
+export const requiredCoaSeed=[["1100","Kas","ASSET"],["1110","Bank","ASSET"],["1200","Piutang Distributor","ASSET"],["1210","Piutang Retur Pemasok","ASSET"],["1300","Persediaan","ASSET"],["2100","Utang Usaha","LIABILITY"],["2200","Uang Muka / Penerimaan Distributor Belum Dialokasikan","LIABILITY"],["3100","Modal Pemilik","EQUITY"],["3200","Prive","EQUITY"],["3900","Ekuitas Saldo Awal","EQUITY"],["4100","Penjualan","REVENUE"],["4200","Retur Penjualan","REVENUE"],["4900","Keuntungan Penyesuaian Persediaan","REVENUE"],["5100","Harga Pokok Penjualan","EXPENSE"],["6100","Beban Operasional","EXPENSE"],["6500","Kerugian Persediaan / Barang Hilang","EXPENSE"]] as const;
 
 const hashPassword = (password: string) => {
   const salt = randomBytes(16).toString("hex");
