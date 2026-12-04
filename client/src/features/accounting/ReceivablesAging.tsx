@@ -86,7 +86,7 @@ export function ReceivablesAging({ token }: { token: string }) {
       [
         "Invoice",
         "Laporan",
-        "Distributor",
+        "Sales",
         "Tanggal",
         "Jatuh tempo",
         "Hari lewat",
@@ -138,8 +138,8 @@ export function ReceivablesAging({ token }: { token: string }) {
       )
       .join("");
     printHtml(
-      "Aging Piutang Distributor",
-      '<h1>AGING PIUTANG DISTRIBUTOR</h1><p class="meta">Tanggal dibuat: ' +
+      "Umur Piutang Sales",
+      '<h1>UMUR PIUTANG SALES</h1><p class="meta">Tanggal dibuat: ' +
         escapeHtml(new Date().toLocaleString("id-ID")) +
         " · " +
         invoices.length +
@@ -155,7 +155,7 @@ export function ReceivablesAging({ token }: { token: string }) {
       <section className="panel">
         <div className="section-head">
           <div>
-            <h2>Aging Piutang Distributor</h2>
+            <h2>Umur Piutang Sales</h2>
             <p>Piutang yang belum teralokasi pembayaran, berdasarkan invoice dan jatuh tempo.</p>
           </div>
           <div className="review-actions">
@@ -204,7 +204,7 @@ export function ReceivablesAging({ token }: { token: string }) {
               <thead>
                 <tr>
                   <th>Invoice</th>
-                  <th>Distributor</th>
+                  <th>Sales</th>
                   <th>Tanggal</th>
                   <th>Jatuh tempo</th>
                   <th>Lewat hari</th>
