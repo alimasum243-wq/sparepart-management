@@ -515,7 +515,7 @@ router.post("/auth/oauth/complete-signup", async (req, res) => {
       ownerEmail: profile.email
     }, {
       provider: profile.provider,
-      provider_user_id: profile.providerUserId,
+      providerUserId: profile.providerUserId,
       email: profile.email
     });
     await loginUserById(res, provisioned.ownerUserId, provisioned.tenantId);
