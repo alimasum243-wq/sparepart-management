@@ -95,6 +95,15 @@ export async function verifyOAuthIdentities(pool:Pool):Promise<void>{
  if(!await index(pool,"user_oauth_identities","uq_user_oauth_provider_identity"))throw Error("035 verification failed: provider identity unique index is missing.");
  if(!await index(pool,"user_oauth_identities","idx_user_oauth_tenant_user"))throw Error("035 verification failed: tenant/user index is missing.");
 }
+export async function verifyOAuthIdentities(pool:Pool):Promise<void>{
+ const tableExists=await exists(pool,"user_oauth_identities");
+ if(!tableExists)throw Error("035 verification failed: user_oauth_identities table is missing.");
+ for(const col of ["id","tenant_id","user_id","provider","provider_user_id","email","created_at"]){
+  if(!await column(pool,"user_oauth_identities",col))throw Error("035 verification failed: user_oauth_identities."+col+" is missing.");
+ }
+ if(!await index(pool,"user_oauth_identities","uq_user_oauth_provider_identity"))throw Error("035 verification failed: provider identity unique index is missing.");
+ if(!await index(pool,"user_oauth_identities","idx_user_oauth_tenant_user"))throw Error("035 verification failed: tenant/user index is missing.");
+}
 export async function runMigrationPlan(pool:Pool,list:string[],dry:boolean,by="github-actions"):Promise<void>{
  if(!dry)await ledger(pool);const hasLedger=await exists(pool,"schema_migrations");const presence:Record<string,boolean>={};for(const t of core)presence[t]=await exists(pool,t);
  const empty=Object.values(presence).every(x=>!x)&&!await exists(pool,"users")&&!await exists(pool,"products");

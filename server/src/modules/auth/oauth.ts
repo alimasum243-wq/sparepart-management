@@ -320,8 +320,9 @@ async function linkIdentityAndLogin(profile: OAuthProfile, user: OAuthUser, res:
 }
 
 async function loginExistingIdentity(provider: Provider, providerUserId: string, tenantCode: string, res: Response): Promise<boolean> {
-  const user = await loadLinkedUser(provider, providerUserId, tenantCode);
+  const user = await loadLinkedUser(provider, providerUserId);
   if (!user) return false;
+  if (tenantCode && user.tenant_code !== tenantCode) throw new Error("tenant_code_not_matched");
   await issueSession(res, user);
   return true;
 }
@@ -381,7 +382,7 @@ async function handleProfile(req: Request, res: Response, provider: Provider): P
     redirectTo(req, res, "/daftar-usaha?oauth=profile");
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
-    redirectError(req, res, message.includes("email") ? "email_unavailable" : "verification_failed");
+    redirectError(req, res, message.includes("tenant_code_not_matched") ? "tenant_code_not_matched" : message.includes("email") ? "email_unavailable" : "verification_failed");
   }
 }
 
