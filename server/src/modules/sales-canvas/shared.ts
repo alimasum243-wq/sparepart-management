@@ -57,7 +57,7 @@ export const refreshProductAverageCost = async (conn:PoolConnection,tenantId:num
  const [rows]=await conn.execute<RowDataPacket[]>(`SELECT
   COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity ELSE 0 END),0) qty,
   COALESCE(SUM(CASE WHEN to_location_id IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0)-COALESCE(SUM(CASE WHEN from_location_id IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0) value
-  FROM stock_movements WHERE (WHERE product_id=?) AND stock_movements.tenant_id=${tenantId} `,[productId]);
+  FROM stock_movements WHERE ( product_id=?) AND stock_movements.tenant_id=${tenantId} `,[productId]);
  const qty=Number(rows[0]?.qty||0),value=Number(rows[0]?.value||0);
  await conn.execute(`UPDATE products SET average_cost=? WHERE ( id=?) AND products.tenant_id=${tenantId} `,[qty>0?money2(value/qty):0,productId]);
 };
@@ -114,11 +114,11 @@ export const authMiddleware = async (req:AuthedRequest,res:Response,next:NextFun
     if (!isTenantEnabled(tenantId)) return res.status(403).json({ok:false,message:'Tenant ini belum diaktifkan. Isolasi data lintas tenant masih dalam tahap validasi.'});
     const [tenants]=await pool.execute<RowDataPacket[]>(`SELECT id FROM tenants WHERE id=? AND status='ACTIVE' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1`,[tenantId]);
     if(!tenants.length) return res.status(403).json({ok:false,message:'Tenant tidak aktif atau masa paket telah berakhir.'});
-    const [sessions]=await pool.execute<RowDataPacket[]>(`SELECT session_id FROM auth_sessions WHERE (WHERE session_id=? AND user_id=? AND tenant_id=? AND revoked_at IS NULL AND expires_at>CURRENT_TIMESTAMP ) AND auth_sessions.tenant_id=${tenantId} LIMIT 1`,[sessionId,userId,tenantId]);
+    const [sessions]=await pool.execute<RowDataPacket[]>(`SELECT session_id FROM auth_sessions WHERE ( session_id=? AND user_id=? AND tenant_id=? AND revoked_at IS NULL AND expires_at>CURRENT_TIMESTAMP ) AND auth_sessions.tenant_id=${tenantId} LIMIT 1`,[sessionId,userId,tenantId]);
     if(!sessions.length) return res.status(401).json({ok:false,message:'Sesi telah berakhir atau dicabut. Silakan login kembali.'});
     if(String(user.role)!==String(data.role)||String(user.username)!==String(data.username)||Number(user.distributor_id||0)!==Number(data.distributorId||0)) return res.status(401).json({ok:false,message:'Data akun berubah. Silakan login kembali.'});
     if(user.role==='DISTRIBUTOR'){
-      const [dist]=await pool.execute<RowDataPacket[]>(`SELECT id,is_active FROM distributors WHERE (WHERE id=? ) AND distributors.tenant_id=${tenantId} LIMIT 1`,[user.distributor_id]);
+      const [dist]=await pool.execute<RowDataPacket[]>(`SELECT id,is_active FROM distributors WHERE ( id=? ) AND distributors.tenant_id=${tenantId} LIMIT 1`,[user.distributor_id]);
       if(!dist.length||Number(dist[0].is_active)!==1) return res.status(401).json({ok:false,message:'Distributor tidak aktif. Silakan hubungi pemilik.'});
     }
     req.identity = {id:Number(user.id),tenantId,role:String(user.role),distributorId:user.distributor_id == null ? null : Number(user.distributor_id),username:String(user.username)};
