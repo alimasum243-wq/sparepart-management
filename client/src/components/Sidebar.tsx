@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { LayoutDashboard, Package, ShoppingCart, Truck, ReceiptText, Wallet, BarChart3, X, ShieldCheck, ChevronRight, ChevronDown, ClipboardList, History, RotateCcw, Users, Boxes, Store, RefreshCcw, BarChart3, Settings, LogOut } from 'lucide-react'
+import { LayoutDashboard, Package, ShoppingCart, Truck, ReceiptText, Wallet, BarChart3, X, ShieldCheck, ChevronRight, ChevronDown, ClipboardList, History, RotateCcw, Users, Boxes, Store, RefreshCcw, Settings, LogOut } from 'lucide-react'
 
 const postV1Enabled = import.meta.env.VITE_ENABLE_POST_V1 === 'true'
 const roleLabels: Record<string, string> = { OWNER: 'Pemilik Usaha', DISTRIBUTOR: 'Sales', ADMIN: 'Administrator', MANAGER: 'Pengelola' }
@@ -32,7 +32,7 @@ const navGroups = [
     { label: 'Rekonsiliasi Kas', icon: ClipboardList },
     ...(postV1Enabled ? [{ label: 'Rekonsiliasi Bank', icon: Wallet }] : []),
   ]},
-  { label: 'Laporan', icon: ChartNoAxesCombined, items: [
+  { label: 'Laporan', icon: BarChart3, items: [
     { label: 'Histori Transaksi', icon: History },
     { label: 'Laporan', icon: BarChart3 },
     { label: 'Neraca', icon: BarChart3 },
