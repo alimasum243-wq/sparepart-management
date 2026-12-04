@@ -37,6 +37,7 @@ async function index(pool:Pool,table:string,name:string):Promise<boolean>{const 
 async function compositePk(pool:Pool):Promise<boolean>{const [r]=await pool.execute<RowDataPacket[]>("SELECT COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='audit_rule_settings' AND INDEX_NAME='PRIMARY' ORDER BY SEQ_IN_INDEX");return r.length===2&&r[0].COLUMN_NAME==="tenant_id"&&r[1].COLUMN_NAME==="id";}
 async function ledger(pool:Pool):Promise<void>{await pool.execute("CREATE TABLE IF NOT EXISTS schema_migrations (version VARCHAR(100) NOT NULL,checksum CHAR(64) NOT NULL,applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,applied_by VARCHAR(255) NOT NULL,notes VARCHAR(1000) NULL,PRIMARY KEY(version)) ENGINE=InnoDB");}
 async function recorded(pool:Pool,v:string):Promise<boolean>{const [r]=await pool.execute<RowDataPacket[]>("SELECT version FROM schema_migrations WHERE version=?",[v]);return r.length>0;}
+async function assertChecksum(pool:Pool,v:string,sql:string):Promise<void>{const [r]=await pool.execute<RowDataPacket[]>("SELECT checksum FROM schema_migrations WHERE version=?",[v]);if(r.length&&r[0].checksum!==checksum(sql))throw Error("Checksum migration "+v+" berbeda dari ledger; jangan jalankan ulang atau ubah file migration yang sudah tercatat.");}
 async function mark(pool:Pool,v:string,hash:string,by:string,note:string):Promise<void>{await pool.execute("INSERT INTO schema_migrations(version,checksum,applied_at,applied_by,notes) VALUES(?,?,CURRENT_TIMESTAMP,?,?) ON DUPLICATE KEY UPDATE checksum=VALUES(checksum),notes=VALUES(notes)",[v,hash,by,note]);}
 async function baseline(pool:Pool):Promise<void>{for(const t of core){if(!await exists(pool,t))throw Error("Database tidak kosong tetapi tabel baseline "+t+" hilang.");for(const c of required[t])if(!await column(pool,t,c))throw Error("Baseline verification gagal: "+t+"."+c+" tidak ditemukan.");}}
 async function dupPreflight(pool:Pool,pairs:IndexPair[]):Promise<void>{
@@ -81,10 +82,10 @@ export async function runMigrationPlan(pool:Pool,list:string[],dry:boolean,by="g
  for(const f of hist){const v=f.replace(/\.sql$/,""),sql=fs.readFileSync(path.join(dir,f),"utf8"),policy=historicalPolicy(f,empty);
   if(policy==="protected-skip"){if(!dry&&!await recorded(pool,v))await mark(pool,v,checksum(sql),by,"027 protected; baseline-verified, never executed");console.log(v,"protected against rerun.");continue;}
   if(policy==="baseline-verify"){if(!dry&&hasLedger&&!await recorded(pool,v))await mark(pool,v,checksum(sql),by,"baseline-verified; historical SQL not executed");console.log(v,"baseline-verified.");continue;}
-  if(hasLedger&&await recorded(pool,v)){console.log(v,"already recorded; skip.");continue;}await regular(pool,v,sql,dry,by);
+  if(hasLedger&&await recorded(pool,v)){await assertChecksum(pool,v,sql);console.log(v,"already recorded; skip.");continue;}await regular(pool,v,sql,dry,by);
  }
- const f33=list.find(f=>f.startsWith("033_"));if(f33){const sql=fs.readFileSync(path.join(dir,f33),"utf8");if(!hasLedger||!await recorded(pool,"033"))await apply033(pool,sql,parseMigration033(sql),dry,by);else console.log("033 recorded; skip.");}
- for(const f of list.filter(f=>Number(f.slice(0,3))>=34)){const v=f.slice(0,3),sql=fs.readFileSync(path.join(dir,f),"utf8");if(hasLedger&&await recorded(pool,v)){console.log(v,"recorded; skip.");continue;}if(v==="034")await apply034(pool,sql,dry,by);else await regular(pool,v,sql,dry,by);}
+ const f33=list.find(f=>f.startsWith("033_"));if(f33){const sql=fs.readFileSync(path.join(dir,f33),"utf8");if(hasLedger&&await recorded(pool,"033"))await assertChecksum(pool,"033",sql);await apply033(pool,sql,parseMigration033(sql),dry,by);}
+ for(const f of list.filter(f=>Number(f.slice(0,3))>=34)){const v=f.slice(0,3),sql=fs.readFileSync(path.join(dir,f),"utf8");if(hasLedger&&await recorded(pool,v)){if(v==="034"){await assertChecksum(pool,v,sql);await apply034(pool,sql,dry,by);continue;}await assertChecksum(pool,v,sql);console.log(v,"recorded; skip.");continue;}if(v==="034")await apply034(pool,sql,dry,by);else await regular(pool,v,sql,dry,by);}
 }
 async function main():Promise<void>{
  const dry=process.argv.includes("--dry-run"),apply=process.argv.includes("--apply");if(dry===apply)throw Error("Pass exactly one: --dry-run OR --apply.");
