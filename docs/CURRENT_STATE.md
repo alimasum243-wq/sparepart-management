@@ -78,3 +78,11 @@ Shortage claims have no operational navigation entry; bank reconciliation and in
 - Migration runner creates only missing allowlisted legacy tables in `--apply`; existing tables are skipped and left untouched. Dry-run reports the bootstrap plan without executing DDL.
 - Before migration 033, preflight validates every one of its 27 target tables and `tenant_id` column using information_schema and aggregates missing objects. Missing non-legacy tables remain blockers with diagnostics.
 - Added tests for the 27-target preflight contract, information_schema table/column checks, official schema DDL equality, and existing-table skip behavior. CI evidence pending PR checks; no SQL executed from sandbox.
+
+## Dashboard financial UX refresh (branch `feat/dashboard-financial-ux-refresh`)
+- Added tenant-scoped dashboard summary fields for yesterday retail sales, month-to-date retail sales, prior-month net profit, and a complete seven-day Jakarta-date retail sales series while retaining all legacy response fields.
+- Reworked the financial dashboard with a navy net-profit hero, animated Rupiah count-up, persistent privacy toggle, prior-month delta, seven-day sparkline, two hero submetrics, and four compact KPI cards.
+- Added Indonesian date and split-Rupiah formatters, friendly role labels, localized route/sidebar labels, sidebar logout, error-only server warning, revised footer, and mobile thumb navigation.
+- Preserved the sidebar's single scroll region and active-group expansion contract. Narrow-phone KPI grid remains two columns at widths <=420px.
+- Added client and server dashboard contract tests. Responsive CSS covers the requested 360px, 390px, 768px, and 1280px layout ranges; browser-based screenshot verification is pending CI/runtime availability.
+- Local typecheck/tests/build and deployment have not been claimed. GitHub Actions validation is pending PR creation.
