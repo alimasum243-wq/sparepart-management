@@ -17,7 +17,7 @@ import {
   ClipboardList,
   Plus,
   Trash2,
-  RefreshCw,
+  Muat UlangCw,
   Save,
   AlertCircle,
   CheckCircle2,
@@ -153,7 +153,7 @@ export function RetailSales({ token }: { token: string }) {
       .join("");
     printHtml(
       "Nota Penjualan Retail",
-      `<h1>NOTA PENJUALAN ECER</h1><p class="meta">Sparepart Management · ${escapeHtml(r.created_at)}</p><p><strong>No. transaksi:</strong> ${escapeHtml(r.sale.sale_code)}<br><strong>Tanggal:</strong> ${escapeHtml(r.sale_date)}<br><strong>Penerimaan:</strong> ${escapeHtml(r.cash_account)}</p><table><thead><tr><th>Produk / SKU</th><th>Qty</th><th>Harga</th><th>Subtotal</th></tr></thead><tbody>${rows}</tbody></table><p class="total">TOTAL: ${money(r.sale.total)}</p><p>Terima kasih atas pembelian Anda.</p>`,
+      `<h1>NOTA PENJUALAN ECER</h1><p class="meta">Sparepart Management · ${escapeHtml(r.created_at)}</p><p><strong>No. transaksi:</strong> ${escapeHtml(r.sale.sale_code)}<br><strong>Tanggal:</strong> ${escapeHtml(r.sale_date)}<br><strong>Penerimaan:</strong> ${escapeHtml(r.cash_account)}</p><table><thead><tr><th>Produk / Kode Barang</th><th>Qty</th><th>Harga</th><th>Subtotal</th></tr></thead><tbody>${rows}</tbody></table><p class="total">TOTAL: ${money(r.sale.total)}</p><p>Terima kasih atas pembelian Anda.</p>`,
     );
   }
   return (
@@ -168,7 +168,7 @@ export function RetailSales({ token }: { token: string }) {
           </p>
         </div>
         <button className="secondary-button" onClick={load}>
-          <RefreshCw size={15} /> Muat ulang
+          <Muat UlangCw size={15} /> Muat ulang
         </button>
       </div>
       {error && <div className="form-alert error-alert">{error}</div>}
@@ -345,7 +345,7 @@ export function RetailSales({ token }: { token: string }) {
             </button>
           </div>
           <div className="table-wrap">
-            <table>
+            <table className="product-table mobile-cards">
               <thead>
                 <tr>
                   <th>Barang</th>
@@ -357,12 +357,12 @@ export function RetailSales({ token }: { token: string }) {
               <tbody>
                 {lastReceipt.items.map((it: any, i: number) => (
                   <tr key={i}>
-                    <td>
+                    <td data-label="Barang">
                       {it.product_name} <small>{it.sku}</small>
                     </td>
-                    <td>{it.quantity}</td>
-                    <td>{money(it.unit_price)}</td>
-                    <td>{money(it.subtotal)}</td>
+                    <td data-label="Qty">{it.quantity}</td>
+                    <td data-label="Harga">{money(it.unit_price)}</td>
+                    <td data-label="Subtotal">{money(it.subtotal)}</td>
                   </tr>
                 ))}
               </tbody>
