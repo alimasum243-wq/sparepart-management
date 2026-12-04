@@ -48,9 +48,11 @@ type Props = {
   expandedGroups: string[]
   setExpandedGroups: (value: string[]) => void
   pendingCounts: { sales: number; payments: number }
+  businessName?: string
+  role?: string
 }
 
-export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expandedGroups, setExpandedGroups, pendingCounts }: Props) {
+export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expandedGroups, setExpandedGroups, pendingCounts, businessName, role }: Props) {
   useEffect(() => {
     if (!menuOpen) return
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false) }
@@ -92,7 +94,7 @@ export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expa
           </section>
         })}
       </nav>
-      <div className="sidebar-bottom"><ShieldCheck size={16} /><span>Masuk sebagai pemilik</span></div>
+      <div className="sidebar-bottom"><ShieldCheck size={16} /><div className="sidebar-account"><span>Masuk sebagai {role||"pengguna"}</span>{businessName&&<small title={businessName}>{businessName}</small>}</div></div>
     </aside>
     {menuOpen && <button className="scrim" onClick={() => setMenuOpen(false)} aria-label="Tutup navigasi" />}
   </>
