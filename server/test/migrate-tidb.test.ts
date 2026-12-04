@@ -86,3 +86,15 @@ test("baseline required columns match auth password reset table definition in sc
 test("033 preflight validates all 27 table targets and tenant_id through information_schema",()=>{const pairs=parseMigration033(sql033);assert.equal(pairs.length,27);assert.match(runner,/export async function preflight033/);assert.match(runner,/information_schema\.TABLES/);assert.match(runner,/information_schema\.COLUMNS/);assert.match(runner,/column\(pool,table,"tenant_id"\)/);assert.match(runner,/await preflight033\(pool,pairs\)/);assert.match(runner,/missing\.join/);});
 
 test("five legacy bootstrap CREATE TABLE IF NOT EXISTS DDLs match schema_current.sql exactly",()=>{const baseline=read("migrations/000_legacy_core_tables.sql");for(const table of ["products","stock_locations","stock_movements","suppliers","supplier_payments"]){const start=schema.indexOf("CREATE TABLE `"+table+"`");const end=schema.indexOf(";",start)+1;const official=schema.slice(start,end);const bs=baseline.indexOf("CREATE TABLE IF NOT EXISTS `"+table+"`");const be=baseline.indexOf(";",bs)+1;assert.ok(start>=0&&bs>=0,"DDL missing "+table);assert.equal(baseline.slice(bs,be).replace("CREATE TABLE IF NOT EXISTS","CREATE TABLE"),official,table+" must match official schema");}assert.match(runner,/already exists; unchanged/);});
+
+const sql035=read("migrations/035_user_oauth_identities.sql");
+
+test("035 creates idempotent OAuth identity table with required indexes",()=>{
+  assert.ok(sql035.includes("CREATE TABLE IF NOT EXISTS user_oauth_identities"));
+  assert.ok(sql035.includes("provider VARCHAR(16) NOT NULL"));
+  assert.ok(sql035.includes("provider_user_id VARCHAR(191) NOT NULL"));
+  assert.ok(sql035.includes("UNIQUE KEY uq_user_oauth_provider_identity (provider, provider_user_id)"));
+  assert.ok(sql035.includes("KEY idx_user_oauth_tenant_user (tenant_id, user_id)"));
+  assert.ok(runner.includes('if(v==="035"&&!dry)await verifyOAuthIdentities(pool)'));
+  assert.ok(runner.includes("export async function verifyOAuthIdentities"));
+});

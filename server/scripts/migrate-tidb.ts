@@ -86,6 +86,16 @@ async function apply034(pool:Pool,sql:string,dry:boolean,by:string):Promise<void
  await mark(pool,"034",checksum(sql),by,"swapped to tenant composite PK");
 }
 async function regular(pool:Pool,v:string,sql:string,dry:boolean,by:string):Promise<void>{if(dry){console.log(v,"statements planned:",splitSqlStatements(sql).length);return;}for(const s of splitSqlStatements(sql))await pool.query(s);await mark(pool,v,checksum(sql),by,"applied");}
+export async function verifyOAuthIdentities(pool:Pool):Promise<void>{
+ const tableExists=await exists(pool,"user_oauth_identities");
+ if(!tableExists)throw Error("035 verification failed: user_oauth_identities table is missing.");
+ for(const col of ["id","tenant_id","user_id","provider","provider_user_id","email","created_at"]){
+  if(!await column(pool,"user_oauth_identities",col))throw Error("035 verification failed: user_oauth_identities."+col+" is missing.");
+ }
+ if(!await index(pool,"user_oauth_identities","uq_user_oauth_provider_identity"))throw Error("035 verification failed: provider identity unique index is missing.");
+ if(!await index(pool,"user_oauth_identities","idx_user_oauth_tenant_user"))throw Error("035 verification failed: tenant/user index is missing.");
+}
+
 export async function runMigrationPlan(pool:Pool,list:string[],dry:boolean,by="github-actions"):Promise<void>{
  if(!dry)await ledger(pool);const hasLedger=await exists(pool,"schema_migrations");const presence:Record<string,boolean>={};for(const t of core)presence[t]=await exists(pool,t);
  const empty=Object.values(presence).every(x=>!x)&&!await exists(pool,"users")&&!await exists(pool,"products");
@@ -97,7 +107,7 @@ export async function runMigrationPlan(pool:Pool,list:string[],dry:boolean,by="g
   if(hasLedger&&await recorded(pool,v)){await assertChecksum(pool,v,sql);console.log(v,"already recorded; skip.");continue;}await regular(pool,v,sql,dry,by);
  }
  const f33=list.find(f=>f.startsWith("033_"));if(f33){await provisionLegacyCoreTables(pool,dry);const sql=fs.readFileSync(path.join(dir,f33),"utf8");if(hasLedger&&await recorded(pool,"033"))await assertChecksum(pool,"033",sql);await apply033(pool,sql,parseMigration033(sql),dry,by);}
- for(const f of list.filter(f=>Number(f.slice(0,3))>=34)){const v=f.slice(0,3),sql=fs.readFileSync(path.join(dir,f),"utf8");if(hasLedger&&await recorded(pool,v)){if(v==="034"){await assertChecksum(pool,v,sql);await apply034(pool,sql,dry,by);continue;}await assertChecksum(pool,v,sql);console.log(v,"recorded; skip.");continue;}if(v==="034")await apply034(pool,sql,dry,by);else await regular(pool,v,sql,dry,by);}
+ for(const f of list.filter(f=>Number(f.slice(0,3))>=34)){const v=f.slice(0,3),sql=fs.readFileSync(path.join(dir,f),"utf8");if(hasLedger&&await recorded(pool,v)){if(v==="034"){await assertChecksum(pool,v,sql);await apply034(pool,sql,dry,by);continue;}await assertChecksum(pool,v,sql);if(v==="035"&&!dry)await verifyOAuthIdentities(pool);console.log(v,"recorded; skip.");continue;}if(v==="034")await apply034(pool,sql,dry,by);else{await regular(pool,v,sql,dry,by);if(v==="035"&&!dry)await verifyOAuthIdentities(pool);}}
 }
 async function main():Promise<void>{
  const dry=process.argv.includes("--dry-run"),apply=process.argv.includes("--apply");if(dry===apply)throw Error("Pass exactly one: --dry-run OR --apply.");
