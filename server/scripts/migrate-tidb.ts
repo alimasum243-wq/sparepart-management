@@ -9,7 +9,7 @@ const required:Record<string,string[]>={tenants:["id","tenant_code","status","ex
 const qi=(v:string)=>"\`"+v+"\`";
 export type IndexPair={table:string,column:string,oldIndex:string,newIndex:string};
 export type IndexState={oldExists:boolean,newExists:boolean};
-export function splitSqlStatements(sql:string):string[]{return sql.replace(/(^|\n)\s*--[^\n]*/g,"$1").split(";").map(s=>s.trim()).filter(Boolean);}
+export function splitSqlStatements(sql:string):string[]{return sql.split(/\r?\n/).map(line=>line.replace(/(^|\s)--[^\n]*/g,"$1")).join("\n").split(";").map(s=>s.trim()).filter(Boolean);}
 export function parseMigration033(sql:string):IndexPair[]{
  const drops=new Map<string,string>(),adds:IndexPair[]=[];
  for(const s of splitSqlStatements(sql)){
