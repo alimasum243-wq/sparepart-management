@@ -14,7 +14,8 @@ const schema=read("../database/schema_current.sql");
 test("historical migration protection: existing databases baseline-verify and 027 is never rerun",()=>{
   assert.equal(historicalPolicy("001_application_foundation.sql",false),"baseline-verify");
   assert.equal(historicalPolicy("032_auth_password_reset_tokens.sql",false),"baseline-verify");
-  assert.equal(historicalPolicy("027_supplier_return_credit_notes.sql",false),"protected-skip");\n  assert.equal(historicalPolicy("027_supplier_return_credit_notes.sql",true),"execute");
+  assert.equal(historicalPolicy("027_supplier_return_credit_notes.sql",false),"protected-skip");
+  assert.equal(historicalPolicy("027_supplier_return_credit_notes.sql",true),"execute");
   assert.equal(historicalPolicy("027_supplier_return_credit_notes.sql",true),"execute","027 may execute only as the first migration on a truly empty database");
   assert.match(runner,/if\(hasLedger&&await recorded\(pool,v\)\)\{await assertChecksum\(pool,v,sql\);console\.log\(v,"already recorded; skip\."/);
 });
