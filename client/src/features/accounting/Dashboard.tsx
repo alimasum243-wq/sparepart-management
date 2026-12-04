@@ -176,7 +176,7 @@ export function Dashboard({ token, onNavigate, pendingCounts }: Props) {
       <section className="dashboard-finance-hero" aria-label="Ringkasan laba bersih bulan ini">
         <div className="dashboard-hero-top">
           <div className="dashboard-hero-title">
-            <span className="dashboard-hero-kicker">LABA BERSIH BULAN INI</span>
+            <span className="dashboard-hero-kicker">Laba Bersih Bulan Ini</span>
             <strong className="dashboard-hero-amount" aria-live="polite">
               <MoneyValue value={animatedProfit} hidden={!showAmounts} />
             </strong>
