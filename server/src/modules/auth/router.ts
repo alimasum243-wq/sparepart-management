@@ -37,22 +37,24 @@ router.post('/auth/login', async (req,res) => {
   if(rateLimit(loginKey,8,15*60*1000)) return res.status(429).json({ok:false,message:'Terlalu banyak percobaan login. Tunggu 15 menit sebelum mencoba kembali.'});
   const identifier = String(req.body?.identifier ?? req.body?.username ?? '').trim();
   const password = String(req.body?.password ?? '');
+  const tenantCode = String(req.body?.tenant_code ?? '').trim().toUpperCase();
+  if (tenantCode.length > 30 || (tenantCode && !/^[A-Z0-9-]+$/.test(tenantCode))) return res.status(400).json({ok:false,message:'Kode usaha/tenant tidak valid.'});
   if (!identifier || !password || identifier.length>190 || password.length>128) return res.status(400).json({ok:false,message:'Identitas login atau password tidak valid.'});
   try {
     const normalizedEmail = identifier.toLowerCase();
-    const [rows] = await pool.execute<RowDataPacket[]>(`SELECT u.id,u.tenant_id,u.username,u.full_name,u.role,u.distributor_id,u.password_hash,u.is_active
+    const [rows] = await pool.execute<RowDataPacket[]>(`SELECT u.id,u.tenant_id,u.username,u.full_name,u.role,u.distributor_id,u.password_hash,u.is_active,t.tenant_code,t.business_name
       FROM users u JOIN tenants t ON t.id=u.tenant_id AND t.status='ACTIVE'
-      WHERE u.tenant_id=1 AND (u.username=? OR LOWER(u.email)=? OR u.phone=?) AND (t.expires_at IS NULL OR t.expires_at>CURRENT_TIMESTAMP)
-      LIMIT 2`,[identifier,normalizedEmail,identifier]);
+      WHERE (u.username=? OR LOWER(u.email)=? OR u.phone=?) AND (?='' OR t.tenant_code=?) AND (t.expires_at IS NULL OR t.expires_at>CURRENT_TIMESTAMP)
+      LIMIT 2`,[identifier,normalizedEmail,identifier,tenantCode,tenantCode]);
     const user = rows.length===1 ? rows[0] : null;
-    if (!user || !user.is_active || !user.password_hash || !verifyPassword(password,String(user.password_hash))) return res.status(401).json({ok:false,message:rows.length>1?'Identitas login tidak unik. Hubungi administrator.':'Identitas atau password salah.'});
+    if (!user || !user.is_active || !user.password_hash || !verifyPassword(password,String(user.password_hash))) return res.status(401).json({ok:false,message:rows.length>1?'Identitas ini digunakan di lebih dari satu usaha. Masukkan Kode Usaha/Tenant untuk melanjutkan.':'Identitas atau password salah.'});
     if (!secret) return res.status(503).json({ok:false,message:'Server belum mengatur AUTH_TOKEN_SECRET.'});
-    const identity:Identity = {id:Number(user.id),tenantId:Number(user.tenant_id),username:String(user.username),role:String(user.role),distributorId:user.distributor_id==null?null:Number(user.distributor_id)};
+    const identity:Identity = {id:Number(user.id),tenantId:Number(user.tenant_id),username:String(user.username),role:String(user.role),distributorId:user.distributor_id==null?null:Number(user.distributor_id),tenantCode:String(user.tenant_code),businessName:String(user.business_name)};
     const sessionId=randomBytes(16).toString('hex');
     const sessionConn=await pool.getConnection();
     try{await sessionConn.beginTransaction();await sessionConn.execute(`INSERT INTO auth_sessions (session_id,user_id,tenant_id,expires_at) VALUES (?,?,?,DATE_ADD(CURRENT_TIMESTAMP,INTERVAL 12 HOUR))`,[sessionId,identity.id,identity.tenantId]);await sessionConn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?, 'LOGIN','USER',?,?)`,[identity.tenantId,identity.id,identity.id,`Login berhasil: ${identity.username}`]);await sessionConn.commit();}catch(e){await sessionConn.rollback();throw e;}finally{sessionConn.release();}
     const token = sign(identity,sessionId); setAuthCookie(res, token); authRate.delete(loginKey);
-    return res.json({ok:true,user:{id:identity.id,username:identity.username,full_name:user.full_name,role:identity.role,distributor_id:identity.distributorId}});
+    return res.json({ok:true,user:{id:identity.id,username:identity.username,full_name:user.full_name,role:identity.role,distributor_id:identity.distributorId,tenantCode:identity.tenantCode,businessName:identity.businessName}});
   } catch (e) { return res.status(500).json({ok:false,message:'Login gagal.'}); }
 });
 router.post('/auth/logout',authMiddleware,async(req:AuthedRequest,res)=>{ const conn=await pool.getConnection();try{await conn.beginTransaction();if(req.sessionId)await conn.execute(`UPDATE auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE session_id=? AND tenant_id=? AND revoked_at IS NULL`,[req.sessionId,req.identity!.tenantId]);await conn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?, 'LOGOUT','USER',?,?)`,[req.identity!.tenantId,req.identity!.id,req.identity!.id,`Logout: ${req.identity!.username}`]);await conn.commit();}catch{await conn.rollback();clearAuthCookie(res);return res.status(503).json({ok:false,message:'Cookie sesi dihapus, tetapi pencabutan sesi database gagal. Token yang sudah disalin tetap perlu dianggap aktif.'});}finally{conn.release();}clearAuthCookie(res); return res.json({ok:true,message:'Sesi diakhiri.'}); });
