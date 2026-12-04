@@ -18,9 +18,11 @@ const expenseSchema = z.object({
   cash_account_id: z.number().int().positive().optional()
 });
 // Kasir retail: harga jual dimasukkan manual pada setiap transaksi.
-router.get("/api/retail/options", async (_req, res) => {
+router.get("/api/retail/options", async (req, res) => {
+  const tenantId = Number((req as any).tenantId);
+  if (!Number.isSafeInteger(tenantId) || tenantId <= 0) return res.status(401).json({ ok: false, message: "Tenant tidak valid." });
   try {
-    const [warehouseRows]=await pool.query<RowDataPacket[]>(`SELECT id FROM stock_locations WHERE location_type='WAREHOUSE' AND is_active=1 ORDER BY id`);
+    const [warehouseRows]=await pool.query<RowDataPacket[]>(`SELECT id FROM stock_locations WHERE tenant_id=? AND location_type='WAREHOUSE' AND is_active=1 ORDER BY id`,[tenantId]);
     if(warehouseRows.length!==1)throw new Error('Harus ada tepat satu gudang aktif; dukungan multi-gudang belum tersedia.');
     const warehouseId=Number(warehouseRows[0].id);
     const [products] = await pool.query<RowDataPacket[]>(
@@ -32,14 +34,14 @@ router.get("/api/retail/options", async (_req, res) => {
            SUM(CASE WHEN to_location_id=? THEN quantity ELSE 0 END) -
            SUM(CASE WHEN from_location_id=? THEN quantity ELSE 0 END) AS stock_qty
          FROM stock_movements
-         WHERE to_location_id=? OR from_location_id=?
+         WHERE tenant_id=? AND (to_location_id=? OR from_location_id=?)
          GROUP BY product_id
        ) st ON st.product_id=p.id
-       WHERE p.is_active=1 ORDER BY p.product_name`,
-      [warehouseId,warehouseId,warehouseId,warehouseId]
+       WHERE p.tenant_id=? AND p.is_active=1 ORDER BY p.product_name`,
+      [warehouseId,warehouseId,tenantId,warehouseId,warehouseId,tenantId]
     );
     const [accounts] = await pool.query<RowDataPacket[]>(
-      `SELECT id,account_name,account_type,source_type FROM cash_accounts WHERE is_active=1 AND source_type IN ('RETAIL','GENERAL') ORDER BY account_name`
+      `SELECT id,account_name,account_type,source_type FROM cash_accounts WHERE tenant_id=? AND is_active=1 AND source_type IN ('RETAIL','GENERAL') ORDER BY account_name`,[tenantId]
     );
     res.json({ok:true,products,accounts});
   } catch (error) {
@@ -49,6 +51,8 @@ router.get("/api/retail/options", async (_req, res) => {
 });
 
 router.post("/api/retail/sales", async (req,res) => {
+  const tenantId = Number((req as any).tenantId);
+  if (!Number.isSafeInteger(tenantId) || tenantId <= 0) return res.status(401).json({ ok: false, message: "Tenant tidak valid." });
   const saleDate=String(req.body?.sale_date||"");
   const cashAccountId=Number(req.body?.cash_account_id);
   const rawItems=req.body?.items;
@@ -66,26 +70,26 @@ router.post("/api/retail/sales", async (req,res) => {
   const conn=await pool.getConnection();
   try{
     await conn.beginTransaction();
-    await assertAccountingPeriodOpen(conn,saleDate,Number((req as any).tenantId));
+    await assertAccountingPeriodOpen(conn,saleDate,tenantId);
     const [cash]=await conn.execute<RowDataPacket[]>(
-      `SELECT ca.id,ca.account_type,ca.source_type,COALESCE(mapped.id,fallback.id) ledger_id,COALESCE(mapped.account_code,fallback.account_code) ledger_code FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.is_active=1 WHERE ca.id=? AND ca.is_active=1 AND ca.source_type IN ('RETAIL','GENERAL') FOR UPDATE`,[cashAccountId]
+      `SELECT ca.id,ca.account_type,ca.source_type,COALESCE(mapped.id,fallback.id) ledger_id,COALESCE(mapped.account_code,fallback.account_code) ledger_code FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.tenant_id=ca.tenant_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.tenant_id=ca.tenant_id AND fallback.is_active=1 WHERE ca.tenant_id=? AND ca.id=? AND ca.is_active=1 AND ca.source_type IN ('RETAIL','GENERAL') FOR UPDATE`,[tenantId,cashAccountId]
     );
     if(!cash.length||!cash[0].ledger_id||!validCashLedgerAccount(String(cash[0].account_type),String(cash[0].ledger_code))) throw new Error("Akun kas/bank tidak aktif atau ledger-nya tidak sesuai kelompok akun.");
-    await assertCashBalance(conn,Number(cash[0].ledger_id),0,'akun penerimaan penjualan retail',Number((req as any).tenantId));
-    const warehouseId=await getWarehouseLocationId(conn,Number((req as any).tenantId));
+    await assertCashBalance(conn,Number(cash[0].ledger_id),0,'akun penerimaan penjualan retail',tenantId);
+    const warehouseId=await getWarehouseLocationId(conn,tenantId);
     const cashCode=String(cash[0].account_type).toUpperCase()==="BANK"?"1110":"1100";
-    const accountCodes=["4100","5100","1300"];
+    const accountCodes=["4000","5000","1300"];
     const [accounts]=await conn.query<RowDataPacket[]>(
-      `SELECT id,account_code FROM accounts WHERE account_code IN (?,?,?,?) AND is_active=1`,accountCodes
+      `SELECT id,account_code FROM accounts WHERE tenant_id=? AND account_code IN (?,?,?) AND is_active=1`,[tenantId,...accountCodes]
     );
     const accountId=(code:string)=>Number(accounts.find((a:any)=>String(a.account_code)===code)?.id||0);
-    const cashAccount=Number(cash[0].ledger_id||accountId(cashCode)),revenueAccount=accountId("4100"),cogsAccount=accountId("5100"),inventoryAccount=accountId("1300");
+    const cashAccount=Number(cash[0].ledger_id||accountId(cashCode)),revenueAccount=accountId("4000"),cogsAccount=accountId("5000"),inventoryAccount=accountId("1300");
     if(!cashAccount||!revenueAccount||!cogsAccount||!inventoryAccount) throw new Error("Akun akuntansi kas, penjualan, HPP, atau persediaan belum lengkap.");
     const prepared:any[]=[];
     let subtotal=0,costTotal=0;
     for(const item of items){
       const [products]=await conn.execute<RowDataPacket[]>(
-        `SELECT id,sku,product_name,unit,average_cost,purchase_cost,retail_price,is_active FROM products WHERE id=? FOR UPDATE`,[item.productId]
+        `SELECT id,sku,product_name,unit,average_cost,purchase_cost,retail_price,is_active FROM products WHERE tenant_id=? AND id=? FOR UPDATE`,[tenantId,item.productId]
       );
       if(!products.length||Number(products[0].is_active)!==1) throw new Error("Produk tidak ditemukan atau sudah nonaktif.");
       const [stocks]=await conn.execute<RowDataPacket[]>(
@@ -93,8 +97,8 @@ router.post("/api/retail/sales", async (req,res) => {
           COALESCE(SUM(CASE WHEN from_location_id=? THEN quantity ELSE 0 END),0) AS stock_qty,
           COALESCE(SUM(CASE WHEN to_location_id=? THEN quantity*unit_cost ELSE 0 END),0)-
           COALESCE(SUM(CASE WHEN from_location_id=? THEN quantity*unit_cost ELSE 0 END),0) AS stock_value
-         FROM stock_movements WHERE product_id=? AND (to_location_id=? OR from_location_id=?)`,
-        [warehouseId,warehouseId,warehouseId,warehouseId,item.productId,warehouseId,warehouseId]
+         FROM stock_movements WHERE tenant_id=? AND product_id=? AND (to_location_id=? OR from_location_id=?)`,
+        [warehouseId,warehouseId,warehouseId,warehouseId,tenantId,item.productId,warehouseId,warehouseId]
       );
       const available=Number(stocks[0]?.stock_qty||0);
       if((totalQty.get(item.productId)||0)>available) throw new Error(`Stok gudang ${products[0].product_name} tidak cukup. Tersedia ${available} ${products[0].unit||"pcs"}.`);
@@ -109,38 +113,38 @@ router.post("/api/retail/sales", async (req,res) => {
     if(!Number.isFinite(subtotal)||subtotal>9000000000000000||!Number.isFinite(costTotal)||costTotal>9000000000000000)throw new Error('Total penjualan atau HPP melebihi batas nominal sistem.');
     const saleCode=`RTL-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
     const [sale]=await conn.execute<ResultSetHeader>(
-      `INSERT INTO retail_sales (sale_code,sale_date,cash_account_id,subtotal,total,status,created_by_user_id)
-       VALUES (?,?,?,?,?,'POSTED',?)`,
-      [saleCode,saleDate,cashAccountId,subtotal,subtotal,(req as any).identity?.id||null]
+      `INSERT INTO retail_sales (tenant_id,sale_code,sale_date,cash_account_id,subtotal,total,status,created_by_user_id)
+       VALUES (?,?,?,?,?,?,'POSTED',?)`,
+      [tenantId,saleCode,saleDate,cashAccountId,subtotal,subtotal,(req as any).identity?.id||null]
     );
     for(let n=0;n<prepared.length;n++){
       const item=prepared[n];
       await conn.execute(
-        `INSERT INTO retail_sale_items (sale_id,product_id,product_name_snapshot,sku_snapshot,quantity,unit_price,unit_cost,line_total,cost_total,retail_price_snapshot,price_override_reason)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-        [sale.insertId,item.productId,item.productName,item.skuSnapshot,item.quantity,item.unitPrice,item.unitCost,item.lineTotal,item.lineCost,item.retailPriceSnapshot,item.overrideReason||null]
+        `INSERT INTO retail_sale_items (tenant_id,sale_id,product_id,product_name_snapshot,sku_snapshot,quantity,unit_price,unit_cost,line_total,cost_total,retail_price_snapshot,price_override_reason)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+        [tenantId,sale.insertId,item.productId,item.productName,item.skuSnapshot,item.quantity,item.unitPrice,item.unitCost,item.lineTotal,item.lineCost,item.retailPriceSnapshot,item.overrideReason||null]
       );
-      if(item.overrideReason&&item.retailPriceSnapshot>0&&item.unitPrice<item.retailPriceSnapshot){await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'PRICE_OVERRIDE','RETAIL_SALE',?,?)`,[(req as any).identity?.id||null,sale.insertId,`Override harga retail ${item.productName}; harga master ${item.retailPriceSnapshot}; harga transaksi ${item.unitPrice}; alasan: ${item.overrideReason}`]);}
+      if(item.overrideReason&&item.retailPriceSnapshot>0&&item.unitPrice<item.retailPriceSnapshot){await conn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?,'PRICE_OVERRIDE','RETAIL_SALE',?,?)`,[tenantId,(req as any).identity?.id||null,sale.insertId,`Override harga retail ${item.productName}; harga master ${item.retailPriceSnapshot}; harga transaksi ${item.unitPrice}; alasan: ${item.overrideReason}`]);}
       await conn.execute(
-        `INSERT INTO stock_movements (movement_code,product_id,from_location_id,to_location_id,movement_type,quantity,unit_cost,reference_type,reference_id,note,created_by_user_id)
-         VALUES (?, ?, ?, NULL, 'RETAIL_SALE_OUT', ?, ?, 'RETAIL_SALE', ?, ?, ?)`,
-        [`${saleCode}-${n+1}`,item.productId,warehouseId,item.quantity,item.unitCost,sale.insertId,`Penjualan retail ${saleCode}`,(req as any).identity?.id || null]
+        `INSERT INTO stock_movements (tenant_id,movement_code,product_id,from_location_id,to_location_id,movement_type,quantity,unit_cost,reference_type,reference_id,note,created_by_user_id)
+         VALUES (?, ?, ?, ?, NULL, 'RETAIL_SALE_OUT', ?, ?, 'RETAIL_SALE', ?, ?, ?)`,
+        [tenantId,`${saleCode}-${n+1}`,item.productId,warehouseId,item.quantity,item.unitCost,sale.insertId,`Penjualan retail ${saleCode}`,(req as any).identity?.id || null]
       );
     }
-    for(const productId of prepared.map((item:any)=>Number(item.productId))) await refreshProductAverageCost(conn,productId,Number((req as any).tenantId));
+    for(const productId of prepared.map((item:any)=>Number(item.productId))) await refreshProductAverageCost(conn,productId,tenantId);
     const journalCode=`JRN-${Date.now()}-${randomUUID().slice(0,6).toUpperCase()}`;
     const [journal]=await conn.execute<ResultSetHeader>(
-      `INSERT INTO journal_entries (journal_code,journal_date,source_type,source_id,description,status,created_by_user_id)
-       VALUES (?,?, 'RETAIL_SALE', ?, ?, 'POSTED', ?)`,
-      [journalCode,saleDate,sale.insertId,`Penjualan retail ${saleCode}`,(req as any).identity?.id || null]
+      `INSERT INTO journal_entries (tenant_id,journal_code,journal_date,source_type,source_id,description,status,created_by_user_id)
+       VALUES (?,?,?, 'RETAIL_SALE', ?, ?, 'POSTED', ?)`,
+      [tenantId,journalCode,saleDate,sale.insertId,`Penjualan retail ${saleCode}`,(req as any).identity?.id || null]
     );
     await conn.execute(
-      `INSERT INTO journal_lines (journal_entry_id,account_id,debit,credit,description)
-       VALUES (?,?,?,0,'Penerimaan kas/bank retail'),(?,?,0,?,'Penjualan retail'),(?,?,?,0,'HPP penjualan retail'),(?,?,0,?,'Pengurangan persediaan retail')`,
-      [journal.insertId,cashAccount,subtotal,journal.insertId,revenueAccount,subtotal,journal.insertId,cogsAccount,costTotal,journal.insertId,inventoryAccount,costTotal]
+      `INSERT INTO journal_lines (tenant_id,journal_entry_id,account_id,debit,credit,description)
+       VALUES (?,?,?,?,0,'Penerimaan kas/bank retail'),(?,?,?,0,?,'Penjualan retail'),(?,?,?,?,0,'HPP penjualan retail'),(?,?,?,0,?,'Pengurangan persediaan retail')`,
+      [tenantId,journal.insertId,cashAccount,subtotal,tenantId,journal.insertId,revenueAccount,subtotal,tenantId,journal.insertId,cogsAccount,costTotal,tenantId,journal.insertId,inventoryAccount,costTotal]
     );
-    await conn.execute(`UPDATE retail_sales SET journal_entry_id=? WHERE id=?`,[journal.insertId,sale.insertId]);
-    await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'POST','RETAIL_SALE',?,?)`,[(req as any).identity?.id||null,sale.insertId,`Penjualan retail ${saleCode}; total ${subtotal}; HPP ${costTotal}`]);
+    await conn.execute(`UPDATE retail_sales SET journal_entry_id=? WHERE tenant_id=? AND id=?`,[journal.insertId,tenantId,sale.insertId]);
+    await conn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?,'POST','RETAIL_SALE',?,?)`,[tenantId,(req as any).identity?.id||null,sale.insertId,`Penjualan retail ${saleCode}; total ${subtotal}; HPP ${costTotal}`]);
   await conn.commit();
     return res.status(201).json({ok:true,message:"Penjualan retail tersimpan; stok gudang dan jurnal sudah diperbarui.",sale:{id:sale.insertId,sale_code:saleCode,total:subtotal,cost_total:costTotal,gross_profit:Math.round((subtotal-costTotal)*100)/100}});
   }catch(error){
@@ -150,22 +154,24 @@ router.post("/api/retail/sales", async (req,res) => {
 });
 
 router.post('/api/expenses', async (req,res) => {
+  const tenantId = Number((req as any).tenantId);
+  if (!Number.isSafeInteger(tenantId) || tenantId <= 0) return res.status(401).json({ ok: false, message: "Tenant tidak valid." });
   const parsed = expenseSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ok:false,message:'Data pengeluaran tidak valid.'});
   const data = parsed.data; const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    await assertAccountingPeriodOpen(conn,data.expense_date,Number((req as any).tenantId));
-    const [expenseAccount] = await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE account_code='6100' AND is_active=1 LIMIT 1`);
-    const [cashAccount] = await conn.execute<RowDataPacket[]>(`SELECT ca.id,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id,COALESCE(mapped.account_code,fallback.account_code) ledger_code FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.is_active=1 WHERE ca.id=COALESCE(?,(SELECT id FROM cash_accounts WHERE account_type=? AND is_active=1 ORDER BY id LIMIT 1)) AND ca.is_active=1 FOR UPDATE`,[data.cash_account_id||null,data.payment_method]);
+    await assertAccountingPeriodOpen(conn,data.expense_date,tenantId);
+    const [expenseAccount] = await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE tenant_id=? AND account_code='5100' AND is_active=1 LIMIT 1`,[tenantId]);
+    const [cashAccount] = await conn.execute<RowDataPacket[]>(`SELECT ca.id,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id,COALESCE(mapped.account_code,fallback.account_code) ledger_code FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.tenant_id=ca.tenant_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.tenant_id=ca.tenant_id AND fallback.is_active=1 WHERE ca.tenant_id=? AND ca.id=COALESCE(?,(SELECT id FROM cash_accounts WHERE tenant_id=? AND account_type=? AND is_active=1 ORDER BY id LIMIT 1)) AND ca.is_active=1 FOR UPDATE`,[tenantId,data.cash_account_id||null,tenantId,data.payment_method]);
     if (!expenseAccount.length || !cashAccount.length || !cashAccount[0].ledger_id || String(cashAccount[0].account_type).toUpperCase()!==data.payment_method || !validCashLedgerAccount(String(cashAccount[0].account_type),String(cashAccount[0].ledger_code))) throw new Error('Akun beban atau ledger kas/bank tidak tersedia atau tidak sesuai kelompok akun.');
-    await assertCashBalance(conn,Number(cashAccount[0].ledger_id),data.amount,'kas/bank untuk pengeluaran',Number((req as any).tenantId));
+    await assertCashBalance(conn,Number(cashAccount[0].ledger_id),data.amount,'kas/bank untuk pengeluaran',tenantId);
     const expenseCode = `BEB-${new Date().toISOString().replace(/[-:.TZ]/g,'').slice(0,14)}-${randomUUID().slice(0,6).toUpperCase()}`;
-    const [result] = await conn.execute<ResultSetHeader>(`INSERT INTO expenses (expense_code,expense_date,category,description,amount,payment_method,cash_account_id,posted_at) VALUES (?,?,?,?,?,?,?,CURRENT_TIMESTAMP)`,[expenseCode,data.expense_date,data.category,data.description||null,data.amount,data.payment_method,cashAccount[0].id]);
+    const [result] = await conn.execute<ResultSetHeader>(`INSERT INTO expenses (tenant_id,expense_code,expense_date,category,description,amount,payment_method,cash_account_id,posted_at) VALUES (?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)`,[tenantId,expenseCode,data.expense_date,data.category,data.description||null,data.amount,data.payment_method,cashAccount[0].id]);
     const journalCode = `JU-${new Date().toISOString().replace(/[-:.TZ]/g,'').slice(0,14)}-${randomUUID().slice(0,6).toUpperCase()}`;
-    const [j] = await conn.execute<ResultSetHeader>(`INSERT INTO journal_entries (journal_code,journal_date,source_type,source_id,description,status,created_by_user_id) VALUES (?,?, 'EXPENSE', ?, ?, 'POSTED', ?)`,[journalCode,data.expense_date,result.insertId,`Pengeluaran ${data.category}`,(req as any).identity?.id || null]);
-    await conn.execute(`INSERT INTO journal_lines (journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,0,?), (?,?,0,?,?)`,[j.insertId,expenseAccount[0].id,data.amount,data.category,j.insertId,cashAccount[0].ledger_id,data.amount,'Pengeluaran kas/bank']);
-    await conn.execute(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id,description) VALUES (?,'POST','EXPENSE',?,?)`,[(req as any).identity?.id||null,result.insertId,`Pengeluaran ${expenseCode}; kategori ${data.category}; jumlah ${data.amount}`]);
+    const [j] = await conn.execute<ResultSetHeader>(`INSERT INTO journal_entries (tenant_id,journal_code,journal_date,source_type,source_id,description,status,created_by_user_id) VALUES (?,?,?, 'EXPENSE', ?, ?, 'POSTED', ?)`,[tenantId,journalCode,data.expense_date,result.insertId,`Pengeluaran ${data.category}`,(req as any).identity?.id || null]);
+    await conn.execute(`INSERT INTO journal_lines (tenant_id,journal_entry_id,account_id,debit,credit,description) VALUES (?,?,?,?,0,?), (?,?,?,0,?,?)`,[tenantId,j.insertId,expenseAccount[0].id,data.amount,data.category,tenantId,j.insertId,cashAccount[0].ledger_id,data.amount,'Pengeluaran kas/bank']);
+    await conn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?,'POST','EXPENSE',?,?)`,[tenantId,(req as any).identity?.id||null,result.insertId,`Pengeluaran ${expenseCode}; kategori ${data.category}; jumlah ${data.amount}`]);
   await conn.commit(); return res.status(201).json({ok:true,message:'Pengeluaran dan jurnal berhasil dicatat.',expense_code:expenseCode});
   } catch(error) { await conn.rollback(); return res.status(400).json({ok:false,message:safeOperationalMessage(error,'Gagal mencatat pengeluaran.')}); }
   finally { conn.release(); }
