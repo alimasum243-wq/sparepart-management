@@ -398,16 +398,16 @@ async function handleProfile(req: Request, res: Response, provider: Provider): P
       return;
     } else if (allMatches.length > 1) {
       setSignedCookie(res, "oauth_pending", {
-        provider: profile.provider, providerUserId: profile.providerUserId,
-        email: profile.email, fullName: profile.fullName, exp: Date.now() + 15 * 60 * 1000
+        provider: profile.provider, provider_user_id: profile.providerUserId,
+        email: profile.email, full_name: profile.fullName, exp: Date.now() + 15 * 60 * 1000
       }, 900);
       redirectError(req, res, "ambiguous");
       return;
     }
 
     setSignedCookie(res, "oauth_onboarding", {
-      provider: profile.provider, providerUserId: profile.providerUserId,
-      email: profile.email, fullName: profile.fullName, exp: Date.now() + 15 * 60 * 1000
+      provider: profile.provider, provider_user_id: profile.providerUserId,
+      email: profile.email, full_name: profile.fullName, exp: Date.now() + 15 * 60 * 1000
     }, 900);
     redirectTo(req, res, "/daftar-usaha?oauth=profile");
   } catch (error) {
@@ -450,7 +450,7 @@ router.get("/auth/oauth/facebook/callback", (req, res) => { void handleProfile(r
 router.post("/auth/oauth/resolve", async (req, res) => {
   const pending = signedCookie(req, "oauth_pending");
   const tenantCode = String(req.body?.tenant_code || "").trim().toUpperCase();
-  if (!pending || !isProvider(pending.provider) || !pending.providerUserId || !pending.email ||
+  if (!pending || !isProvider(pending.provider) || !pending.provider_user_id || !pending.email ||
       !/^[A-Z0-9-]{3,30}$/.test(tenantCode)) {
     return res.status(400).json({ ok: false, message: "Sesi pemilihan usaha tidak valid atau sudah kedaluwarsa. Ulangi masuk dengan Google/Facebook." });
   }
@@ -460,8 +460,8 @@ router.post("/auth/oauth/resolve", async (req, res) => {
       return res.status(matches.length > 1 ? 409 : 404).json({ ok: false, message: "Email tersebut tidak ditemukan pada tepat satu akun aktif dengan kode usaha itu." });
     }
     await linkIdentityAndLogin({
-      provider: pending.provider, providerUserId: String(pending.providerUserId),
-      email: String(pending.email), fullName: String(pending.fullName || "")
+      provider: pending.provider, providerUserId: String(pending.provider_user_id),
+      email: String(pending.email), fullName: String(pending.full_name || "")
     }, matches[0], res);
     clearCookie(res, "oauth_pending");
     return res.json({ ok: true, redirect: "/dashboard" });
@@ -473,15 +473,15 @@ router.post("/auth/oauth/resolve", async (req, res) => {
 router.post("/auth/oauth/complete-signup", async (req, res) => {
   const onboarding = signedCookie(req, "oauth_onboarding");
   const businessName = String(req.body?.business_name || "").trim();
-  if (!onboarding || !isProvider(onboarding.provider) || !onboarding.providerUserId ||
+  if (!onboarding || !isProvider(onboarding.provider) || !onboarding.provider_user_id ||
       typeof onboarding.email !== "string" || !emailPattern.test(onboarding.email) ||
       businessName.length < 3 || businessName.length > 150) {
     return res.status(400).json({ ok: false, message: "Sesi pendaftaran OAuth tidak valid atau kedaluwarsa. Ulangi pendaftaran." });
   }
   const profile: OAuthProfile = {
-    provider: onboarding.provider, providerUserId: String(onboarding.providerUserId),
+    provider: onboarding.provider, providerUserId: String(onboarding.provider_user_id),
     email: String(onboarding.email).toLowerCase(),
-    fullName: String(onboarding.fullName || "Pemilik Usaha").trim().slice(0, 150)
+    fullName: String(onboarding.full_name || "Pemilik Usaha").trim().slice(0, 150)
   };
   try {
     if (await loginExistingIdentity(profile.provider, profile.providerUserId, "", res)) {
@@ -500,8 +500,8 @@ router.post("/auth/oauth/complete-signup", async (req, res) => {
     }
     if (matches.length > 1) {
       setSignedCookie(res, "oauth_pending", {
-        provider: profile.provider, providerUserId: profile.providerUserId,
-        email: profile.email, fullName: profile.fullName, exp: Date.now() + 15 * 60 * 1000
+        provider: profile.provider, provider_user_id: profile.providerUserId,
+        email: profile.email, full_name: profile.fullName, exp: Date.now() + 15 * 60 * 1000
       }, 900);
       clearCookie(res, "oauth_onboarding");
       return res.status(409).json({ ok: false, message: "Email ini terdaftar pada beberapa usaha. Masukkan kode usaha pada halaman masuk untuk memilih akun.", redirect: "/login?oauth_error=ambiguous" });
@@ -515,7 +515,7 @@ router.post("/auth/oauth/complete-signup", async (req, res) => {
       ownerEmail: profile.email
     }, {
       provider: profile.provider,
-      providerUserId: profile.providerUserId,
+      provider_user_id: profile.providerUserId,
       email: profile.email
     });
     await loginUserById(res, provisioned.ownerUserId, provisioned.tenantId);
