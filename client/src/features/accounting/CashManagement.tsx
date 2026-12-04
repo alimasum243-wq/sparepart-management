@@ -60,7 +60,7 @@ import {
   datetimeLocalNow,
   datetimeLocalToUtcSql,
   displayUtcSqlDateTime,
-} from "../../services/formatters.js";
+, formatDocStatus} from "../../services/formatters.js";
 import type { User, Supplier, Product, Location, Item, Options } from "../../services/types.js";
 
 export function CashManagement({ token }: { token: string }) {
@@ -269,7 +269,7 @@ export function CashManagement({ token }: { token: string }) {
         {error && <div className="form-alert error-alert">{error}</div>}
         {message && <div className="form-alert success-alert">{message}</div>}
         <div className="product-table-wrap">
-          <table className="product-table">
+          <table className="product-table mobile-cards">
             <thead>
               <tr>
                 <th>Akun</th>
@@ -283,16 +283,16 @@ export function CashManagement({ token }: { token: string }) {
             <tbody>
               {accounts.map((a) => (
                 <tr key={a.id}>
-                  <td>
+                  <td data-label="Akun">
                     <strong>{a.account_name}</strong>
                   </td>
-                  <td>{a.account_type}</td>
-                  <td>{a.source_type || "GENERAL"}</td>
-                  <td>{a.ledger_code}</td>
-                  <td>
+                  <td data-label="Jenis">{a.account_type}</td>
+                  <td data-label="Sumber">{a.source_type || "GENERAL"}</td>
+                  <td data-label="Kode ledger">{a.ledger_code}</td>
+                  <td data-label="Saldo buku">
                     <strong>{money(Number(a.balance))}</strong>
                   </td>
-                  <td>
+                  <td data-label="Atur sumber">
                     <select
                       value={a.source_type || "GENERAL"}
                       disabled={busy}
@@ -377,7 +377,7 @@ export function CashManagement({ token }: { token: string }) {
         )}
         {openingReady && openingBalances.length > 0 && (
           <div className="product-table-wrap">
-            <table className="product-table">
+            <table className="product-table mobile-cards">
               <thead>
                 <tr>
                   <th>Tanggal</th>
@@ -391,12 +391,12 @@ export function CashManagement({ token }: { token: string }) {
               <tbody>
                 {openingBalances.map((b) => (
                   <tr key={b.id}>
-                    <td>{String(b.balance_date).slice(0, 10)}</td>
-                    <td>{b.account_name}</td>
-                    <td>{money(Number(b.amount))}</td>
-                    <td>{b.batch_code}</td>
-                    <td>{b.journal_code || "—"}</td>
-                    <td>{b.notes || "—"}</td>
+                    <td data-label="Tanggal">{String(b.balance_date).slice(0, 10)}</td>
+                    <td data-label="Akun">{b.account_name}</td>
+                    <td data-label="Nominal">{money(Number(b.amount))}</td>
+                    <td data-label="Nomor saldo awal">{b.batch_code}</td>
+                    <td data-label="Jurnal">{b.journal_code || "—"}</td>
+                    <td data-label="Catatan">{b.notes || "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -528,7 +528,7 @@ export function CashManagement({ token }: { token: string }) {
           </div>
         ) : (
           <div className="product-table-wrap">
-            <table className="product-table">
+            <table className="product-table mobile-cards">
               <thead>
                 <tr>
                   <th>Nomor</th>
@@ -545,15 +545,15 @@ export function CashManagement({ token }: { token: string }) {
               <tbody>
                 {history.map((h) => (
                   <tr key={h.id}>
-                    <td>{h.transaction_code}</td>
-                    <td>{String(h.transaction_date).slice(0, 10)}</td>
-                    <td>{h.transaction_type}</td>
-                    <td>{h.from_account_name || "—"}</td>
-                    <td>{h.from_source_type || "—"}</td>
-                    <td>{h.to_account_name || "—"}</td>
-                    <td>{h.to_source_type || "—"}</td>
-                    <td>{money(Number(h.amount))}</td>
-                    <td>{h.status}</td>
+                    <td data-label="Nomor">{h.transaction_code}</td>
+                    <td data-label="Tanggal">{String(h.transaction_date).slice(0, 10)}</td>
+                    <td data-label="Jenis">{h.transaction_type}</td>
+                    <td data-label="Dari">{h.from_account_name || "—"}</td>
+                    <td data-label="Sumber dari">{h.from_source_type || "—"}</td>
+                    <td data-label="Ke">{h.to_account_name || "—"}</td>
+                    <td data-label="Sumber ke">{h.to_source_type || "—"}</td>
+                    <td data-label="Nominal">{money(Number(h.amount))}</td>
+                    <td data-label="Status">{h.status}</td>
                   </tr>
                 ))}
               </tbody>
