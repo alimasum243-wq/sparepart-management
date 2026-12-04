@@ -3,7 +3,7 @@ import { AlertCircle, Eye, EyeOff, CheckCircle2, ArrowLeft } from 'lucide-react'
 import { API, parseApiResponse } from '../../services/api.js'
 type Mode='login'|'signup'|'otp'|'profile'|'forgot'|'reset'
 type SignupUser={id:number;username:string;full_name:string;role:string;distributor_id:number|null;tenantCode:string;businessName:string}
-export default function Login({onLogin,onSignupComplete,error,ambiguous=false,initialMode,apiStatus}:{onLogin:(identifier:string,p:string,tenantCode:string)=>void;onSignupComplete:(user:SignupUser)=>void;error:string;ambiguous?:boolean;initialMode?:Mode;apiStatus:string}){
+export default function Login({onLogin,onSignupComplete,error,ambiguous=false,initialMode}:{onLogin:(identifier:string,p:string,tenantCode:string)=>void;onSignupComplete:(user:SignupUser)=>void;error:string;ambiguous?:boolean;initialMode?:Mode;apiStatus:string}){
  const [mode,setMode]=useState<Mode>(initialMode??(window.location.pathname==='/daftar-usaha'||window.location.pathname==='/register'?'signup':'login'))
  const [identifier,setIdentifier]=useState(''),[password,setPassword]=useState(''),[showPassword,setShowPassword]=useState(false),[email,setEmail]=useState(''),[phone,setPhone]=useState(''),[otp,setOtp]=useState(''),[verificationToken,setVerificationToken]=useState(''),[fullName,setFullName]=useState(''),[businessName,setBusinessName]=useState(''),[tenantCode,setTenantCode]=useState(''),[newPassword,setNewPassword]=useState('')
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[formError,setFormError]=useState(''),[countdown,setCountdown]=useState(59)
