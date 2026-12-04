@@ -82,13 +82,19 @@ function safeBaseUrl(req: Request): string {
     }
   }
 
-  const allowed = String(process.env.CLIENT_ORIGIN || "http://localhost:5173")
+  const allowed = String(process.env.CLIENT_ORIGIN || "")
     .split(",").map(value => value.trim()).filter(Boolean);
+  const host = req.get("host") || "";
   const source = req.get("origin") || req.get("referer");
   if (source) {
     try {
-      const origin = new URL(source).origin;
-      if (allowed.includes(origin)) return origin;
+      const sourceUrl = new URL(source);
+      const sourceOrigin = sourceUrl.origin;
+      if (allowed.includes(sourceOrigin)) return sourceOrigin;
+      if (!allowed.length && sourceUrl.host === host &&
+          (sourceUrl.protocol === "https:" || sourceUrl.hostname === "localhost" || sourceUrl.hostname === "127.0.0.1")) {
+        return sourceOrigin;
+      }
     } catch {
       // Fall through to a configured same-origin default.
     }
@@ -101,7 +107,6 @@ function safeBaseUrl(req: Request): string {
       // Ignore invalid CLIENT_ORIGIN entries.
     }
   }
-  const host = req.get("host") || "";
   if (/^[a-zA-Z0-9.:[\]-]+$/.test(host)) {
     try {
       const origin = new URL(req.protocol + "://" + host);
