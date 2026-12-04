@@ -12,7 +12,7 @@ import { useToast } from '../../components/ToastProvider.js'
 import { today, money, csvCell, downloadCsv, escapeHtml, printHtml, datetimeLocalNow, datetimeLocalToUtcSql, displayUtcSqlDateTime } from '../../services/formatters.js'
 import type { User, Supplier, Product, Location, Item, Options } from '../../services/types.js'
 
-export function Purchases({token}:{token:string}) {
+export function Purchases({token,onNavigate}:{token:string;onNavigate?:(page:string)=>void}) {
   const toast = useToast();
   const [options, setOptions] = useState<Options>({ suppliers: [], products: [], locations: [], cash_accounts: [] })
   const [loading, setLoading] = useState(true)
@@ -134,7 +134,7 @@ export function Purchases({token}:{token:string}) {
 
   return <section className="purchase-page">
     <div className="purchase-intro">
-      <div><span className="eyebrow">BARANG MASUK</span><h2>Catat pembelian dari pemasok</h2><p>Barang yang diterima akan menambah stok Gudang Sukoanyar dan memperbarui HPP rata-rata bergerak.</p></div>
+      <div><span className="eyebrow">BARANG MASUK</span><h2>Catat pembelian dari pemasok</h2><p>Barang yang diterima akan menambah stok {warehouse?.location_name || 'Gudang Utama'} dan memperbarui harga modal rata-rata.</p></div>
       <div className="purchase-header-actions"><button className="secondary-button" type="button" onClick={loadOptions} disabled={loading}><RefreshCw size={15}/> Muat ulang</button></div>
     </div>
 
@@ -147,7 +147,7 @@ export function Purchases({token}:{token:string}) {
       <div className="panel empty-state">
         <Package size={30}/>
         <h3>Data pemasok atau produk belum tersedia</h3>
-        <p>Daftar pemasok atau produk belum tersedia. Tambahkan produk di menu Produk & Persediaan, atau gunakan tombol Impor belanja KAK ALI di bagian atas untuk memasukkan data Excel yang sudah diterima.</p>
+        <p></p>
         <button className="primary-button" type="button" onClick={loadOptions}><RefreshCw size={16}/> Periksa lagi</button>
       </div> :
       <form onSubmit={submit}>
@@ -176,7 +176,7 @@ export function Purchases({token}:{token:string}) {
               <input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Opsional"/>
             </label>
           </div>
-          <div className="warehouse-note"><Database size={17}/><div><strong>Lokasi penerimaan: {warehouse?.location_name || 'Gudang Sukoanyar'}</strong><small>Stok pembelian otomatis masuk ke gudang utama.</small></div></div>
+          <div className="warehouse-note"><Database size={17}/><div><strong>Lokasi penerimaan: {warehouse?.location_name || 'Gudang Utama'}</strong><small>Stok pembelian otomatis masuk ke gudang utama.</small></div></div>
           <label className="field" style={{marginTop:16}}>Metode pembayaran *
             <select value={paymentMethod} onChange={e=>{const next=e.target.value as 'CASH'|'BANK';setPaymentMethod(next);const match=options.cash_accounts.find(a=>a.account_type===next);setCashAccountId(match?String(match.id):'')}}>
               <option value="CASH">Lunas — kas</option><option value="BANK">Lunas — bank</option>
