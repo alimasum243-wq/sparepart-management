@@ -81,3 +81,8 @@ test("baseline required columns match auth password reset table definition in sc
   assert.ok(!requiredColumns.includes("tenant_id"));
   assert.ok(!requiredColumns.includes("token_hash"));
 });
+
+
+test("033 preflight validates all 27 table targets and tenant_id through information_schema",()=>{const pairs=parseMigration033(sql033);assert.equal(pairs.length,27);assert.match(runner,/export async function preflight033/);assert.match(runner,/information_schema\.TABLES/);assert.match(runner,/information_schema\.COLUMNS/);assert.match(runner,/column\(pool,table,"tenant_id"\)/);assert.match(runner,/await preflight033\(pool,pairs\)/);assert.match(runner,/missing\.join/);});
+
+test("five legacy bootstrap CREATE TABLE IF NOT EXISTS DDLs match schema_current.sql exactly",()=>{const baseline=read("migrations/000_legacy_core_tables.sql");for(const table of ["products","stock_locations","stock_movements","suppliers","supplier_payments"]){const start=schema.indexOf("CREATE TABLE `"+table+"`");const end=schema.indexOf(";",start)+1;const official=schema.slice(start,end);const bs=baseline.indexOf("CREATE TABLE IF NOT EXISTS `"+table+"`");const be=baseline.indexOf(";",bs)+1;assert.ok(start>=0&&bs>=0,"DDL missing "+table);assert.equal(baseline.slice(bs,be).replace("CREATE TABLE IF NOT EXISTS","CREATE TABLE"),official,table+" must match official schema");}assert.match(runner,/already exists; unchanged/);});
