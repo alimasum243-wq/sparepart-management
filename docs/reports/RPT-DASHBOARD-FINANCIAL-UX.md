@@ -19,6 +19,7 @@
 
 ## Validation
 - Contract tests added for response compatibility, tenant scoping, seven-day series, privacy UI, labels, and narrow-screen layout rules.
-- GitHub Actions: pending PR checks.
+- GitHub Actions CI run `47408293207` (run #1823): PASS on `c1ff0ede1da4db3cb47514e0c84f1c30e6f5a0ea`; server/client typecheck, server/client tests, and server/client builds all PASS.
+- Browser screenshot verification at 360px, 390px, 768px, and 1280px was not run; responsive CSS contract tests passed.
 - Local `npm run typecheck`, `npm test`, and `npm run build`: not run in this repository environment.
 - Production deployment/database access: not performed.
