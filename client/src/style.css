@@ -3257,3 +3257,58 @@ html,body,#root { width:100%; max-width:100%; overflow-x:clip; }
 .form-helper-note { margin: 2px 0 10px; color: #728399; font-size: 10px; line-height: 1.55; }
 
 /* Mobile UX verification checkpoint: operational card tables must not widen the viewport. */
+
+
+/* Public authentication card: clean white layout and accessible controls. */
+.login-card {
+  padding: 26px 22px !important;
+  border: 0;
+  border-top: 4px solid #172b4d;
+  border-radius: 16px;
+  background: #fff;
+}
+.auth-card-header {
+  padding: 0 0 8px;
+  background: #fff;
+  color: #172b4d;
+}
+.login-brand-logo {
+  display: block;
+  width: min(100%, 176px);
+  max-height: 58px;
+  margin: 0 auto 4px;
+  object-fit: contain;
+}
+.auth-header-eyebrow { color: #65738a; }
+.login-card .auth-card-header h1 { color: #172b4d; }
+.login-card .auth-card-header p { color: #65738a; }
+.login-card .auth-remember input[type="checkbox"],
+.auth-card .auth-remember input[type="checkbox"] {
+  width: 16px !important;
+  height: 16px !important;
+  min-width: 16px !important;
+  min-height: 16px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  flex: 0 0 16px !important;
+}
+.auth-social-actions {
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  gap: 10px;
+}
+.auth-social-actions .auth-google-button {
+  flex: 1 1 0;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 10px;
+}
+@media (max-width: 460px) {
+  .login-card { padding: 26px 22px !important; }
+  .auth-social-actions { flex-direction: column; }
+}
