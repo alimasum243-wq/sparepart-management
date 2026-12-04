@@ -180,10 +180,14 @@ export function Dashboard({ token, onNavigate, pendingCounts }: Props) {
             <strong className="dashboard-hero-amount" aria-live="polite">
               <MoneyValue value={animatedProfit} hidden={!showAmounts} />
             </strong>
-            {profitDelta !== null && (
-              <span className={`dashboard-profit-delta ${profitDelta >= 0 ? "positive" : "negative"}`}>
-                {profitDelta > 0 ? "▲ +" : "▼ −"}{percent(profitDelta)} dr bulan lalu
-              </span>
+            {profitDelta !== null && profitDelta > 0 && (
+              <span className="dashboard-profit-delta positive">▲ +{percent(profitDelta)} dr bulan lalu</span>
+            )}
+            {profitDelta !== null && profitDelta < 0 && (
+              <span className="dashboard-profit-delta negative">▼ −{percent(profitDelta)} dr bulan lalu</span>
+            )}
+            {profitDelta === 0 && (
+              <span className="dashboard-profit-delta neutral">Sama dengan bulan lalu</span>
             )}
             {profitDelta === null && summary?.net_profit_prev_month != null && (
               <span className="dashboard-profit-delta neutral">Belum ada pembanding bulan lalu</span>
