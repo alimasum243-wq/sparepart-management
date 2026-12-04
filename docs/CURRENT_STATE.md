@@ -73,6 +73,13 @@ Shortage claims have no operational navigation entry; bank reconciliation and in
 - GitHub Actions CI run 47374453466 (run #1793) passed on code/test commit `c452212a5c9bf6455718d9ef3f791d929c5ab910`: server typecheck/tests, client typecheck/tests, and server/client artifact builds all PASS. No local test/build claim.
 
 
+## TiDB migration legacy-schema preflight correction (branch `fix/tidb-migration-legacy-schema-preflight`)
+- Added `server/migrations/000_legacy_core_tables.sql` with idempotent `CREATE TABLE IF NOT EXISTS` DDL for products, stock_locations, stock_movements, suppliers, and supplier_payments, sourced from `database/schema_current.sql`.
+- Migration runner creates only missing allowlisted legacy tables in `--apply`; existing tables are skipped and left untouched. Dry-run reports the bootstrap plan without executing DDL.
+- Before migration 033, preflight validates every one of its 27 target tables and `tenant_id` column using information_schema and aggregates missing objects. Missing non-legacy tables remain blockers with diagnostics.
+- Added tests for the 27-target preflight contract, information_schema table/column checks, official schema DDL equality, and existing-table skip behavior. CI evidence pending PR checks; no SQL executed from sandbox.
+
+
 ## Public login and OTP signup flow (branch `feat/auth-signup-email-wa-otp`)
 - Login card copy now matches requested concise microcopy; removed technical API/database footer and the legacy business-provision button. Tenant-code fallback still appears only after an ambiguous login response.
 - Public signup flow uses email + Indonesian WhatsApp number, OTP request, six-digit verification, and post-verification profile/business/password setup (password minimum 12 characters).
