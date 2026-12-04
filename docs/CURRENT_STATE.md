@@ -85,4 +85,5 @@ Shortage claims have no operational navigation entry; bank reconciliation and in
 - Added Indonesian date and split-Rupiah formatters, friendly role labels, localized route/sidebar labels, sidebar logout, error-only server warning, revised footer, and mobile thumb navigation.
 - Preserved the sidebar's single scroll region and active-group expansion contract. Narrow-phone KPI grid remains two columns at widths <=420px.
 - Added client and server dashboard contract tests. Responsive CSS covers the requested 360px, 390px, 768px, and 1280px layout ranges; browser-based screenshot verification is pending CI/runtime availability.
-- Local typecheck/tests/build and deployment have not been claimed. GitHub Actions validation is pending PR creation.
+- GitHub Actions CI run `47408293207` (run #1823) PASS on head `c1ff0ede1da4db3cb47514e0c84f1c30e6f5a0ea`: server/client typecheck, all server/client tests, and server/client builds PASS.
+- Local typecheck/tests/build and production deployment are not claimed. Browser screenshot verification was not run.
