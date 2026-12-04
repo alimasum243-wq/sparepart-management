@@ -54,10 +54,10 @@ async function apply034(pool:Pool,sql:string,dry:boolean,by:string):Promise<void
  if(!await exists(pool,"audit_rule_settings"))throw Error("audit_rule_settings missing");
  const hasTenant=await column(pool,"audit_rule_settings","tenant_id"),pk=await compositePk(pool);
  if(hasTenant&&pk){if(!dry){if(await exists(pool,"audit_rule_settings_legacy_034"))await pool.query("DROP TABLE audit_rule_settings_legacy_034");await mark(pool,"034",checksum(sql),by,"tenant composite PK already verified");}console.log("034 idempotent skip; compatible schema.");return;}
- if(hasTenant!==pk)throw Error("034 partial state detected; manual inspection required.");
+ if(await exists(pool,"audit_rule_settings_legacy_034"))throw Error("audit_rule_settings_legacy_034 exists while legacy source table remains; manual inspection required.");
  if(!await exists(pool,"audit_rule_settings")&&await exists(pool,"audit_rule_settings_legacy_034")&&await exists(pool,"audit_rule_settings_v2")){if(dry){console.log("034 preflight PASS; interrupted atomic swap can be resumed.");return;}await pool.query("RENAME TABLE audit_rule_settings_v2 TO audit_rule_settings");await pool.query("DROP TABLE audit_rule_settings_legacy_034");await mark(pool,"034",checksum(sql),by,"resumed table swap and verified");return;}
  if(dry){console.log("034 preflight PASS; safe table swap planned.");return;}
- for(const s of splitSqlStatements(sql))await pool.query(s);
+ for(const statement of splitSqlStatements(sql)){const adapted=!hasTenant?statement.replace("COALESCE(tenant_id, 1)","1"):statement;await pool.query(adapted);}
  if(!await column(pool,"audit_rule_settings","tenant_id")||!await compositePk(pool))throw Error("034 post-swap verification failed.");
  await mark(pool,"034",checksum(sql),by,"swapped to tenant composite PK");
 }
