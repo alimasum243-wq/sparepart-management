@@ -8,7 +8,8 @@ const read=(p:string)=>fs.readFileSync(path.resolve(process.cwd(),p),"utf8");
 const sql033=read("migrations/033_multi_tenant_composite_unique_keys.sql");
 const sql034=read("migrations/034_tenant_audit_rule_settings.sql");
 const runner=read("scripts/migrate-tidb.ts");
-const workflow=read("../.github/workflows/tidb-migrate.yml");\nconst schema=read("../database/schema_current.sql");
+const workflow=read("../.github/workflows/tidb-migrate.yml");
+const schema=read("../database/schema_current.sql");
 
 test("historical migration protection: existing databases baseline-verify and 027 is never rerun",()=>{
   assert.equal(historicalPolicy("001_application_foundation.sql",false),"baseline-verify");
