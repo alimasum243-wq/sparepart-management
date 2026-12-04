@@ -68,13 +68,13 @@ test("GitHub Actions migration workflow is guarded, serialized, and integration-
 });
 
 test("baseline required columns match auth password reset table definition in schema snapshot",()=>{
-  const requiredLine=runner.match(/auth_password_reset_tokens:\\[([^\\]]+)\\]/);
+  const requiredLine=runner.match(/auth_password_reset_tokens:\[([^\]]+)\]/);
   assert.ok(requiredLine);
   const requiredColumns=requiredLine[1].split(",").map(x=>x.replace(/["']/g,"").trim());
   assert.deepEqual(requiredColumns,["id","user_id","code_hash","expires_at"]);
-  const table=schema.match(/CREATE TABLE \`auth_password_reset_tokens\`\\s*\\(([\\s\\S]*?)\\) ENGINE=/);
+  const table=schema.match(/CREATE TABLE \`auth_password_reset_tokens\`\s*\(([\s\S]*?)\) ENGINE=/);
   assert.ok(table,"auth_password_reset_tokens DDL must be present in schema_current.sql");
-  const definedColumns=[...table[1].matchAll(/^\\s*\\`([a-zA-Z0-9_]+)\\`\\s+/gm)].map(m=>m[1]);
+  const definedColumns=[...table[1].matchAll(/^\s*\`([a-zA-Z0-9_]+)\`\s+/gm)].map(m=>m[1]);
   for(const column of requiredColumns)assert.ok(definedColumns.includes(column),`baseline-required column ${column} is absent from schema_current.sql`);
   assert.ok(!requiredColumns.includes("tenant_id"));
   assert.ok(!requiredColumns.includes("token_hash"));
