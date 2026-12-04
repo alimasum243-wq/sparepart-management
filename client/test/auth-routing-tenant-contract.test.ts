@@ -8,6 +8,7 @@ const login = read('../src/features/auth/Login.tsx');
 const app = read('../src/App.tsx');
 const sidebar = read('../src/components/Sidebar.tsx');
 const authRouter = read('../../server/src/modules/auth/router.ts');
+const escapeSelector = (value: string) => value.replaceAll('.', '\\.');
 
 test('semantic component classes used by the application have Vanilla CSS rules', () => {
   const required = [
@@ -18,17 +19,17 @@ test('semantic component classes used by the application have Vanilla CSS rules'
     '.icon-button', '.total-row', '.tag.danger', '.stat-card',
     '.dashboard-grid', '.table-wrap', '.topbar-tenant-badge',
   ];
-  for (const selector of required) assert.ok(css.includes(selector), `Missing CSS selector ${selector}`);
+  for (const selector of required) assert.ok(css.includes(selector), 'Missing CSS selector ' + selector);
 });
 
 test('sidebar keeps only the central navigation list scrollable', () => {
   assert.match(css, /\.sidebar\s*\{[^}]*height:\s*100vh;[^}]*height:\s*100dvh;[^}]*overflow:\s*hidden/);
   assert.match(css, /\.sidebar nav\.nav-groups\s*\{[^}]*flex:\s*1 1 auto;[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto/);
   for (const selector of ['.nav-dashboard', '.nav-group', '.nav-group-items', '.nav-item']) {
-    assert.match(css, new RegExp(selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + String.raw\`\\s*\\{[^}]*flex-shrink:\\s*0\`));
+    assert.match(css, new RegExp(escapeSelector(selector) + '\\s*\\{[^}]*flex-shrink:\\s*0'));
   }
   for (const selector of ['.nav-group', '.nav-group-items']) {
-    const blocks = [...css.matchAll(new RegExp(selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + String.raw\`\\s*\\{([^}]*)\\}\`, 'g'))];
+    const blocks = [...css.matchAll(new RegExp(escapeSelector(selector) + '\\s*\\{([^}]*)\\}', 'g'))];
     assert.ok(blocks.length > 0);
     for (const block of blocks) assert.doesNotMatch(block[1], /overflow(?:-y)?:\s*(?:hidden|auto|scroll)/);
   }
@@ -48,8 +49,8 @@ test('login shows two normal credentials and only reveals tenant code after ambi
 
 test('authentication URL guards preserve registration and valid module deep links', () => {
   assert.match(app, /path==='\/login'\|\|publicRegistration\|\|!routeLabels\[path\]/);
-  assert.match(app, /window\.history\.replaceState\(\{\},'', '\/login'\)/);
-  assert.match(app, /window\.history\.replaceState\(\{\},'', '\/dashboard'\)/);
+  assert.match(app, /window\.history\.replaceState\(\{\},''\s*,?'\s*\/login'\)/);
+  assert.match(app, /window\.history\.replaceState\(\{\},''\s*,?'\s*\/dashboard'\)/);
   assert.match(app, /locationPath==='\/daftar-usaha'\|\|locationPath==='\/register'/);
   assert.match(app, /setLocationPath\(path\)/);
   assert.match(app, /setLocationPath\('\/dashboard'\)/);
