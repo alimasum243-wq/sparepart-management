@@ -41,6 +41,8 @@ const navGroups = [
   { label: 'Administrasi', icon: Settings, items: [{ label: 'Daftar Akun & Jurnal', icon: ClipboardList }]},
 ]
 
+const displayNavGroups = [navGroups[4], navGroups[0], navGroups[1], navGroups[2], navGroups[3], navGroups[5], navGroups[6], navGroups[7]]
+
 type Props = {
   active: string
   setActive: (value: string) => void
@@ -79,7 +81,7 @@ export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expa
         <button className={`nav-item nav-dashboard ${active === 'Beranda' ? 'selected' : ''}`} onClick={() => { setActive('Beranda'); setMenuOpen(false) }}>
           <LayoutDashboard size={18} /><span>Beranda</span>{active === 'Beranda' && <ChevronRight size={16} className="nav-arrow" />}
         </button>
-        {navGroups.map((group, index) => {
+        {displayNavGroups.map((group, index) => {
           const open = expandedGroups.includes(group.label)
           return <div className="nav-group-slot" key={group.label}>
             {index === 5 && <div className="nav-section-caption nav-section-caption-finance">KEUANGAN &amp; PEMBUKUAN</div>}
