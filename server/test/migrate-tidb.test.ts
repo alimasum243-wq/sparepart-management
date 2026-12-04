@@ -8,6 +8,7 @@ const read=(p:string)=>fs.readFileSync(path.resolve(process.cwd(),p),"utf8");
 const sql033=read("migrations/033_multi_tenant_composite_unique_keys.sql");
 const sql034=read("migrations/034_tenant_audit_rule_settings.sql");
 const runner=read("scripts/migrate-tidb.ts");
+const workflow=read("../.github/workflows/tidb-migrate.yml");
 
 test("historical migration protection: existing databases baseline-verify and 027 is never rerun",()=>{
   assert.equal(historicalPolicy("001_application_foundation.sql",false),"baseline-verify");
@@ -52,4 +53,16 @@ test("runner is independent from app-only secrets and uses TiDB TLS settings",()
 test("SQL statement parser removes empty chunks and migration checksum is SHA-256",()=>{
   assert.deepEqual(splitSqlStatements(" SELECT 1; ; SELECT 2; "),["SELECT 1","SELECT 2"]);
   assert.match(checksum("SELECT 1"),/^[a-f0-9]{64}$/);
+});
+
+
+test("GitHub Actions migration workflow is guarded, serialized, and integration-test aware",()=>{
+  assert.match(workflow,/workflow_dispatch:/);
+  assert.match(workflow,/branches: \[main\]/);
+  assert.match(workflow,/group: tidb-production-migrate/);
+  assert.match(workflow,/cancel-in-progress: false/);
+  for(const secret of ["DB_HOST","DB_USER","DB_PASSWORD","DB_NAME"])assert.ok(workflow.includes("secrets."+secret));
+  assert.match(workflow,/Missing GitHub repository Secrets/);
+  assert.match(workflow,/RUN_DB_TESTS: 'true'/);
+  assert.match(workflow,/npm run test:integration --prefix server/);
 });
