@@ -7,8 +7,10 @@ if (process.env.RUN_DB_TESTS !== "true") {
   const { pool } = await import("../src/db.js");
   const { assertAccountingPeriodOpen } = await import("../src/modules/shared.js");
 
-  async function nextId(conn: any, table: string, tenantId = 1) {
-    const [rows] = await conn.query(`SELECT COALESCE(MAX(id),0)+1 next_id FROM ${table} WHERE tenant_id=?`,[tenantId]);
+  async function nextId(conn: any, table: string) {
+    const [rows] = await conn.query(`SELECT COALESCE(MAX(id),0)+1 next_id FROM ${table} FOR UPDATE`);
+    return Number(rows[0].next_id);
+  }
     return Number(rows[0].next_id);
   }
 
