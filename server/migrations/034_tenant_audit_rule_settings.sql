@@ -17,7 +17,7 @@ TRUNCATE TABLE audit_rule_settings_v2;
 INSERT INTO audit_rule_settings_v2
   (tenant_id, id, retail_drop_threshold_percent, sales_rise_threshold_percent, rapid_sales_note_minutes, updated_by_user_id, updated_at)
 SELECT
-  1, id, retail_drop_threshold_percent, sales_rise_threshold_percent, rapid_sales_note_minutes, updated_by_user_id, updated_at
+  COALESCE(tenant_id, 1), id, retail_drop_threshold_percent, sales_rise_threshold_percent, rapid_sales_note_minutes, updated_by_user_id, updated_at
 FROM audit_rule_settings;
 
 RENAME TABLE audit_rule_settings TO audit_rule_settings_legacy_034,
