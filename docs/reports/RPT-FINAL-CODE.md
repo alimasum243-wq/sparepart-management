@@ -15,7 +15,7 @@
 - `docs/CURRENT_STATE.md`: updated final-gap closure scope while preserving go-live gate status.
 
 ## Validation evidence
-- GitHub Actions: pending final PR run; no green result claimed.
+- GitHub Actions run 47353746978 passed on source-code commit 704a9b56dbafd2bd9f8c665b69b6b3c7ed141d4e (server/client typecheck, server/client tests, builds). The subsequent documentation-only commit is awaiting CI.
 - Local typecheck/tests/build: not executed in this environment; no local node_modules assumed.
 - Production TiDB SQL: explicitly not performed.
 - Deployment, smoke tests, UAT and backup/restore: not performed; Owner gates remain outstanding.
