@@ -44,7 +44,7 @@ export const rateLimit = (key:string, max:number, windowMs:number) => {
 export const rateKey=(req:Request)=>String(req.ip || req.socket.remoteAddress || 'unknown');
 
 
-export type Identity = { id:number; tenantId:number; role:string; distributorId:number|null; username:string };
+export type Identity = { id:number; tenantId:number; role:string; distributorId:number|null; username:string; tenantCode?:string; businessName?:string };
 export type AuthedRequest = Request & { identity?: Identity; sessionId?: string; tenantId?: number };
 export const tenantIdFromRequest = (req: AuthedRequest): number => { const tenantId=Number(req.tenantId ?? req.identity?.tenantId); if(!Number.isSafeInteger(tenantId)||tenantId<=0) throw new Error('Tenant context tidak valid.'); return tenantId; };
 export const secret = process.env.AUTH_TOKEN_SECRET || '';
@@ -112,7 +112,7 @@ export const authMiddleware = async (req:AuthedRequest,res:Response,next:NextFun
     // this production codebase deliberately serves tenant 1 only. Never expose
     // tenant 2+ data through legacy queries that do not yet include tenant_id.
     if (!isTenantEnabled(tenantId)) return res.status(403).json({ok:false,message:'Tenant ini belum diaktifkan. Isolasi data lintas tenant masih dalam tahap validasi.'});
-    const [tenants]=await pool.execute<RowDataPacket[]>(`SELECT id FROM tenants WHERE id=? AND status='ACTIVE' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1`,[tenantId]);
+    const [tenants]=await pool.execute<RowDataPacket[]>(`SELECT id,tenant_code,business_name FROM tenants WHERE id=? AND status='ACTIVE' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1`,[tenantId]);
     if(!tenants.length) return res.status(403).json({ok:false,message:'Tenant tidak aktif atau masa paket telah berakhir.'});
     const [sessions]=await pool.execute<RowDataPacket[]>(`SELECT session_id FROM auth_sessions WHERE ( session_id=? AND user_id=? AND tenant_id=? AND revoked_at IS NULL AND expires_at>CURRENT_TIMESTAMP ) AND auth_sessions.tenant_id=${tenantId} LIMIT 1`,[sessionId,userId,tenantId]);
     if(!sessions.length) return res.status(401).json({ok:false,message:'Sesi telah berakhir atau dicabut. Silakan login kembali.'});
@@ -121,7 +121,7 @@ export const authMiddleware = async (req:AuthedRequest,res:Response,next:NextFun
       const [dist]=await pool.execute<RowDataPacket[]>(`SELECT id,is_active FROM distributors WHERE ( id=? ) AND distributors.tenant_id=${tenantId} LIMIT 1`,[user.distributor_id]);
       if(!dist.length||Number(dist[0].is_active)!==1) return res.status(401).json({ok:false,message:'Distributor tidak aktif. Silakan hubungi pemilik.'});
     }
-    req.identity = {id:Number(user.id),tenantId,role:String(user.role),distributorId:user.distributor_id == null ? null : Number(user.distributor_id),username:String(user.username)};
+    req.identity = {id:Number(user.id),tenantId,role:String(user.role),distributorId:user.distributor_id == null ? null : Number(user.distributor_id),username:String(user.username),tenantCode:String(tenants[0].tenant_code),businessName:String(tenants[0].business_name)};
     req.tenantId=tenantId;
     req.sessionId=sessionId;
     next();
