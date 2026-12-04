@@ -87,3 +87,25 @@ test('shared authenticated UI never renders tenant business names', () => {
   assert.doesNotMatch(sidebar, /businessName|tenant business/i);
   assert.ok(sidebar.includes('Masuk sebagai'));
 });
+
+
+test('user-facing sales terminology is consistent across operational screens', () => {
+  const returns = read('../src/features/purchasing/Returns.tsx');
+  const inventory = read('../src/features/inventory/index.tsx');
+  const receivables = read('../src/features/accounting/ReceivablesAging.tsx');
+  const investor = read('../src/features/accounting/InvestorContribution.tsx');
+  const salesAdmin = read('../src/features/sales-canvas/admin.tsx');
+  const salesPortal = read('../src/features/sales-canvas/portal.tsx');
+  const salesStock = read('../src/features/sales-canvas/portal/stock.tsx');
+  const salesReports = read('../src/features/sales-canvas/reports.tsx');
+  for (const source of [returns, inventory, receivables, investor, salesAdmin, salesPortal, salesStock, salesReports]) {
+    assert.doesNotMatch(source, /Harga distributor|harga distributor|Aging Piutang Distributor|AGING PIUTANG DISTRIBUTOR|Penjualan Distributor|Detail item Distributor|Retur penjualan distributor|Harga distributor|Nota Laporan Penjualan Distributor|Periksa klaim distributor|\\"Distributor\\"/);
+  }
+  for (const source of [returns, inventory, receivables, investor, salesAdmin, salesPortal, salesStock, salesReports]) assert.match(source, /Sales/);
+  assert.ok(returns.includes('Retur penjualan Sales'));
+  assert.ok(inventory.includes('Harga Sales'));
+  assert.ok(receivables.includes('Umur Piutang Sales'));
+  assert.ok(investor.includes('Penjualan Sales'));
+  assert.ok(salesAdmin.includes('Akun Sales terdaftar'));
+  assert.ok(salesPortal.includes('Nota Laporan Penjualan Sales'));
+});
