@@ -11,6 +11,8 @@
     "build:artifacts": "npm run build --prefix server && npm run build --prefix client",
     "start": "npm start --prefix server",
     "lint": "npm run lint --prefix server && npm run lint --prefix client",
-    "typecheck": "npm run typecheck --prefix server && npm run typecheck --prefix client"
+    "typecheck": "npm run typecheck --prefix server && npm run typecheck --prefix client",
+    "check": "npm run typecheck && npm run build:artifacts",
+    "setup:dev": "npm ci --prefix server && npm ci --prefix client"
   }
 }

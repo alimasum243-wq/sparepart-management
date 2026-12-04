@@ -1,0 +1,15 @@
+{
+  "files.watcherExclude": {
+    "**/node_modules/**": true,
+    "**/dist/**": true,
+    "**/.git/**": true,
+    "**/.vite/**": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/dist": true,
+    "docs/archive/**": true
+  },
+  "typescript.tsserver.maxTsServerMemory": 1536,
+  "files.exclude": {}
+}
