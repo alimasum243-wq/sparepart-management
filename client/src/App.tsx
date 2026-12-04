@@ -36,8 +36,8 @@ export default function App() {
   useEffect(()=>{if(!token){setAuthLoading(false);return} request('/api/auth/me',token).then(d=>setUser(d.user)).catch(()=>{setToken('');setUser(null)}).finally(()=>setAuthLoading(false))},[token])
   useEffect(()=>{if(!user||user.role==='DISTRIBUTOR'||!token)return;let alive=true;const load=()=>Promise.all([request('/api/admin/sales-reports',token),request('/api/admin/payments',token)]).then(([r,p])=>{if(alive)setPendingCounts({sales:(r.reports||[]).filter((x:any)=>x.status==='SUBMITTED').length,payments:(p.payments||[]).filter((x:any)=>x.status==='PENDING').length})}).catch(()=>{});load();const timer=setInterval(load,60000);return()=>{alive=false;clearInterval(timer)}},[token,user])
 
-  async function login(identifier:string,password:string,tenantCode:string){setAuthError('');setAmbiguousLogin(false);try{const r=await fetch(`${API}/api/auth/login`,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier,password,...(tenantCode?{tenant_code:tenantCode}:{})})});const d=await r.json();if(!r.ok||!d.ok){setAmbiguousLogin(d.ambiguous===true||Boolean(tenantCode));throw new Error(d.message||'Login gagal.')}setToken('cookie');setUser(d.user);setAmbiguousLogin(false);window.history.replaceState({},'','/dashboard');setLocationPath('/dashboard');setActive('Dashboard')}catch(e){setAuthError(e instanceof Error?e.message:'Login gagal.')}}
-  async function logout(){try{await fetch(`${API}/api/auth/logout`,{method:'POST',credentials:'include'})}finally{setToken('');setUser(null);setAmbiguousLogin(false);setActive('Dashboard');window.history.replaceState({},'','/login');setLocationPath('/login')}}
+  async function login(identifier:string,password:string,tenantCode:string){setAuthError('');setAmbiguousLogin(false);try{const r=await fetch(`${API}/api/auth/login`,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier,password,...(tenantCode?{tenant_code:tenantCode}:{})})});const d=await r.json();if(!r.ok||!d.ok){setAmbiguousLogin(d.ambiguous===true||Boolean(tenantCode));throw new Error(d.message||'Login gagal.')}setToken('cookie');setUser(d.user);setAmbiguousLogin(false);window.history.replaceState({},'','/dashboard');setLocationPath('/dashboard');setActive('Beranda')}catch(e){setAuthError(e instanceof Error?e.message:'Login gagal.')}}
+  async function logout(){try{await fetch(`${API}/api/auth/logout`,{method:'POST',credentials:'include'})}finally{setToken('');setUser(null);setAmbiguousLogin(false);setActive('Beranda');window.history.replaceState({},'','/login');setLocationPath('/login')}}
 
   if(authLoading)return <div className="panel loading-panel">Memeriksa sesi masuk...</div>
   const registrationPath=locationPath==='/daftar-usaha'||locationPath==='/register'
@@ -49,24 +49,24 @@ export default function App() {
   return <div className="shell">
     <Sidebar active={active} setActive={setActivePage} menuOpen={menuOpen} setMenuOpen={setMenuOpen} expandedGroups={expandedGroups} setExpandedGroups={setExpandedGroups} pendingCounts={pendingCounts} businessName={user.businessName} role={user.role} onLogout={logout}/>
     <main className="main"><header className="topbar"><button className="menu-toggle" onClick={()=>setMenuOpen(true)} aria-label="Buka menu"><Menu/></button><div className="topbar-heading"><span className="eyebrow">SISTEM MANAJEMEN USAHA</span><h1>{active==='Beranda'?'Beranda':active}</h1></div><div className="topbar-meta">{user.businessName&&<span className="topbar-tenant-badge" title={user.businessName}>{user.businessName}</span>}<span className="topbar-role">{roleLabel(user.role)}</span>{apiStatus==='error'&&<div className="connection connection-warning"><span className="dot error"/><span>Koneksi server terganggu</span></div>}</div></header>
-      {active==='Dashboard'?<Dashboard apiStatus={apiStatus} user={user} token={token} onNavigate={setActivePage} pendingCounts={pendingCounts}/>:
+      {active==='Beranda'?<Dashboard apiStatus={apiStatus} user={user} token={token} onNavigate={setActivePage} pendingCounts={pendingCounts}/>:
        active==='Audit Kanal Penjualan'?<ChannelAudit token={token}/>:
        active==='Produk & Persediaan'?<Products token={token}/>:
        active==='Kartu Stok'?<StockCard token={token}/>:
        active==='Histori Harga'?<PriceHistory token={token}/>:
        active==='Pembelian'?<Purchases token={token}/>:
        active==='Gudang Sales'?<AdminConsignments token={token}/>:active==='Pengembalian Stok Sales'?<AdminConsignmentReturns token={token}/>:
-       active==='Kasir Retail'?<RetailSales token={token}/>:
+       active==='Kasir Eceran'?<RetailSales token={token}/>:
        active==='Kas & Pengeluaran'?<Expenses token={token}/>:
        active==='Rekonsiliasi Kas'?<CashReconciliation token={token}/>:active==='Kas, Modal & Transfer'?<CashManagement token={token}/>:
-       active==='Stock Opname & Adjustment'?<InventoryAdjustments token={token}/>:
+       active==='Stok Opname & Penyesuaian'?<InventoryAdjustments token={token}/>:
        active==='Retur Transaksi'?<Returns token={token}/>:
        active==='Histori Transaksi'?<TransactionHistory token={token}/>:
-       active==='COA & Jurnal'?<Accounting token={token}/>:
+       active==='Daftar Akun & Jurnal'?<Accounting token={token}/>:
        active==='Neraca'?<BalanceSheet token={token}/>:
        active==='Laporan'?<ProfitLoss token={token}/>:
-       active==='Review & Setoran Sales'?<ReviewCenter token={token}/>:
-       active==='Aging Piutang'?<ReceivablesAging token={token}/>:
+       active==='Verifikasi & Setoran Sales'?<ReviewCenter token={token}/>:
+       active==='Umur Piutang'?<ReceivablesAging token={token}/>:
        active==='Piutang Retur Pemasok'?<SupplierCredits token={token}/>:
        active==='Klaim Kekurangan'?<section className="panel purchase-panel"><div className="section-head"><div><h2>Klaim Kekurangan Dinonaktifkan</h2><p>Fitur klaim kekurangan belum dibuka untuk operasional karena perlakuan stok, piutang, kas, dan jurnal akuntansinya belum ditetapkan. Pengajuan, persetujuan, dan settlement tidak tersedia.</p></div></div></section>:
        active==='Rekonsiliasi Bank'&&!postV1Enabled?<section className="panel coming"><h2>Fitur Post-V1 disembunyikan</h2></section>:active==='Rekonsiliasi Bank'?<BankReconciliation token={token}/>:
