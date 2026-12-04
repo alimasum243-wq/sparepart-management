@@ -1,13 +1,14 @@
 import { Router } from 'express';
-import { createHash, randomInt } from 'node:crypto';
+import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import type { RowDataPacket } from 'mysql2';
 import { pool } from '../../db.js';
 import { hashPassword, rateLimit, rateKey } from '../sales-canvas/shared.js';
 
 const router=Router();
-const emailPattern=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const emailPattern=/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
 const usernamePattern=/^[a-zA-Z0-9._-]{4,50}$/;
 const otpHash=(code:string)=>createHash('sha256').update(String(process.env.AUTH_TOKEN_SECRET||'')+':'+code).digest('hex');
+const safeEqual=(a:string,b:string)=>{const x=Buffer.from(a,'hex'),y=Buffer.from(b,'hex');return x.length===y.length&&timingSafeEqual(x,y);};
 const escapeHtml=(value:string)=>value.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]||char));
 
 async function sendEmail(to:string,subject:string,html:string):Promise<void>{
@@ -42,18 +43,21 @@ router.post('/auth/forgot-password',async(req,res)=>{
  if(!emailPattern.test(email)||email.length>190)return res.status(400).json({ok:false,message:'Alamat email tidak valid.'});
  if(rateLimit('forgot-email:'+createHash('sha256').update(email).digest('hex'),3,15*60*1000))return res.status(429).json({ok:false,message:'Terlalu banyak permintaan OTP. Coba lagi 15 menit.'});
  try{
-  const [users]=await pool.execute<RowDataPacket[]>(`SELECT id,email FROM users WHERE tenant_id=1 AND LOWER(email)=? AND is_active=1 AND password_hash IS NOT NULL LIMIT 1`,[email]);
-  // Always use the same response to avoid revealing whether an account exists.
+  // Search across all tenants. If an email is shared by multiple tenants, do not guess which account to reset.
+  const [users]=await pool.execute<RowDataPacket[]>(`SELECT id,tenant_id,email FROM users WHERE LOWER(email)=? AND is_active=1 AND password_hash IS NOT NULL LIMIT 2`,[email]);
   if(users.length===1){
-   await pool.execute(`UPDATE auth_password_reset_tokens SET consumed_at=CURRENT_TIMESTAMP WHERE user_id=? AND consumed_at IS NULL`,[Number(users[0].id)]);
+   const userId=Number(users[0].id),tenantId=Number(users[0].tenant_id);
+   if(rateLimit('forgot-user:'+userId,3,15*60*1000))return res.status(429).json({ok:false,message:'Terlalu banyak permintaan OTP untuk akun ini. Coba lagi 15 menit.'});
+   await pool.execute(`UPDATE auth_password_reset_tokens SET consumed_at=CURRENT_TIMESTAMP WHERE user_id=? AND consumed_at IS NULL`,[userId]);
    const code=String(randomInt(0,1000000)).padStart(6,'0');
-   await pool.execute(`INSERT INTO auth_password_reset_tokens (user_id,code_hash,expires_at) VALUES (?, ?, DATE_ADD(CURRENT_TIMESTAMP,INTERVAL 10 MINUTE))`,[Number(users[0].id),otpHash(code)]);
-   try{await sendEmail(email,'OTP pemulihan password Sparepart Management',otpEmail(code,'Pemulihan password'));}catch{
-    await pool.execute(`UPDATE auth_password_reset_tokens SET consumed_at=CURRENT_TIMESTAMP WHERE user_id=? AND code_hash=? AND consumed_at IS NULL`,[Number(users[0].id),otpHash(code)]);
+   await pool.execute(`INSERT INTO auth_password_reset_tokens (user_id,code_hash,expires_at) VALUES (?, ?, DATE_ADD(CURRENT_TIMESTAMP,INTERVAL 10 MINUTE))`,[userId,otpHash(code)]);
+   try{await sendEmail(email,'OTP pemulihan password Sparepart Management',otpEmail(code,'Pemulihan password'));}
+   catch{
+    await pool.execute(`UPDATE auth_password_reset_tokens SET consumed_at=CURRENT_TIMESTAMP WHERE user_id=? AND code_hash=? AND consumed_at IS NULL`,[userId,otpHash(code)]);
     return res.status(503).json({ok:false,message:'Email OTP gagal dikirim. Periksa konfigurasi email server.'});
    }
   }
-  return res.json({ok:true,message:'Jika email terdaftar dan akun aktif, kode OTP akan dikirim ke email tersebut.'});
+  return res.json({ok:true,message:'Jika email terdaftar pada tepat satu akun aktif, kode OTP akan dikirim ke email tersebut.'});
  }catch{return res.status(503).json({ok:false,message:'Layanan pemulihan password sedang bermasalah.'});}
 });
 
@@ -63,19 +67,28 @@ router.post('/auth/reset-password',async(req,res)=>{
  const password=String(req.body?.password||'');
  if(!emailPattern.test(email)||email.length>190||!/^[0-9]{6}$/.test(code)||password.length<10||password.length>128)return res.status(400).json({ok:false,message:'Email, OTP, atau password tidak valid. Password harus 10–128 karakter.'});
  const key='reset:'+rateKey(req);
- if(rateLimit(key,5,15*60*1000))return res.status(429).json({ok:false,message:'Terlalu banyak percobaan OTP. Coba lagi 15 menit.'});
+ if(rateLimit(key,5,15*60*1000))return res.status(429).json({ok:false,message:'Terlalu banyak percobaan OTP dari sumber ini. Coba lagi 15 menit.'});
  const conn=await pool.getConnection();
  try{
   await conn.beginTransaction();
-  const [users]=await conn.execute<RowDataPacket[]>(`SELECT id FROM users WHERE tenant_id=1 AND LOWER(email)=? AND is_active=1 AND password_hash IS NOT NULL LIMIT 1 FOR UPDATE`,[email]);
-  if(users.length!==1){await conn.rollback();return res.status(400).json({ok:false,message:'OTP tidak valid atau kedaluwarsa.'});}
-  const userId=Number(users[0].id);
-  const [tokens]=await conn.execute<RowDataPacket[]>(`SELECT id FROM auth_password_reset_tokens WHERE user_id=? AND code_hash=? AND consumed_at IS NULL AND expires_at>CURRENT_TIMESTAMP ORDER BY id DESC LIMIT 1 FOR UPDATE`,[userId,otpHash(code)]);
-  if(!tokens.length){await conn.rollback();return res.status(400).json({ok:false,message:'OTP tidak valid atau kedaluwarsa.'});}
-  await conn.execute(`UPDATE users SET password_hash=? WHERE id=? AND tenant_id=1`,[hashPassword(password),userId]);
-  await conn.execute(`UPDATE auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE user_id=? AND tenant_id=1 AND revoked_at IS NULL`,[userId]);
+  const [users]=await conn.execute<RowDataPacket[]>(`SELECT id,tenant_id FROM users WHERE LOWER(email)=? AND is_active=1 AND password_hash IS NOT NULL LIMIT 2 FOR UPDATE`,[email]);
+  if(users.length!==1){await conn.rollback();return res.status(400).json({ok:false,message:'OTP tidak valid, akun ambigu, atau kedaluwarsa.'});}
+  const userId=Number(users[0].id),tenantId=Number(users[0].tenant_id);
+  const [tokens]=await conn.execute<RowDataPacket[]>(`SELECT id,code_hash,attempts,locked_at FROM auth_password_reset_tokens WHERE user_id=? AND consumed_at IS NULL AND expires_at>CURRENT_TIMESTAMP ORDER BY id DESC LIMIT 1 FOR UPDATE`,[userId]);
+  if(!tokens.length||tokens[0].locked_at||Number(tokens[0].attempts)>=5){
+   await conn.rollback();return res.status(400).json({ok:false,message:'OTP tidak valid, terkunci, atau kedaluwarsa.'});
+  }
+  const token=tokens[0];
+  if(!safeEqual(String(token.code_hash),otpHash(code))){
+   const nextAttempts=Number(token.attempts)+1;
+   await conn.execute(`UPDATE auth_password_reset_tokens SET attempts=?,locked_at=IF(? >= 5,CURRENT_TIMESTAMP,locked_at),consumed_at=IF(? >= 5,CURRENT_TIMESTAMP,consumed_at) WHERE id=? AND user_id=?`,[nextAttempts,nextAttempts,nextAttempts,Number(token.id),userId]);
+   await conn.commit();
+   return res.status(400).json({ok:false,message:'OTP tidak valid, terkunci, atau kedaluwarsa.'});
+  }
+  await conn.execute(`UPDATE users SET password_hash=? WHERE id=? AND tenant_id=?`,[hashPassword(password),userId,tenantId]);
+  await conn.execute(`UPDATE auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE user_id=? AND tenant_id=? AND revoked_at IS NULL`,[userId,tenantId]);
   await conn.execute(`UPDATE auth_password_reset_tokens SET consumed_at=CURRENT_TIMESTAMP WHERE user_id=? AND consumed_at IS NULL`,[userId]);
-  await conn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (1,?,'PASSWORD_RESET','USER',?,'Password direset melalui verifikasi OTP email')`,[userId,userId]);
+  await conn.execute(`INSERT INTO audit_logs (tenant_id,user_id,action,entity_type,entity_id,description) VALUES (?,?,'PASSWORD_RESET','USER',?,'Password direset melalui verifikasi OTP email')`,[tenantId,userId,userId]);
   await conn.commit();
   return res.json({ok:true,message:'Password berhasil diubah. Silakan login dengan password baru.'});
  }catch{await conn.rollback();return res.status(503).json({ok:false,message:'Password gagal diperbarui karena layanan database bermasalah.'});}
