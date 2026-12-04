@@ -182,7 +182,7 @@ export function Dashboard({ token, onNavigate, pendingCounts }: Props) {
             </strong>
             {profitDelta !== null && (
               <span className={`dashboard-profit-delta ${profitDelta >= 0 ? "positive" : "negative"}`}>
-                {profitDelta >= 0 ? "▲" : "▼"} {profitDelta >= 0 ? "+" : "−"}{percent(profitDelta)} dr bulan lalu
+                {profitDelta > 0 ? "▲ +" : "▼ −"}{percent(profitDelta)} dr bulan lalu
               </span>
             )}
             {profitDelta === null && summary?.net_profit_prev_month != null && (
@@ -209,7 +209,7 @@ export function Dashboard({ token, onNavigate, pendingCounts }: Props) {
           <span className="dashboard-kpi-label">Penjualan Eceran Hari Ini</span>
           <strong><MoneyValue value={todaySales} hidden={!showAmounts} compact /></strong>
           <span className="dashboard-kpi-meta">
-            <span className={`dashboard-sales-delta ${salesDelta >= 0 ? "positive" : "negative"}`}>{salesDelta >= 0 ? "Naik " : "Turun "}<MoneyValue value={Math.abs(salesDelta)} hidden={!showAmounts} compact /> dari kemarin</span>
+            <span className={`dashboard-sales-delta ${salesDelta >= 0 ? "positive" : "negative"}`}>{salesDelta === 0 ? "Sama dengan kemarin" : <>{salesDelta > 0 ? "Naik " : "Turun "}<MoneyValue value={Math.abs(salesDelta)} hidden={!showAmounts} compact /> dari kemarin</>}</span>
             <span className="dashboard-progress-track"><span style={{ width: `${salesProgress}%` }} /></span>
             <small>{averageSales > 0 ? `${salesProgress}% dari rata-rata 7 hari` : "Belum ada transaksi pembanding"}</small>
           </span>
