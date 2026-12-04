@@ -17,7 +17,7 @@ import {
   ClipboardList,
   Plus,
   Trash2,
-  Muat UlangCw,
+  RefreshCw,
   Save,
   AlertCircle,
   CheckCircle2,
@@ -168,7 +168,7 @@ export function RetailSales({ token }: { token: string }) {
           </p>
         </div>
         <button className="secondary-button" onClick={load}>
-          <Muat UlangCw size={15} /> Muat ulang
+          <RefreshCw size={15} /> Muat ulang
         </button>
       </div>
       {error && <div className="form-alert error-alert">{error}</div>}
@@ -322,6 +322,7 @@ export function RetailSales({ token }: { token: string }) {
           <strong>Total penjualan</strong>
           <strong>{money(total)}</strong>
         </div>
+        <p className="form-helper-note">Periksa barang, jumlah, dan pembayaran. Setelah disimpan, stok dan saldo kas langsung diperbarui.</p>
         <button
           className="primary-button"
           disabled={busy || !cashId || !products.length || total <= 0}
