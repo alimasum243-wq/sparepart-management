@@ -1,0 +1,55 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { parseMigration033, planIndexChange, historicalPolicy, checksum, splitSqlStatements } from "../scripts/migrate-tidb.js";
+
+const read=(p:string)=>fs.readFileSync(path.resolve(process.cwd(),p),"utf8");
+const sql033=read("migrations/033_multi_tenant_composite_unique_keys.sql");
+const sql034=read("migrations/034_tenant_audit_rule_settings.sql");
+const runner=read("scripts/migrate-tidb.ts");
+
+test("historical migration protection: existing databases baseline-verify and 027 is never rerun",()=>{
+  assert.equal(historicalPolicy("001_application_foundation.sql",false),"baseline-verify");
+  assert.equal(historicalPolicy("032_auth_password_reset_tokens.sql",false),"baseline-verify");
+  assert.equal(historicalPolicy("027_supplier_return_credit_notes.sql",false),"baseline-verify");
+  assert.equal(historicalPolicy("027_supplier_return_credit_notes.sql",true),"execute","027 may execute only as the first migration on a truly empty database");
+  assert.match(runner,/if\(hasLedger&&await recorded\(pool,v\)\)\{await assertChecksum\(pool,v,sql\);console\.log\(v,"already recorded; skip\."/);
+});
+
+test("033 parser yields all 27 table/code index pairs",()=>{
+  const pairs=parseMigration033(sql033);
+  assert.equal(pairs.length,27);
+  assert.ok(pairs.every(p=>p.table&&p.column&&p.oldIndex&&p.newIndex));
+  assert.equal(new Set(pairs.map(p=>p.table+"."+p.column)).size,27);
+  assert.match(runner,/GROUP BY tenant_id,[\s\S]*HAVING COUNT\(\)>1 LIMIT 1/);
+});
+
+test("index planner idempotency: new index skip, old present drop then add, old absent add-only",()=>{
+  assert.deepEqual(planIndexChange({oldExists:true,newExists:true},"legacy_idx","uq_new"),[]);
+  assert.deepEqual(planIndexChange({oldExists:true,newExists:false},"legacy_idx","uq_new"),["DROP INDEX legacy_idx","ADD UNIQUE INDEX uq_new"]);
+  assert.deepEqual(planIndexChange({oldExists:false,newExists:false},"legacy_idx","uq_new"),["ADD UNIQUE INDEX uq_new"]);
+});
+
+test("034 swaps table without in-place clustered primary-key drop",()=>{
+  assert.doesNotMatch(sql034,/DROP\s+PRIMARY\s+KEY/i);
+  assert.match(sql034,/CREATE TABLE IF NOT EXISTS audit_rule_settings_v2/);
+  assert.match(sql034,/PRIMARY KEY \(tenant_id, id\)/);
+  assert.match(sql034,/COALESCE\(tenant_id, 1\)/);
+  assert.match(sql034,/RENAME TABLE audit_rule_settings TO audit_rule_settings_legacy_034/);
+  assert.match(runner,/information_schema\.STATISTICS[\s\S]*INDEX_NAME='PRIMARY'/);
+  assert.match(runner,/TRUNCATE TABLE audit_rule_settings_v2/);
+});
+
+test("runner is independent from app-only secrets and uses TiDB TLS settings",()=>{
+  assert.match(runner,/minVersion:"TLSv1\.2"/);
+  assert.match(runner,/servername:process\.env\.DB_HOST/);
+  assert.match(runner,/rejectUnauthorized:true/);
+  assert.match(runner,/DB_SSL_CA\?\{ca:process\.env\.DB_SSL_CA\.replace/);
+  assert.doesNotMatch(runner,/OWNER_SETUP_KEY|AUTH_TOKEN_SECRET/);
+});
+
+test("SQL statement parser removes empty chunks and migration checksum is SHA-256",()=>{
+  assert.deepEqual(splitSqlStatements(" SELECT 1; ; SELECT 2; "),["SELECT 1","SELECT 2"]);
+  assert.match(checksum("SELECT 1"),/^[a-f0-9]{64}$/);
+});
