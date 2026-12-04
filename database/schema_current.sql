@@ -59,13 +59,14 @@ CREATE TABLE `audit_logs` (
 ) ENGINE=InnoDB;
 
 CREATE TABLE `audit_rule_settings` (
+  `tenant_id` bigint NOT NULL DEFAULT 1,
   `id` tinyint NOT NULL,
   `retail_drop_threshold_percent` decimal(5,2) NOT NULL DEFAULT 20.00,
   `sales_rise_threshold_percent` decimal(5,2) NOT NULL DEFAULT 20.00,
   `rapid_sales_note_minutes` int NOT NULL DEFAULT 10,
   `updated_by_user_id` bigint NULL,
   `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`tenant_id`,`id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `auth_sessions` (

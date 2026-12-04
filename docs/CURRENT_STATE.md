@@ -2,12 +2,12 @@
 
 **Status: CODE_COMPLETE_PENDING_TIDB_GO_LIVE**
 
-Wave 4/5 code and go-live preparation artifacts submitted for review. CI and production TiDB/UAT/restore gates remain pending.
+Wave 4/5 code and go-live preparation artifacts submitted for review. Final gap-closure changes are prepared in one dedicated PR; CI and production TiDB/UAT/restore gates remain pending.
 
 ## Completed code waves
 - Wave 1 auth/session foundations (030, 032) and Wave 2 tenant columns (031) are existing artifacts.
 - Wave 3A accounting tenant-scoped modules and Wave 3B sales-canvas isolation are previous completed waves.
-- Wave 4 migration 033 replaces 27 global business-code UNIQUE constraints with tenant-composite keys and synchronizes schema snapshot.
+- Wave 4 migration 033 replaces 27 global business-code UNIQUE constraints with tenant-composite keys and synchronizes schema snapshot. Migration 034 scopes owner audit thresholds to tenant and updates the schema snapshot.
 - Wave 5 adds tenant provisioning, DB ACTIVE/expiry auth checks, and tenant-aware readiness checks.
 
 ## V1 daily scope ACTIVE
@@ -23,6 +23,15 @@ Shortage claims have no operational navigation entry; bank reconciliation and in
 - `server/test/tenant-schema-wave4.test.ts`, `server/test/tenant-provision.test.ts`, updated `server/test/tenant-access.test.ts`, `server/test/db-integration.test.ts`.
 - `docs/TIDB_FINAL_RUN_CHECKLIST.md`, `docs/reports/RPT-FINAL-CODE.md`.
 
+## Final code gap closure (branch `feat/v1-multitenant-go-live-final-gaps`)
+- Login accepts optional uppercase `tenant_code`, searches active/unexpired tenants, and returns a clear ambiguity response instead of pinning login to tenant 1.
+- Login and `/api/auth/me` expose tenant code and business name; UI login form and authenticated header identify the active business.
+- Global singleton audit threshold settings are now tenant scoped through migration 034, provisioned per tenant, and isolated in report routes.
+- Tenant provisioning seeds all 16 V1-required COA accounts with expected account types; TiDB Serverless advisory-lock unavailability is handled while transaction/unique tenant-code constraints remain the integrity gate.
+- `/admin/audit/cash-sources` nine SQL statements now scope tenant ID across cash accounts, ledger accounts, operational sources, journal entries, and journal lines.
+- Integration fixtures now include tenant ID and accounting-period guard invocation follows `(conn, tenantId, date)` signature. Added COA/auth/cash-source contract tests.
+- This is code-only work. No production TiDB SQL, deployment, UAT, or backup/restore was run.
+
 ## [NEXT] Go-live gates
 1. GitHub Actions CI green: server/client typecheck, tests, builds and migration contract checks.
 2. Owner snapshot backup and preflight/apply 026/030/031/032/033 once following checklist (no SQL auto-run).
@@ -31,6 +40,6 @@ Shortage claims have no operational navigation entry; bank reconciliation and in
 5. Only with evidence, update status to GO_LIVE_VERIFIED and enable tenant production access.
 
 ## Evidence
-- GitHub Actions: pending PR run.
+- GitHub Actions CI run 47353746978 passed for source changes (server/client typecheck, server/client tests, and builds); documentation update commit requires its own CI pass.
 - Local tests/typecheck/build: not claimed.
 - Production TiDB SQL, deployment, smoke tests: not performed.
