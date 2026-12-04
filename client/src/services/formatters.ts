@@ -26,3 +26,16 @@ export const datetimeLocalNow=()=>{const d=new Date();return new Date(d.getTime(
 export const datetimeLocalToUtcSql=(value:string)=>new Date(value).toISOString().slice(0,19).replace('T',' ')
 export const displayUtcSqlDateTime=(value:any)=>{if(!value)return '—';const raw=value instanceof Date?value.toISOString():String(value);const normalized=/([zZ]|[+-]\d{2}:?\d{2})$/.test(raw)?raw:raw.replace(' ','T')+'Z';const parsed=new Date(normalized);return Number.isNaN(parsed.getTime())?'—':parsed.toLocaleString('id-ID')};
 
+
+export const splitMoneyParts = (value:number|string) => {
+  const formatted = money(Number(value) || 0);
+  const match = formatted.match(/^(.*?)([\d.]+)$/u);
+  return { prefix: (match?.[1] || 'Rp').trim(), amount: match?.[2] || '0' };
+};
+
+export const formatDateIndonesia = (value:string|Date) => {
+  const parsed = value instanceof Date ? value : new Date(`${value.slice(0,10)}T12:00:00+07:00`);
+  if (Number.isNaN(parsed.getTime())) return 'Tanggal tidak tersedia';
+  const formatted = new Intl.DateTimeFormat('id-ID',{weekday:'long',day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}).format(parsed);
+  return `Per ${formatted.charAt(0).toUpperCase()}${formatted.slice(1)}`;
+};

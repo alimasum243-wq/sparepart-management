@@ -1,43 +1,44 @@
 import { useEffect } from 'react'
-import { LayoutDashboard, Package, ShoppingCart, Truck, ReceiptText, Wallet, BarChart3, X, ShieldCheck, ChevronRight, ChevronDown, ClipboardList, History, RotateCcw, Users } from 'lucide-react'
+import { LayoutDashboard, Package, ShoppingCart, Truck, ReceiptText, Wallet, BarChart3, X, ShieldCheck, ChevronRight, ChevronDown, ClipboardList, History, RotateCcw, Users, Boxes, Store, RefreshCcw, Settings, LogOut } from 'lucide-react'
 
 const postV1Enabled = import.meta.env.VITE_ENABLE_POST_V1 === 'true'
+const roleLabels: Record<string, string> = { OWNER: 'Pemilik Usaha', DISTRIBUTOR: 'Sales', ADMIN: 'Administrator', MANAGER: 'Pengelola' }
 
 const navGroups = [
-  { label: 'Barang & Stok', items: [
+  { label: 'Barang & Stok', icon: Boxes, items: [
     { label: 'Produk & Persediaan', icon: Package },
     { label: 'Kartu Stok', icon: ClipboardList },
     { label: 'Histori Harga', icon: History },
-    { label: 'Stock Opname & Adjustment', icon: ClipboardList },
+    { label: 'Stok Opname & Penyesuaian', icon: ClipboardList },
   ]},
-  { label: 'Pembelian', items: [
+  { label: 'Pembelian', icon: ShoppingCart, items: [
     { label: 'Pembelian', icon: ShoppingCart },
     { label: 'Piutang Retur Pemasok', icon: Users },
   ]},
-  { label: 'Sales', items: [
+  { label: 'Sales', icon: Store, items: [
     { label: 'Gudang Sales', icon: Truck },
-    { label: 'Review & Setoran Sales', icon: ReceiptText },
-    { label: 'Aging Piutang', icon: BarChart3 },
+    { label: 'Verifikasi & Setoran Sales', icon: ReceiptText },
+    { label: 'Umur Piutang', icon: BarChart3 },
     { label: 'Audit Kanal Penjualan', icon: BarChart3 },
   ]},
-  { label: 'Retur', items: [
+  { label: 'Retur', icon: RefreshCcw, items: [
     { label: 'Retur Transaksi', icon: RotateCcw },
     { label: 'Pengembalian Stok Sales', icon: Truck },
   ]},
-  { label: 'Penjualan Eceran', items: [{ label: 'Kasir Retail', icon: ReceiptText }]},
-  { label: 'Keuangan', items: [
+  { label: 'Penjualan Eceran', icon: ReceiptText, items: [{ label: 'Kasir Eceran', icon: ReceiptText }]},
+  { label: 'Keuangan', icon: Wallet, items: [
     { label: 'Kas & Pengeluaran', icon: Wallet },
     { label: 'Kas, Modal & Transfer', icon: Wallet },
     { label: 'Rekonsiliasi Kas', icon: ClipboardList },
     ...(postV1Enabled ? [{ label: 'Rekonsiliasi Bank', icon: Wallet }] : []),
   ]},
-  { label: 'Laporan', items: [
+  { label: 'Laporan', icon: BarChart3, items: [
     { label: 'Histori Transaksi', icon: History },
     { label: 'Laporan', icon: BarChart3 },
     { label: 'Neraca', icon: BarChart3 },
     ...(postV1Enabled ? [{ label: 'Kontribusi Investor', icon: BarChart3 }] : []),
   ]},
-  { label: 'Administrasi', items: [{ label: 'COA & Jurnal', icon: ClipboardList }]},
+  { label: 'Administrasi', icon: Settings, items: [{ label: 'Daftar Akun & Jurnal', icon: ClipboardList }]},
 ]
 
 type Props = {
@@ -50,9 +51,10 @@ type Props = {
   pendingCounts: { sales: number; payments: number }
   businessName?: string
   role?: string
+  onLogout: () => void
 }
 
-export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expandedGroups, setExpandedGroups, pendingCounts, businessName, role }: Props) {
+export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expandedGroups, setExpandedGroups, pendingCounts, businessName, role, onLogout }: Props) {
   useEffect(() => {
     if (!menuOpen) return
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false) }
@@ -73,28 +75,28 @@ export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expa
       </div>
       <div className="nav-caption">MENU UTAMA</div>
       <nav className="nav-groups">
-        <button className={`nav-item nav-dashboard ${active === 'Dashboard' ? 'selected' : ''}`} onClick={() => { setActive('Dashboard'); setMenuOpen(false) }}>
-          <LayoutDashboard size={18} /><span>Dashboard</span>{active === 'Dashboard' && <ChevronRight size={16} className="nav-arrow" />}
+        <button className={`nav-item nav-dashboard ${active === 'Beranda' ? 'selected' : ''}`} onClick={() => { setActive('Beranda'); setMenuOpen(false) }}>
+          <LayoutDashboard size={18} /><span>Beranda</span>{active === 'Beranda' && <ChevronRight size={16} className="nav-arrow" />}
         </button>
         {navGroups.map((group) => {
           const open = expandedGroups.includes(group.label)
           return <section className="nav-group" key={group.label}>
             <button className={`nav-group-toggle ${group.items.some((item) => item.label === active) ? 'group-active' : ''}`} aria-expanded={open} onClick={() => toggleGroup(group.label)}>
-              <span>{group.label}</span><ChevronDown size={15} className={open ? 'group-chevron expanded' : 'group-chevron'} />
+              <span className="nav-group-title"><group.icon size={15} /><span>{group.label}</span></span><ChevronDown size={15} className={open ? 'group-chevron expanded' : 'group-chevron'} />
             </button>
             {open && <div className="nav-group-items">{group.items.map((item) => {
               const Icon = item.icon
               return <button key={item.label} className={`nav-item ${active === item.label ? 'selected' : ''}`} onClick={() => { setActive(item.label); setMenuOpen(false) }}>
                 <Icon size={17} /><span>{item.label}</span>
-                {item.label === 'Review & Setoran Sales' && pendingCounts.sales > 0 && <span className="nav-badge">{pendingCounts.sales}</span>}
-                {item.label === 'Review & Setoran Sales' && pendingCounts.payments > 0 && <span className="nav-badge payment-badge">{pendingCounts.payments}</span>}
+                {item.label === 'Verifikasi & Setoran Sales' && pendingCounts.sales > 0 && <span className="nav-badge">{pendingCounts.sales}</span>}
+                {item.label === 'Verifikasi & Setoran Sales' && pendingCounts.payments > 0 && <span className="nav-badge payment-badge">{pendingCounts.payments}</span>}
                 {active === item.label && <ChevronRight size={15} className="nav-arrow" />}
               </button>
             })}</div>}
           </section>
         })}
       </nav>
-      <div className="sidebar-bottom"><ShieldCheck size={16} /><div className="sidebar-account"><span>Masuk sebagai {role||"pengguna"}</span>{businessName&&<small title={businessName}>{businessName}</small>}</div></div>
+      <div className="sidebar-bottom"><div className="sidebar-identity"><ShieldCheck size={16} /><div className="sidebar-account"><span>Masuk sebagai {roleLabels[role || ''] || 'Pengguna'}</span>{businessName&&<small title={businessName}>{businessName}</small>}</div></div><button className="sidebar-logout" type="button" onClick={onLogout}><LogOut size={16}/><span>Keluar</span></button></div>
     </aside>
     {menuOpen && <button className="scrim" onClick={() => setMenuOpen(false)} aria-label="Tutup navigasi" />}
   </>
