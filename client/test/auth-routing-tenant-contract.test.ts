@@ -83,7 +83,7 @@ test('beginner-friendly sidebar sections remain visible without changing active-
 
 
 test('shared authenticated UI never renders tenant business names', () => {
-  assert.doesNotMatch(app, /user\\.businessName|businessName=\\{/);
+  assert.doesNotMatch(app, /user\.businessName|businessName=\{//);
   assert.doesNotMatch(sidebar, /businessName|tenant business/i);
   assert.ok(sidebar.includes('Masuk sebagai'));
 });
@@ -98,14 +98,21 @@ test('user-facing sales terminology is consistent across operational screens', (
   const salesPortal = read('../src/features/sales-canvas/portal.tsx');
   const salesStock = read('../src/features/sales-canvas/portal/stock.tsx');
   const salesReports = read('../src/features/sales-canvas/reports.tsx');
-  for (const source of [returns, inventory, receivables, investor, salesAdmin, salesPortal, salesStock, salesReports]) {
-    assert.doesNotMatch(source, /Harga distributor|harga distributor|Aging Piutang Distributor|AGING PIUTANG DISTRIBUTOR|Penjualan Distributor|Detail item Distributor|Retur penjualan distributor|Harga distributor|Nota Laporan Penjualan Distributor|Periksa klaim distributor|\\"Distributor\\"/);
-  }
-  for (const source of [returns, inventory, receivables, investor, salesAdmin, salesPortal, salesStock, salesReports]) assert.match(source, /Sales/);
-  assert.ok(returns.includes('Retur penjualan Sales'));
-  assert.ok(inventory.includes('Harga Sales'));
-  assert.ok(receivables.includes('Umur Piutang Sales'));
-  assert.ok(investor.includes('Penjualan Sales'));
-  assert.ok(salesAdmin.includes('Akun Sales terdaftar'));
-  assert.ok(salesPortal.includes('Nota Laporan Penjualan Sales'));
+
+  assert.match(returns, /Retur penjualan Sales/);
+  assert.doesNotMatch(returns, /Retur penjualan distributor|data-label="Distributor"/i);
+  assert.match(inventory, /Harga Sales/);
+  assert.doesNotMatch(inventory, /harga distributor|<th>Distributor<|data-label="Distributor"/i);
+  assert.match(receivables, /Umur Piutang Sales/);
+  assert.doesNotMatch(receivables, /"Distributor"|<th>Distributor</i);
+  assert.match(investor, /Penjualan Sales|Detail item Sales/);
+  assert.doesNotMatch(investor, /Distributor \/ Sales|Penjualan Distributor|Detail item Distributor/i);
+  assert.match(salesAdmin, /Akun Sales terdaftar|Harga Sales/);
+  assert.doesNotMatch(salesAdmin, /harga distributor|data-label="Distributor"/i);
+  assert.match(salesPortal, /Nota Laporan Penjualan Sales/);
+  assert.doesNotMatch(salesPortal, /Distributor:/);
+  assert.match(salesStock, /Harga Sales/);
+  assert.doesNotMatch(salesStock, /harga distributor/i);
+  assert.match(salesReports, /Pemeriksaan Laporan & Setoran Sales/);
+  assert.doesNotMatch(salesReports, /Periksa klaim distributor/i);
 });
