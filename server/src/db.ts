@@ -3,7 +3,7 @@ import mysql from "mysql2/promise";
 const required = ["DB_HOST", "DB_USER", "DB_PASSWORD", "DB_NAME"] as const;
 for (const key of required) {
   if (!process.env[key]) {
-    throw new Error(`Environment variable ${key} belum diisi.`);
+    throw new Error(\`Environment variable \${key} belum diisi.\`);
   }
 }
 
@@ -25,7 +25,7 @@ const ssl = sslEnabled
       servername: process.env.DB_HOST,
       rejectUnauthorized: true,
       ...(process.env.DB_SSL_CA
-        ? { ca: process.env.DB_SSL_CA.replace(/\\n/g, "\\n") }
+        ? { ca: process.env.DB_SSL_CA.replace(/\\n/g, "\n") }
         : {})
     }
   : undefined;
