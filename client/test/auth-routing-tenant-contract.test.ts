@@ -71,3 +71,11 @@ test('legacy email OTP screens remain separate from OAuth onboarding', () => {
   assert.ok(login.includes('Pengiriman OTP akan diaktifkan setelah konfigurasi email selesai'));
   assert.ok(login.includes('Verifikasi OTP'));
 });
+
+test('beginner-friendly sidebar sections remain visible without changing active-group behavior', () => {
+  assert.ok(sidebar.includes('activeGroup = navGroups.find'));
+  assert.ok(sidebar.includes('OPERASIONAL HARIAN'));
+  assert.ok(sidebar.includes('KEUANGAN &amp; PEMBUKUAN'));
+  assert.ok(css.includes('.nav-section-caption'));
+  assert.ok(css.includes('.nav-section-caption-finance'));
+});

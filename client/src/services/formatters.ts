@@ -39,3 +39,23 @@ export const formatDateIndonesia = (value:string|Date) => {
   const formatted = new Intl.DateTimeFormat('id-ID',{weekday:'long',day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}).format(parsed);
   return `Per ${formatted.charAt(0).toUpperCase()}${formatted.slice(1)}`;
 };
+
+const DOC_STATUS_LABELS: Record<string, string> = {
+  DRAFT: "Konsep", POSTED: "Tercatat", CANCELLED: "Dibatalkan",
+  SUBMITTED: "Menunggu Diperiksa", PENDING: "Menunggu Verifikasi",
+  APPROVED: "Disetujui", REJECTED: "Ditolak", OPEN: "Belum Lunas",
+  SETTLED: "Lunas", CLOSED: "Lunas",
+};
+const ADJUSTMENT_TYPE_LABELS: Record<string, string> = {
+  OPNAME: "Hitung Stok Fisik (Opname)", OPENING: "Saldo Awal Stok",
+  LOSS: "Barang Hilang", DAMAGE: "Pindah ke Barang Rusak",
+  WRITE_OFF: "Hapus Stok Rusak",
+};
+export const formatDocStatus = (status: unknown) => {
+  const value = String(status ?? "").trim().toUpperCase();
+  return DOC_STATUS_LABELS[value] ?? (value ? value.replaceAll("_", " ") : "—");
+};
+export const formatAdjustmentType = (type: unknown) => {
+  const value = String(type ?? "").trim().toUpperCase();
+  return ADJUSTMENT_TYPE_LABELS[value] ?? (value ? value.replaceAll("_", " ") : "—");
+};

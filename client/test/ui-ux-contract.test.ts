@@ -39,3 +39,17 @@ test('authentication screens include the agreed Indonesian copy and six separate
   assert.ok(login.includes('auth-card-header'));
   assert.ok(!login.includes('Daftarkan Usaha Baru'));
 });
+
+test('operational tables have mobile card rules while report table wrappers remain available', () => {
+  assert.ok(css.includes('table.product-table.mobile-cards'));
+  assert.ok(css.includes('td::before { content: attr(data-label);'));
+  assert.ok(css.includes('@media (max-width: 640px)'));
+  assert.ok(css.includes('.table-wrap'));
+});
+
+test('primary operational lists expose card labels on mobile', () => {
+  for (const source of [cashManagement, inventory, transactionHistory]) {
+    assert.ok(source.includes('product-table mobile-cards'));
+    assert.ok(source.includes('data-label='));
+  }
+});

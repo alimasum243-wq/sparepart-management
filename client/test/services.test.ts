@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { csvCell, escapeHtml, money } from '../src/services/formatters.ts';
+import { csvCell, escapeHtml, money, formatDocStatus, formatAdjustmentType } from '../src/services/formatters.ts';
 import { parseBankCsv } from '../src/services/bank-csv.ts';
 
 test('money formats IDR without decimal fractions', () => {
@@ -91,4 +91,9 @@ test('parseBankCsv rejects invalid dates and amounts', () => {
     () => parseBankCsv('Tanggal,Keterangan,Debit,Kredit\n2026-12-01,Setoran,abc,0'),
     new RegExp('Nominal CSV tidak terbaca'),
   );
+});
+
+test('document statuses and stock adjustment types use friendly Indonesian labels', () => {
+  assert.deepEqual(['DRAFT','POSTED','CANCELLED','SUBMITTED','PENDING','APPROVED','REJECTED','OPEN','SETTLED','CLOSED'].map(formatDocStatus), ['Konsep','Tercatat','Dibatalkan','Menunggu Diperiksa','Menunggu Verifikasi','Disetujui','Ditolak','Belum Lunas','Lunas','Lunas']);
+  assert.deepEqual(['OPNAME','OPENING','LOSS','DAMAGE','WRITE_OFF'].map(formatAdjustmentType), ['Hitung Stok Fisik (Opname)','Saldo Awal Stok','Barang Hilang','Pindah ke Barang Rusak','Hapus Stok Rusak']);
 });
