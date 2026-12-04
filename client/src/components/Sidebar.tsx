@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { LayoutDashboard, Package, ShoppingCart, Truck, ReceiptText, Wallet, BarChart3, X, ShieldCheck, ChevronRight, ChevronDown, ClipboardList, History, RotateCcw, Users } from 'lucide-react'
 
+const postV1Enabled = import.meta.env.VITE_ENABLE_POST_V1 === 'true'
+
 const navGroups = [
   { label: 'Barang & Stok', items: [
     { label: 'Produk & Persediaan', icon: Package },
@@ -27,13 +29,13 @@ const navGroups = [
     { label: 'Kas & Pengeluaran', icon: Wallet },
     { label: 'Kas, Modal & Transfer', icon: Wallet },
     { label: 'Rekonsiliasi Kas', icon: ClipboardList },
-    { label: 'Rekonsiliasi Bank', icon: Wallet },
+    ...(postV1Enabled ? [{ label: 'Rekonsiliasi Bank', icon: Wallet }] : []),
   ]},
   { label: 'Laporan', items: [
     { label: 'Histori Transaksi', icon: History },
     { label: 'Laporan', icon: BarChart3 },
     { label: 'Neraca', icon: BarChart3 },
-    { label: 'Kontribusi Investor', icon: BarChart3 },
+    ...(postV1Enabled ? [{ label: 'Kontribusi Investor', icon: BarChart3 }] : []),
   ]},
   { label: 'Administrasi', items: [{ label: 'COA & Jurnal', icon: ClipboardList }]},
 ]
