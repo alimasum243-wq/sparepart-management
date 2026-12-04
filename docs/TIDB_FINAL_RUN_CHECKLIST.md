@@ -7,11 +7,12 @@
 - [ ] Record snapshot ID/time/database/operator and verify recovery procedure/target.
 - [ ] Stop if snapshot cannot be confirmed restorable.
 
-## 2. Preflight migrations 026 / 030 / 031 / 032 / 033
+## 2. Preflight migrations 026 / 030 / 031 / 032 / 033 / 034
 - [ ] Inspect migration ledger and expected 026 artifacts; do not rerun if already applied.
 - [ ] Verify 030 tenant foundation, tenant_settings, tenant 1 UMI-001 and existing users tenant_id=1.
 - [ ] Verify 031 tenant_id columns/indexes across tenant-scoped tables.
 - [ ] Verify 032 auth password-reset token table/indexes.
+- [ ] Verify 034 was applied once after 033: audit_rule_settings has tenant_id and composite primary key (tenant_id,id); existing settings row remains tenant 1.
 - [ ] Before 033, check grouped duplicate pairs. Examples:
   ```sql
   SELECT tenant_id, account_code, COUNT(*) n FROM accounts GROUP BY tenant_id, account_code HAVING n > 1;
