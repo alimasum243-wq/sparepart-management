@@ -35,10 +35,10 @@ test('sidebar keeps only the central navigation list scrollable', () => {
   assert.match(sidebar, /setExpandedGroups\(\[\.\.\.expandedGroups, activeGroup\.label\]\)/);
 });
 
-test('login shows two normal credentials and only reveals tenant code after ambiguous response', () => {
-  const loginMode = login.slice(login.indexOf("{mode==='login'&&"), login.indexOf("{mode==='provision'&&"));
+test('login shows requested credentials and only reveals tenant code after ambiguous response', () => {
+  const loginMode = login.slice(login.indexOf("{mode==='login'&&"), login.indexOf("{mode==='signup'&&"));
   assert.match(loginMode, /ambiguous&&<label className="field">Kode usaha \/ tenant/);
-  assert.match(loginMode, /Username \/ Email \/ Nomor telepon/);
+  assert.match(loginMode, /Email \/ Nomor HP/);
   assert.match(loginMode, /Password/);
   assert.doesNotMatch(loginMode, /Kode usaha \/ tenant \(opsional/);
   assert.match(authRouter, /ambiguous:rows\.length>1/);
@@ -54,15 +54,14 @@ test('authentication URL guards preserve registration and valid module deep link
   assert.match(app, /setLocationPath\('\/dashboard'\)/);
 });
 
-test('tenant registration uses the provisioning header and complete payload contract', () => {
-  assert.match(login, /\/api\/system\/tenants\/provision/);
-  assert.match(login, /'x-provision-key':provisionKey/);
-  for (const key of ['tenantCode', 'businessName', 'planTier', 'businessPhone', 'businessAddress', 'ownerFullName', 'ownerUsername', 'ownerEmail', 'ownerPhone', 'ownerPassword']) {
-    assert.match(login, new RegExp(key));
-  }
+test('signup UI follows email OTP, profile setup, and automatic dashboard login contract', () => {
+  assert.match(login, /\/api\/auth\/signup\/request-otp/);
+  assert.match(login, /\/api\/auth\/signup\/verify-otp/);
+  assert.match(login, /\/api\/auth\/signup\/complete/);
   assert.match(login, /minLength=\{12\}/);
-  assert.match(login, /\/daftar-usaha/);
-  assert.match(login, /Masuk ke Usaha Baru/);
+  assert.match(login, /verificationToken/);
+  assert.match(app, /onSignupComplete=/);
+  assert.match(app, /setLocationPath\('\/dashboard'\)/);
 });
 
 test('login and signup OTP forms use specified clean copy and stages',()=>{
