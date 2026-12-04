@@ -69,6 +69,7 @@ async function apply034(pool:Pool,sql:string,dry:boolean,by:string):Promise<void
  }
  if(legacyExists)throw Error("audit_rule_settings_legacy_034 exists while source table remains; manual inspection required.");
  if(dry){console.log("034 preflight PASS; safe table swap planned.");return;}
+ if(v2Exists)await pool.query("DROP TABLE audit_rule_settings_v2");
  for(const statement of splitSqlStatements(sql)){const adapted=!hasTenant?statement.replace("COALESCE(tenant_id, 1)","1"):statement;await pool.query(adapted);}
  if(!await column(pool,"audit_rule_settings","tenant_id")||!await compositePk(pool))throw Error("034 post-swap verification failed.");
  await mark(pool,"034",checksum(sql),by,"swapped to tenant composite PK");
