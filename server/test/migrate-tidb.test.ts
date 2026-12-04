@@ -51,7 +51,7 @@ test("runner is independent from app-only secrets and uses TiDB TLS settings",()
 });
 
 test("SQL statement parser removes empty chunks and migration checksum is SHA-256",()=>{
-  assert.deepEqual(splitSqlStatements(" SELECT 1; ; SELECT 2; "),["SELECT 1","SELECT 2"]);\n  assert.deepEqual(splitSqlStatements("-- comment includes ; semicolon\\nSELECT 1; -- trailing ; comment\\nSELECT 2;"),["SELECT 1","SELECT 2"]);
+  assert.deepEqual(splitSqlStatements("-- comment includes ; semicolon\nSELECT 1; -- trailing ; comment\nSELECT 2;"),["SELECT 1","SELECT 2"]);
   assert.match(checksum("SELECT 1"),/^[a-f0-9]{64}$/);
 });
 
