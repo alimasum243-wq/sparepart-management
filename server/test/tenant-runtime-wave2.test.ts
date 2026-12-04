@@ -13,6 +13,8 @@ const { default: productsRouter } = await import("../src/modules/inventory/produ
 const { default: stockCardRouter } = await import("../src/modules/inventory/stock-card.js");
 const { default: adjustmentsRouter } = await import("../src/modules/inventory/adjustments.js");
 const { default: purchasesRouter } = await import("../src/modules/purchasing/purchases.js");
+const { default: suppliersRouter } = await import("../src/modules/purchasing/suppliers.js");
+const { default: purchaseReturnsRouter } = await import("../src/modules/purchasing/purchase-returns.js");
 const { default: supplierCreditsRouter } = await import("../src/modules/purchasing/supplier-credits.js");
 
 type Call = { sql: string; params: unknown[] };
@@ -122,6 +124,8 @@ async function startApp() {
   app.use(stockCardRouter);
   app.use(adjustmentsRouter);
   app.use(purchasesRouter);
+  app.use(suppliersRouter);
+  app.use(purchaseReturnsRouter);
   app.use(supplierCreditsRouter);
 
   const server = createServer(app);
@@ -209,6 +213,29 @@ test("runtime Wave 2 routes isolate tenant 2 from tenant 1 records and ignore in
         expectedStatus: 409,
       },
       {
+        name: "supplier create ignores injected tenant",
+        request: () => fetch(baseUrl + "/api/suppliers?tenant_id=1", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ tenant_id: 1, supplier_name: "Tenant 2 Supplier" }),
+        }),
+        expectedStatus: 201,
+      },
+      {
+        name: "purchase return cannot access tenant 1 purchase",
+        request: () => fetch(baseUrl + "/api/returns/purchase?tenant_id=1", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            tenant_id: 1,
+            purchase_id: 1,
+            return_date: "2026-01-15",
+            items: [{ purchase_item_id: 1, quantity: 1 }],
+          }),
+        }),
+        expectedStatus: 400,
+      },
+      {
         name: "supplier credit settlement",
         request: () => fetch(baseUrl + "/api/supplier-credits/1/settle?tenant_id=1", {
           method: "POST",
@@ -239,11 +266,12 @@ test("runtime Wave 2 routes isolate tenant 2 from tenant 1 records and ignore in
       }
     }
 
-    assert.equal(
-      stub.calls.filter((call) => /^(INSERT|UPDATE|DELETE)\b/i.test(call.sql.trim())).length,
-      0,
-      "cross-tenant requests must not reach mutation SQL",
-    );
+    const mutations = stub.calls.filter((call) => /^(INSERT|UPDATE|DELETE)\b/i.test(call.sql.trim()));
+    assert.equal(mutations.length, 2, "only the tenant 2 supplier and its audit record may be inserted");
+    for (const call of mutations) {
+      assert.match(call.sql, /\btenant_id\b/i, "every purchasing mutation must carry tenant_id");
+      assert.equal(Number(call.params[0]), 2, "purchasing mutation must use trusted tenant 2");
+    }
   } finally {
     stub.restore();
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
