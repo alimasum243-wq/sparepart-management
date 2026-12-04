@@ -5,11 +5,11 @@ import mysql, { type Pool, type RowDataPacket } from "mysql2/promise";
 
 const dir=path.resolve(process.cwd(),"migrations");
 const core=["tenants","tenant_settings","supplier_credit_notes","auth_password_reset_tokens"];
-const required:Record<string,string[]>={tenants:["id","tenant_code","status","expires_at"],tenant_settings:["tenant_id"],supplier_credit_notes:["tenant_id","credit_code"],auth_password_reset_tokens:["tenant_id","token_hash","expires_at"]};
+const required:Record<string,string[]>={tenants:["id","tenant_code","status","expires_at"],tenant_settings:["tenant_id"],supplier_credit_notes:["tenant_id","credit_code"],auth_password_reset_tokens:["id","user_id","code_hash","expires_at"]};
 const qi=(v:string)=>"\`"+v+"\`";
 export type IndexPair={table:string,column:string,oldIndex:string,newIndex:string};
 export type IndexState={oldExists:boolean,newExists:boolean};
-export function splitSqlStatements(sql:string):string[]{return sql.split(";").map(s=>s.trim()).filter(Boolean);}
+export function splitSqlStatements(sql:string):string[]{return sql.replace(/(^|\n)\s*--[^\n]*/g,"$1").split(";").map(s=>s.trim()).filter(Boolean);}
 export function parseMigration033(sql:string):IndexPair[]{
  const drops=new Map<string,string>(),adds:IndexPair[]=[];
  for(const s of splitSqlStatements(sql)){
@@ -27,7 +27,7 @@ export function planIndexChange(s:IndexState,oldName:string,newName:string):stri
  return s.oldExists?["DROP INDEX "+oldName,"ADD UNIQUE INDEX "+newName]:["ADD UNIQUE INDEX "+newName];
 }
 export function historicalPolicy(version:string,empty:boolean):"execute"|"baseline-verify"|"protected-skip"{
- const n=Number(version.slice(0,3));if(n>=1&&n<=32)return empty?"execute":"baseline-verify";return "execute";
+ const n=Number(version.slice(0,3));if(n===27&&!empty)return "protected-skip";if(n>=1&&n<=32)return empty?"execute":"baseline-verify";return "execute";
 }
 export function checksum(sql:string):string{return crypto.createHash("sha256").update(sql).digest("hex");}
 function files():string[]{return fs.readdirSync(dir).filter(f=>/^\d{3}_.+\.sql$/.test(f)).sort((a,b)=>a.localeCompare(b));}
