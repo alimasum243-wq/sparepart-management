@@ -22,6 +22,11 @@ test("password reset OTP is hashed, expiring, one-time and revokes sessions",()=
  assert.match(migration,/code_hash CHAR\(64\)/);
  assert.match(migration,/expires_at DATETIME NOT NULL/);
  assert.match(migration,/consumed_at DATETIME NULL/);
+ assert.match(migration,/attempts INT NOT NULL DEFAULT 0/);
+ assert.match(migration,/locked_at DATETIME NULL/);
+ assert.match(recoverySource,/attempts\)>=5/);
+ assert.match(recoverySource,/forgot-user:/);
+ assert.doesNotMatch(recoverySource,/tenant_id=1/);
 });
 
 test("access request cannot set roles or create a login directly",()=>{
