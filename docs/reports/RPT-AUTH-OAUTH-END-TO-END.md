@@ -21,6 +21,6 @@
 - OAuth provider console harus mendaftarkan callback URL yang sesuai dengan origin publik aplikasi.
 
 ## Verifikasi
-- GitHub Actions CI #1839 PASS: `npm run typecheck --prefix server`, `npm test --prefix server`, `npm run typecheck --prefix client`, `npm test --prefix client`, dan `npm run build:artifacts` (menjalankan `npm run build` pada server serta client).
+- GitHub Actions CI #1841 PASS: `npm run typecheck --prefix server`, `npm test --prefix server`, `npm run typecheck --prefix client`, `npm test --prefix client`, dan `npm run build:artifacts` (menjalankan `npm run build` pada server serta client).
 - Migrasi tidak dijalankan ke database produksi.
 - OAuth end-to-end memerlukan kredensial Google/Facebook yang valid di environment deployment; kredensial tidak disimpan di repository.
