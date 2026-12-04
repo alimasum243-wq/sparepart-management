@@ -54,7 +54,7 @@ test("GET /api/health/db is registered and reports compatible schema", async () 
   assert.equal(result.status, 200);
   assert.deepEqual(result.body, { ok: true, database: "connected", schema: "compatible" });
   assert.equal(calls.length, 2);
-  assert.deepEqual(calls[1]?.values, ["sparepart_db", "users", "auth_sessions", "audit_logs"]);
+  assert.deepEqual(calls[1]?.values, ["sparepart_db", "users", "auth_sessions", "audit_logs", "tenants", "tenant_settings"]);
 });
 
 test("GET /api/health/db reports incompatible schema when a required column is missing", async () => {
