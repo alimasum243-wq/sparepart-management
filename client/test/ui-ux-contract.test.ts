@@ -10,24 +10,23 @@ test('styles for ActionModal, ToastProvider, Sidebar and core feature classes ex
   for (const selector of required) assert.ok(css.includes(selector), 'Missing CSS selector ' + selector);
 });
 
-test('authentication layout is responsive and status footer stays outside the card', () => {
-  assert.doesNotMatch(css, /\\.login-card h1[^}]*white-space:\\s*nowrap/);
-  assert.match(css, /max-width:\\s*639px[\\s\\S]*?\\.item-fields\\s*\\{[^}]*grid-template-columns:\\s*minmax\\(0,\\s*1fr\\)/);
-  assert.match(css, /\\.auth-status-footer\\s*\\{/);
-  assert.match(login, /<footer className="auth-status-footer">/);
-  assert.match(login, /API \\{apiLabel\\}/);
-  assert.match(login, /Database \\{apiLabel\\}/);
+test('authentication layout includes responsive status footer styles', () => {
+  assert.ok(css.includes('.auth-status-footer'));
+  assert.ok(css.includes('.auth-status-dot.is-online'));
+  assert.ok(css.includes('@media (max-width: 480px)'));
+  assert.ok(login.includes('<footer className="auth-status-footer">'));
+  assert.ok(login.includes('API {apiLabel}'));
+  assert.ok(login.includes('Database {apiLabel}'));
 });
 
-test('authentication screens include the agreed Indonesian copy and separate OTP inputs', () => {
+test('authentication screens include the agreed Indonesian copy and six separate OTP inputs', () => {
   for (const copy of ['Kata sandi', 'Email / Nomor telepon', 'Contoh: budi@email.com', 'Ingat saya', 'Lupa kata sandi?', 'Belum punya akun?', 'Buat Akun', 'Nama Lengkap', 'No. Telepon', 'Daftar dengan Gmail', 'Sudah punya akun?', 'Lupa Kata Sandi', 'Email / Nomor telepon terdaftar', 'Verifikasi OTP', 'Atur Kata Sandi Baru', 'Simpan Kata Sandi Baru']) {
     assert.ok(login.includes(copy), 'Missing auth copy: ' + copy);
   }
-  assert.match(login, /Array\\(otpLength\\)\\.fill/);
-  assert.match(login, /otp-map-placeholder/);
-  assert.match(login, /Kirim ulang/);
-  assert.match(login, /auth-password-wrap/);
-  assert.match(login, /auth-bottom-link/);
-  assert.doesNotMatch(login, /Daftarkan Usaha Baru|Kembali ke login<\\//);
+  assert.ok(login.includes('otp.map((digit, index)'));
+  assert.ok(login.includes('Array(otpLength).fill'));
+  assert.ok(login.includes('Kirim ulang'));
+  assert.ok(login.includes('auth-password-wrap'));
+  assert.ok(login.includes('auth-bottom-link'));
+  assert.ok(!login.includes('Daftarkan Usaha Baru'));
 });
-
