@@ -1038,3 +1038,17 @@ CREATE TABLE `schema_migrations` (
   PRIMARY KEY (`version`) /*T![clustered_index] CLUSTERED */
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
+
+
+CREATE TABLE `user_oauth_identities` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `tenant_id` bigint NOT NULL,
+  `user_id` bigint NOT NULL,
+  `provider` varchar(16) NOT NULL,
+  `provider_user_id` varchar(191) NOT NULL,
+  `email` varchar(190) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_user_oauth_provider_identity` (`provider`,`provider_user_id`),
+  KEY `idx_user_oauth_tenant_user` (`tenant_id`,`user_id`)
+) ENGINE=InnoDB;

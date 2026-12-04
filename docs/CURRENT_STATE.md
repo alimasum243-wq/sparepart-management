@@ -96,3 +96,13 @@ Shortage claims have no operational navigation entry; bank reconciliation and in
 - Added client and server dashboard contract tests. Responsive CSS covers the requested 360px, 390px, 768px, and 1280px layout ranges; browser-based screenshot verification is pending CI/runtime availability.
 - GitHub Actions CI run `47408293207` (run #1823) PASS on head `c1ff0ede1da4db3cb47514e0c84f1c30e6f5a0ea`: server/client typecheck, all server/client tests, and server/client builds PASS.
 - Local typecheck/tests/build and production deployment are not claimed. Browser screenshot verification was not run.
+
+## Google & Facebook OAuth end-to-end (branch `feat/auth-oauth-end-to-end`)
+- Added additive TiDB-safe migration 035 for `user_oauth_identities`, including global provider identity uniqueness and tenant/user lookup index; migration runner explicitly verifies the new table, columns, and indexes after apply.
+- Added Google and Facebook Authorization Code Flow endpoints, signed HttpOnly SameSite=Lax state cookies, provider profile verification, active-user/tenant matching, OAuth identity linking, session creation, and friendly disabled-provider redirects.
+- Existing account matching is exact on normalized email. When an email matches multiple active businesses, a short-lived signed HttpOnly pending cookie allows the user to select the correct tenant code before linking.
+- New OAuth users receive a 15-minute signed HttpOnly onboarding cookie. Completing the business name provisions a new active tenant, the 16 V1 COA accounts, cash account, warehouse, OWNER account, generated unique username, and OAuth identity in one provisioning transaction, then creates an authenticated session.
+- Tenant provisioning now generates an owner username server-side when omitted; the regular login identity remains Email / Nomor telepon.
+- Auth UI adds Google/Facebook buttons and provider status handling, OAuth onboarding and ambiguity resolution, Indonesian copy, clickable legal modals, navy dashboard-style card header, corrected remember-me checkbox sizing, and error-only technical status warning.
+- No OAuth credentials are committed. Configure the four provider credentials and optionally `OAUTH_REDIRECT_BASE_URL` in the server environment. OAuth provider console callback URLs must match `/api/auth/oauth/google/callback` and `/api/auth/oauth/facebook/callback` on that origin.
+- Migration SQL is committed only; no production TiDB SQL was executed. CI verification is pending for this branch.
