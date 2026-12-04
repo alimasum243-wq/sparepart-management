@@ -58,6 +58,8 @@ export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expa
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [menuOpen, setMenuOpen])
 
+  useEffect(() => { const activeGroup = navGroups.find((group) => group.items.some((item) => item.label === active)); if (activeGroup && !expandedGroups.includes(activeGroup.label)) setExpandedGroups([...expandedGroups, activeGroup.label]); }, [active, expandedGroups, setExpandedGroups]);
+
   const toggleGroup = (label: string) => setExpandedGroups(
     expandedGroups.includes(label) ? expandedGroups.filter((item) => item !== label) : [...expandedGroups, label],
   )
