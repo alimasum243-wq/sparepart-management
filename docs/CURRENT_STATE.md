@@ -40,6 +40,6 @@ Shortage claims have no operational navigation entry; bank reconciliation and in
 5. Only with evidence, update status to GO_LIVE_VERIFIED and enable tenant production access.
 
 ## Evidence
-- GitHub Actions: pending validation of final gap-closure PR.
+- GitHub Actions CI run 47353746978 passed for source changes (server/client typecheck, server/client tests, and builds); documentation update commit requires its own CI pass.
 - Local tests/typecheck/build: not claimed.
 - Production TiDB SQL, deployment, smoke tests: not performed.
