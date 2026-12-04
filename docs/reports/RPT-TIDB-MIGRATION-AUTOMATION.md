@@ -1,0 +1,28 @@
+# RPT-TIDB-MIGRATION-AUTOMATION
+
+## Status
+**CODE_COMPLETE_PENDING_TIDB_GO_LIVE**. Runner and workflow implementation are in branch `feat/tidb-migration-runner-serverless`; PR CI validation pending. No SQL was executed from this sandbox and no production migration result is claimed.
+
+## Delivered scope
+- `server/scripts/migrate-tidb.ts`: standalone TLS-enabled runner with `--dry-run` / `--apply`, schema_migrations SHA-256 ledger, historic baseline verification, duplicate preflight and idempotent index planner for 033, information_schema verification and safe table swap/recovery for 034.
+- `server/package.json`: `migrate:tidb` script.
+- `server/migrations/034_tenant_audit_rule_settings.sql`: v2 table swap preserves tenant identity where the source has tenant_id, avoiding clustered-index DROP PRIMARY KEY.
+- `.github/workflows/tidb-migrate.yml`: main-push auto execution and workflow_dispatch modes, required-secret checks, serialized concurrency, and optional post-apply DB integration tests.
+- `server/test/migrate-tidb.test.ts`: offline contracts for historic migration protections, 033 parser/index planner, 034 no in-place PK drop, TLS and standalone env contract.
+- `database/schema_current.sql`: audit_rule_settings now references tenant-composite PK.
+- `docs/CURRENT_STATE.md`, `docs/TIDB_FINAL_RUN_CHECKLIST.md`: status and operator prerequisites updated.
+
+## Safety behavior
+- Existing application schema is verified via required core tables/columns; migrations 001–032 are not re-executed and are baseline-recorded. Recorded migration 027 is skipped.
+- A truly empty database executes historical migrations in sequence; 027 can execute only as initial bootstrap and is skipped once ledger-recorded.
+- 033 refuses to proceed when duplicate tenant/code pairs are found and only marks applied after all new indexes are verified.
+- 034 uses create/copy/atomic rename/drop table swap, no in-place primary-key removal. Runner verifies composite key via information_schema and handles rename recovery.
+- Dry-run does not create/write schema_migrations.
+- Runner requires DB env only; does not reference OWNER_SETUP_KEY or AUTH_TOKEN_SECRET.
+- Workflow requires DB_HOST, DB_USER, DB_PASSWORD, DB_NAME Secrets. Push to main paths triggers apply; dispatch offers dry-run/apply and optional DB tests.
+
+## Validation
+- Offline contract tests are authored; their CI result is pending.
+- Local typecheck/tests/build were not run here (node_modules absent).
+- No SQL was executed against TiDB from this sandbox.
+- Go-live remains pending production migration evidence, integration/UAT, and backup/restore verification.
