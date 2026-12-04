@@ -75,7 +75,7 @@ export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expa
       <div className="nav-caption">MENU UTAMA</div>
       <nav className="nav-groups">
         <button className={`nav-item nav-dashboard ${active === 'Beranda' ? 'selected' : ''}`} onClick={() => { setActive('Beranda'); setMenuOpen(false) }}>
-          <LayoutDashboard size={18} /><span>Beranda</span>{active === 'Dashboard' && <ChevronRight size={16} className="nav-arrow" />}
+          <LayoutDashboard size={18} /><span>Beranda</span>{active === 'Beranda' && <ChevronRight size={16} className="nav-arrow" />}
         </button>
         {navGroups.map((group) => {
           const open = expandedGroups.includes(group.label)
@@ -88,7 +88,7 @@ export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expa
               return <button key={item.label} className={`nav-item ${active === item.label ? 'selected' : ''}`} onClick={() => { setActive(item.label); setMenuOpen(false) }}>
                 <Icon size={17} /><span>{item.label}</span>
                 {item.label === 'Verifikasi & Setoran Sales' && pendingCounts.sales > 0 && <span className="nav-badge">{pendingCounts.sales}</span>}
-                {item.label === 'Review & Setoran Sales' && pendingCounts.payments > 0 && <span className="nav-badge payment-badge">{pendingCounts.payments}</span>}
+                {item.label === 'Verifikasi & Setoran Sales' && pendingCounts.payments > 0 && <span className="nav-badge payment-badge">{pendingCounts.payments}</span>}
                 {active === item.label && <ChevronRight size={15} className="nav-arrow" />}
               </button>
             })}</div>}
