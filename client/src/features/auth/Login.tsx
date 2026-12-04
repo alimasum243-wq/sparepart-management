@@ -222,7 +222,10 @@ export default function Login({ onLogin, error, ambiguous = false, initialMode, 
         })
         const data = await response.json()
         if (!response.ok || !data.ok) {
-          if (data.redirect) window.history.replaceState({}, '', data.redirect)
+          if (data.redirect) {
+            window.location.assign(data.redirect)
+            return
+          }
           throw new Error(data.message || 'Pendaftaran usaha belum berhasil.')
         }
         window.location.assign(data.redirect || '/dashboard')
