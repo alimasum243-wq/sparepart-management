@@ -28,8 +28,8 @@ function tenantTables(): Set<string> {
 }
 
 function sqlLiterals(source: string): string[] {
-  return [...source.matchAll(/\x60([\s\S]*?)\x60/g)]
-    .map((match) => match[1].trim())
+  return [...source.matchAll(/\x60((?:\\\x60|[^\x60])*)\x60/g)]
+    .map((match) => match[1].replace(/\\\x60/g, "\x60").trim())
     .filter((sql) => /^(SELECT|INSERT|UPDATE|DELETE|WITH)\b/i.test(sql))
     .filter((sql) => !/information_schema/i.test(sql));
 }
