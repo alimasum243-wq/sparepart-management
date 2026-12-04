@@ -28,7 +28,7 @@
 - Added/adjusted types in existing tests required for the newly enabled full test-source typecheck; switched rate-limit test import to NodeNext `.js` specifier.
 
 ## Validation
-- Initial CI run 47357523388 passed before these follow-up changes. The updated head is undergoing CI validation; final pass evidence will be recorded once confirmed.
+- Initial CI run 47357523388 passed before these follow-up changes. Updated hardening commit `3012ab4cfcb2e113549a805aa8f1b054d630262a` passed GitHub Actions CI run [47361338664](https://github.com/alimasum243-wq/sparepart-management/actions/runs/47361338664): server typecheck (including test/*.ts), server tests, client typecheck, client tests, and server/client build all PASS. This commit includes the comment-stripping parser fix after an earlier parser contract test surfaced inline comments. No production SQL executed.
 - Local typecheck/tests/build were not run here (node_modules absent); GitHub Actions typecheck/tests/build passed.
 - No SQL was executed against TiDB from this sandbox.
 - Go-live remains pending production migration evidence, integration/UAT, and backup/restore verification.
