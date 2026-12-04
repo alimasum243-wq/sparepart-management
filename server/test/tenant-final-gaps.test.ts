@@ -60,7 +60,8 @@ test("audit rule settings are tenant-scoped in migration, schema snapshot, runti
   assert.ok(auditSettingsMigration.includes("CREATE TABLE IF NOT EXISTS audit_rule_settings_v2"));
   assert.ok(auditSettingsMigration.includes("PRIMARY KEY (tenant_id, id)"));
   assert.ok(auditSettingsMigration.includes("COALESCE(tenant_id, 1)"));
-  assert.ok(auditSettingsMigration.includes("RENAME TABLE audit_rule_settings TO audit_rule_settings_legacy_034"));\n  assert.ok(!/DROP\\s+PRIMARY\\s+KEY/i.test(auditSettingsMigration));
+  assert.ok(auditSettingsMigration.includes("RENAME TABLE audit_rule_settings TO audit_rule_settings_legacy_034"));
+  assert.ok(!/DROP\\s+PRIMARY\\s+KEY/i.test(auditSettingsMigration));
   assert.ok(schemaSnapshot.includes("CREATE TABLE `audit_rule_settings` (\n  `tenant_id` bigint NOT NULL DEFAULT 1"));
   assert.ok(schemaSnapshot.includes("PRIMARY KEY (`tenant_id`,`id`)"));
   const settingsRoutes=reportsSource.slice(reportsSource.indexOf("router.get('/admin/audit/settings'"),reportsSource.indexOf("router.get('/admin/audit/channel-costs'"));
