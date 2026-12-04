@@ -48,7 +48,7 @@ function FacebookIcon() {
 export default function Login({ onLogin, error, ambiguous = false, initialMode, apiStatus, databaseStatus }: LoginProps) {
   const search = new URLSearchParams(window.location.search)
   const oauthProfilePath = search.get('oauth') === 'profile'
-  const [mode, setMode] = useState<Mode>(oauthProfilePath ? 'profile' : initialMode ?? (window.location.pathname === '/daftar-usaha' || window.location.pathname === '/register' ? 'signup' : 'login'))
+  const [mode, setMode] = useState<Mode>(oauthProfilePath ? 'profile' : initialMode ?? (window.location.pathname === '/daftar-usaha' || window.location.pathname === '/register' ? 'signup' : window.location.pathname === '/lupa-kata-sandi' ? 'forgot' : 'login'))
   const [oauthSignup, setOauthSignup] = useState(oauthProfilePath)
   const [oauthError, setOauthError] = useState(search.get('oauth_error') || '')
   const [oauthNotice, setOauthNotice] = useState('')
@@ -118,7 +118,7 @@ export default function Login({ onLogin, error, ambiguous = false, initialMode, 
     setNotice('')
     setFormError('')
     setOtp(Array(otpLength).fill(''))
-    window.history.replaceState({}, '', next === 'signup' ? '/daftar-usaha' : '/login')
+    const paths: Record<Mode, string> = { login: '/login', signup: '/daftar-usaha', forgot: '/lupa-kata-sandi', otp: '/verifikasi-otp', profile: '/lengkapi-profil', reset: '/atur-kata-sandi' };\n    window.history.replaceState({}, '', paths[next])
   }
 
   function startOAuth(provider: OAuthProvider, flow: 'login' | 'signup') {
