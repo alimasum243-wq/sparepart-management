@@ -33,7 +33,7 @@ test('login keeps email/phone identity and tenant-code fallback without a userna
 test('OAuth providers, onboarding, and tenant disambiguation are connected end-to-end', () => {
   for (const path of ['/api/auth/oauth/providers', '/api/auth/oauth/resolve', '/api/auth/oauth/complete-signup']) assert.ok(login.includes(path));
   for (const label of ['Masuk dengan Google', 'Masuk dengan Facebook', 'Daftar dengan Google', 'Daftar dengan Facebook']) assert.ok(login.includes(label));
-  assert.ok(login.includes("params.get('oauth') === 'profile'"));
+  assert.ok(login.includes("if (oauth === 'profile')"));
   assert.ok(login.includes("params.get('oauth_error')"));
   assert.ok(oauthRouter.includes('/auth/oauth/google/callback'));
   assert.ok(oauthRouter.includes('/auth/oauth/facebook/callback'));
