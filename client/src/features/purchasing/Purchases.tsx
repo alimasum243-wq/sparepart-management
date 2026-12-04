@@ -224,5 +224,29 @@ export function Purchases({token,onNavigate}:{token:string;onNavigate?:(page:str
         </div>
         <div className="submit-row"><span>Periksa kembali pemasok, jumlah, dan harga. Setelah disimpan, stok dan saldo utang diperbarui.</span><button className="primary-button" type="submit" disabled={saving || !supplierId || !cashAccountId || !options.products.length || (options.purchase_schema_missing||[]).length>0}><Save size={17}/>{saving ? 'Menyimpan...' : 'Simpan pembelian'}</button></div>
       </form>}
+    {supplierModalOpen && (
+      <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setSupplierModalOpen(false) }}>
+        <section className="action-modal" role="dialog" aria-modal="true" aria-labelledby="supplier-modal-title">
+          <header className="action-modal-header">
+            <h2 id="supplier-modal-title">Tambah Pemasok</h2>
+            <button className="modal-close-button" type="button" aria-label="Tutup" onClick={() => setSupplierModalOpen(false)}><X size={18}/></button>
+          </header>
+          <p className="action-modal-description">Masukkan nama pemasok yang akan digunakan pada pencatatan pembelian.</p>
+          <div className="action-modal-body">
+            <label className="field">Nama pemasok *
+              <input autoFocus value={supplierName} onChange={event => setSupplierName(event.target.value)} maxLength={150} placeholder="Nama pemasok" />
+            </label>
+            <label className="field">Kode pemasok
+              <input value={supplierCode} onChange={event => setSupplierCode(event.target.value)} maxLength={50} placeholder="Opsional" />
+            </label>
+            {error && <div className="modal-error" role="alert">{error}</div>}
+          </div>
+          <footer className="action-modal-actions">
+            <button className="secondary-button" type="button" onClick={() => setSupplierModalOpen(false)}>Batal</button>
+            <button className="primary-button" type="button" onClick={createSupplier} disabled={savingSupplier || !supplierName.trim()}>{savingSupplier ? 'Menyimpan...' : 'Simpan Pemasok'}</button>
+          </footer>
+        </section>
+      </div>
+    )}
   </section>
 }
