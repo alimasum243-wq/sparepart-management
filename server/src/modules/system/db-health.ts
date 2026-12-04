@@ -41,7 +41,7 @@ export function classifyDbProbeFailure(error: unknown): DbProbeFailureReason {
     : error && typeof error === "object" && "message" in error
       ? String((error as { message?: unknown }).message ?? "")
       : String(error ?? "");
-  if (/\\b(?:SSL|TLS|CERTIFICATE|CERT|HANDSHAKE)\\b|ERR_SSL|ERR_TLS/i.test(message)) {
+  if (/\b(?:SSL|TLS|CERTIFICATE|CERT|HANDSHAKE)\b|ERR_SSL|ERR_TLS/i.test(message)) {
     return "TLS_HANDSHAKE_FAILED";
   }
   return "CONNECTION_FAILED";
