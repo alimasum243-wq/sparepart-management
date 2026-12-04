@@ -81,7 +81,7 @@ export default function Login({ onLogin, error, ambiguous = false, initialMode, 
       .then(async response => {
         if (!response.ok) throw new Error('Provider status unavailable')
         const data = await response.json()
-        if (active) setProviders({ google: data.providers?.google === true, facebook: data.providers?.facebook === true })
+        if (active) setProviders({ google: data.google === true, facebook: data.facebook === true })
       })
       .catch(() => {
         if (active) setProviders({ google: false, facebook: false })
