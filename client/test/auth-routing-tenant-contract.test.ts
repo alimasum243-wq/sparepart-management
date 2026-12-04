@@ -58,8 +58,9 @@ test('auth copy, legal links, social icons and technical status are actionable',
 
 test('authentication URL guards preserve registration and valid module deep links', () => {
   assert.ok(app.includes("path==='/login'||publicRegistration||publicForgot||!routeLabels[path]"));
-  assert.ok(app.includes("locationPath==='/daftar-usaha'||locationPath==='/register'||locationPath==='/lupa-kata-sandi'"));
+  assert.ok(app.includes("locationPath==='/daftar-usaha'||locationPath==='/register'"));
   assert.ok(app.includes("initialMode={registrationPath?'signup':locationPath==='/lupa-kata-sandi'?'forgot':'login'}"));
+  assert.ok(app.includes("authPublicPath=locationPath==='/login'||registrationPath||locationPath==='/lupa-kata-sandi'"));
   assert.ok(app.includes('databaseStatus={databaseStatus}'));
   assert.ok(app.includes('setApiConnection'));
   assert.ok(app.includes('setDatabaseStatus'));
