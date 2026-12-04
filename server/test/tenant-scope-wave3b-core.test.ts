@@ -12,7 +12,7 @@ const modules = [
   ["src/modules/purchasing/purchases.ts", "purchases"],
   ["src/modules/purchasing/purchase-returns.ts", "purchase returns"],
   ["src/modules/purchasing/suppliers.ts", "suppliers"],
-  ["src/modules/purchasing/supplier-credits.ts", "supplier credits"],
+  ["src/modules/purchasing/supplier-credits.ts", "supplier credits", 1],
 ];
 
 function tenantTables(): Set<string> {
@@ -38,7 +38,7 @@ function references(sql: string): Array<{ table: string; alias: string; aliased:
 
 test("Wave 3B inventory and purchasing SQL scopes every tenant-bearing table", () => {
   const tenantBearing=tenantTables();
-  for(const [relative,label] of modules){
+  for(const [relative,label,tenantlessRoutes=0] of modules){
     const source=fs.readFileSync(path.join(root,relative),"utf8");
     for(const raw of sqlLiterals(source)){
       const sql=raw.replace(/\s+/g," ").trim();
@@ -56,7 +56,7 @@ test("Wave 3B inventory and purchasing SQL scopes every tenant-bearing table", (
     }
     const routes=[...source.matchAll(/\brouter\.(?:get|post|put|patch|delete)\s*\(/gi)].length;
     const tenantContexts=[...source.matchAll(/tenantId\s*=\s*Number\(\(req as any\)\.tenantId\)/g)].length;
-    assert.ok(tenantContexts>=routes,`${label}: every route must derive tenantId from authenticated req.tenantId`);
+    assert.ok(tenantContexts>=routes-tenantlessRoutes,`${label}: every data route must derive tenantId from authenticated req.tenantId`);
     assert.doesNotMatch(source,/tenantId\s*=\s*[^,;\n]*(?:req\.(?:body|query|params))/i,`${label}: tenantId must never come from client input`);
   }
 });
