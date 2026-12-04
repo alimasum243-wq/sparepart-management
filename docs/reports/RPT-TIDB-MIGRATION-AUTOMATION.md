@@ -32,3 +32,10 @@
 - Local typecheck/tests/build were not run here (node_modules absent); GitHub Actions typecheck/tests/build passed.
 - No SQL was executed against TiDB from this sandbox.
 - Go-live remains pending production migration evidence, integration/UAT, and backup/restore verification.
+
+
+## Legacy schema bootstrap and exhaustive 033 preflight follow-up
+- Added idempotent DDL for the five legacy core tables from the official schema snapshot. The runner applies each DDL only if the named table is absent; present tables are not modified.
+- Migration 033 preflight enumerates all 27 parsed targets and validates table and tenant_id column presence before duplicate scans or index alterations, aggregating all missing objects in the diagnostic.
+- Dry-run performs no table creation; apply provisions only the five allowlisted missing legacy tables. Other missing schema remains a hard stop.
+- Tests assert target coverage, information_schema checks, DDL equality against database/schema_current.sql and non-modification contract. GitHub Actions CI status pending. No TiDB SQL executed from sandbox.
