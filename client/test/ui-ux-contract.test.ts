@@ -31,3 +31,10 @@ test('authentication screens include the agreed Indonesian copy and six separate
   assert.ok(login.includes('auth-bottom-link'));
   assert.ok(!login.includes('Daftarkan Usaha Baru'));
 });
+
+test('operational tables have mobile card rules while report table wrappers remain available', () => {
+  assert.ok(css.includes('table.product-table.mobile-cards'));
+  assert.ok(css.includes('td::before { content: attr(data-label);'));
+  assert.ok(css.includes('@media (max-width: 640px)'));
+  assert.ok(css.includes('.table-wrap'));
+});
