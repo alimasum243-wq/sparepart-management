@@ -510,7 +510,7 @@ export function CashManagement({ token }: { token: string }) {
             />
           </label>
           <button className="primary-button" disabled={busy}>
-            {busy ? "Mencatat..." : "Catat & posting jurnal"}
+            {busy ? "Mencatat..." : "Catat permanen & buat jurnal"}
           </button>
         </form>
       </section>
