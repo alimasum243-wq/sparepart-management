@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Request, Response } from "express";
 import type { Pool } from "mysql2/promise";
-import { authSchemaRequirements, createDbHealthHandler, createDbHealthRouter } from "../src/modules/system/db-health.js";
+import { authSchemaRequirements, classifyDbProbeFailure, createDbHealthHandler, createDbHealthRouter } from "../src/modules/system/db-health.js";
 
 type ColumnRow = { tableName: string; columnName: string };
 
@@ -74,7 +74,50 @@ test("GET /api/health/db reports unavailable without leaking database errors", a
 
   assert.equal(result.status, 503);
   assert.equal(result.body.database, "unavailable");
-  assert.equal(String(result.body.message).includes("secret-host.internal"), false);
+  assert.equal(result.body.reason, "CONNECTION_FAILED");
+  assert.equal(JSON.stringify(result.body).includes("secret-host.internal"), false);
+});
+
+
+test("database probe failures receive safe classifications without leaking credentials", async () => {
+  const cases: Array<[string, string]> = [
+    ["ETIMEDOUT", "NETWORK_UNREACHABLE"],
+    ["ECONNREFUSED", "NETWORK_UNREACHABLE"],
+    ["ENETUNREACH", "NETWORK_UNREACHABLE"],
+    ["ENOTFOUND", "HOST_NOT_FOUND"],
+    ["ER_ACCESS_DENIED_ERROR", "ACCESS_DENIED"],
+    ["ER_BAD_DB_ERROR", "UNKNOWN_DATABASE"],
+    ["CERT_HAS_EXPIRED", "TLS_HANDSHAKE_FAILED"],
+    ["ER_UNKNOWN", "CONNECTION_FAILED"]
+  ];
+  const originalConsoleError = console.error;
+  console.error = () => undefined;
+  try {
+    for (const [code, reason] of cases) {
+      const raw = \`host=db-secret.example username=admin password=top-secret \${code}\`;
+      const error = Object.assign(new Error(raw), { code });
+      const result = await invokeHealth(async () => { throw error; });
+      assert.equal(result.status, 503);
+      assert.deepEqual(result.body, {
+        ok: false,
+        database: "unavailable",
+        reason,
+        message: "Koneksi database gagal. Periksa konfigurasi server."
+      });
+      const payload = JSON.stringify(result.body);
+      assert.equal(payload.includes("db-secret.example"), false);
+      assert.equal(payload.includes("admin"), false);
+      assert.equal(payload.includes("top-secret"), false);
+      assert.equal(payload.includes(raw), false);
+    }
+  } finally {
+    console.error = originalConsoleError;
+  }
+});
+
+test("TLS-related probe messages are safely classified", () => {
+  assert.equal(classifyDbProbeFailure(new Error("certificate verify failed")), "TLS_HANDSHAKE_FAILED");
+  assert.equal(classifyDbProbeFailure(new Error("TLS handshake failure")), "TLS_HANDSHAKE_FAILED");
 });
 
 test("GET /api/health/db uses the configured database name", async () => {
