@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
-import { LayoutDashboard, Package, ShoppingCart, Truck, ReceiptText, Wallet, BarChart3, X, ShieldCheck, ChevronRight, ChevronDown, ClipboardList, History, RotateCcw, Users, Boxes, Store, RefreshCcw, ChartNoAxesCombined, Settings, LogOut } from 'lucide-react'
+import { LayoutDashboard, Package, ShoppingCart, Truck, ReceiptText, Wallet, BarChart3, X, ShieldCheck, ChevronRight, ChevronDown, ClipboardList, History, RotateCcw, Users, Boxes, Store, RefreshCcw, BarChart3, Settings, LogOut } from 'lucide-react'
 
 const postV1Enabled = import.meta.env.VITE_ENABLE_POST_V1 === 'true'
+const roleLabels: Record<string, string> = { OWNER: 'Pemilik Usaha', DISTRIBUTOR: 'Sales', ADMIN: 'Administrator', MANAGER: 'Pengelola' }
 
 const navGroups = [
   { label: 'Barang & Stok', icon: Boxes, items: [
@@ -95,7 +96,7 @@ export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expa
           </section>
         })}
       </nav>
-      <div className="sidebar-bottom"><div className="sidebar-identity"><ShieldCheck size={16} /><div className="sidebar-account"><span>Masuk sebagai {{ OWNER: 'Pemilik Usaha', DISTRIBUTOR: 'Sales', ADMIN: 'Administrator', MANAGER: 'Pengelola' }[role || ''] || 'Pengguna'}</span>{businessName&&<small title={businessName}>{businessName}</small>}</div></div><button className="sidebar-logout" type="button" onClick={onLogout}><LogOut size={16}/><span>Keluar</span></button></div>
+      <div className="sidebar-bottom"><div className="sidebar-identity"><ShieldCheck size={16} /><div className="sidebar-account"><span>Masuk sebagai {roleLabels[role || ''] || 'Pengguna'}</span>{businessName&&<small title={businessName}>{businessName}</small>}</div></div><button className="sidebar-logout" type="button" onClick={onLogout}><LogOut size={16}/><span>Keluar</span></button></div>
     </aside>
     {menuOpen && <button className="scrim" onClick={() => setMenuOpen(false)} aria-label="Tutup navigasi" />}
   </>
