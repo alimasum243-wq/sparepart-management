@@ -60,7 +60,7 @@ import {
   datetimeLocalNow,
   datetimeLocalToUtcSql,
   displayUtcSqlDateTime,
-} from "../../services/formatters.js";
+, formatDocStatus} from "../../services/formatters.js";
 import type { User, Supplier, Product, Location, Item, Options } from "../../services/types.js";
 
 export function TransactionHistory({ token }: { token: string }) {
@@ -348,7 +348,7 @@ export function TransactionHistory({ token }: { token: string }) {
                 <td>{r.transaction_type}</td>
                 <td>{r.party_name || "-"}</td>
                 <td>{money(Number(r.amount))}</td>
-                <td>{r.status}</td>
+                <td>{formatDocStatus(r.status)}</td>
                 <td>
                   {r.source_type === "RETAIL_SALE" && r.status === "POSTED" ? (
                     <button
