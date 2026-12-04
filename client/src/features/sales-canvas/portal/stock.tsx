@@ -23,7 +23,7 @@ export function StockTab(props: Props) {
           <div className="section-head">
             <div>
               <h2>Rincian stok saya</h2>
-              <p>Nilai stok memakai harga distributor.</p>
+              <p>Nilai stok memakai harga Sales.</p>
             </div>
             <button className="secondary-button" onClick={load} disabled={loading}>
               <RefreshCw size={15} /> Muat ulang
@@ -45,7 +45,7 @@ export function StockTab(props: Props) {
                     <th>Nama barang</th>
                     <th>SKU</th>
                     <th>Jumlah tersedia</th>
-                    <th>Harga distributor</th>
+                    <th>Harga Sales</th>
                     <th>Nilai stok</th>
                   </tr>
                 </thead>
@@ -125,7 +125,7 @@ export function StockTab(props: Props) {
             </div>
           )}
           <div className="notice">
-            Selisih adalah sinyal rekonsiliasi, bukan otomatis utang distributor. Penjualan pending,
+            Selisih adalah sinyal rekonsiliasi, bukan otomatis utang Sales. Penjualan pending,
             retur pending, penjualan retur pelanggan, dan adjustment perlu pemeriksaan terpisah
             sebelum tindakan.
           </div>
@@ -190,7 +190,7 @@ export function StockTab(props: Props) {
                   <th>Nomor nota</th>
                   <th>Barang</th>
                   <th>Qty</th>
-                  <th>Harga distributor</th>
+                  <th>Harga Sales</th>
                   <th>Nilai</th>
                 </tr>
               </thead>
