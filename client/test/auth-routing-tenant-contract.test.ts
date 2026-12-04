@@ -64,3 +64,21 @@ test('tenant registration uses the provisioning header and complete payload cont
   assert.match(login, /\/daftar-usaha/);
   assert.match(login, /Masuk ke Usaha Baru/);
 });
+
+test('login and signup OTP forms use specified clean copy and stages',()=>{
+ assert.match(login, /Masuk ke Akun/);
+ assert.match(login, /Masukkan email atau nomor HP yang sudah terdaftar\\./);
+ assert.match(login, /Email \\/ Nomor HP/);
+ assert.match(login, /Belum punya akun\\? Sign up/);
+ assert.doesNotMatch(login, /Daftarkan Usaha Baru|Status API\\/database/);
+ assert.match(login, /Buat Akun Baru/);
+ assert.match(login, /Kami akan mengirimkan kode OTP ke email dan WhatsApp Anda untuk verifikasi\\./);
+ assert.match(login, /Contoh: 08123456789/);
+ assert.match(login, /Verifikasi Kode OTP/);
+ assert.match(login, /Verifikasi & Daftar/);
+ assert.match(login, /Salah data\\? Ubah email \\/ nomor WA/);
+ assert.match(login, /Atur Profil Usaha & Password/);
+ assert.match(login, /minLength=\\{12\\}/);
+ assert.match(app, /onSignupComplete=\\{\\(newUser\\)=>/);
+ assert.match(app, /setLocationPath\\('\\/dashboard'\\)/);
+});
