@@ -22,6 +22,8 @@ test('sidebar retains its single-scroll navigation structure', () => {
   assert.ok(sidebar.includes('activeGroup = navGroups.find'));
   assert.ok(sidebar.includes('OPERASIONAL HARIAN'));
   assert.ok(sidebar.includes('KEUANGAN &amp; PEMBUKUAN'));
+  assert.ok(css.includes('.nav-section-caption'));
+  assert.ok(css.includes('.nav-section-caption-finance'));
 });
 
 test('login keeps tenant code conditional and uses the requested credential labels', () => {
