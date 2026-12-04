@@ -40,10 +40,21 @@ async function recorded(pool:Pool,v:string):Promise<boolean>{const [r]=await poo
 async function assertChecksum(pool:Pool,v:string,sql:string):Promise<void>{const [r]=await pool.execute<RowDataPacket[]>("SELECT checksum FROM schema_migrations WHERE version=?",[v]);if(r.length&&r[0].checksum!==checksum(sql))throw Error("Checksum migration "+v+" berbeda dari ledger; jangan jalankan ulang atau ubah file migration yang sudah tercatat.");}
 async function mark(pool:Pool,v:string,hash:string,by:string,note:string):Promise<void>{await pool.execute("INSERT INTO schema_migrations(version,checksum,applied_at,applied_by,notes) VALUES(?,?,CURRENT_TIMESTAMP,?,?) ON DUPLICATE KEY UPDATE checksum=VALUES(checksum),notes=VALUES(notes)",[v,hash,by,note]);}
 async function baseline(pool:Pool):Promise<void>{for(const t of core){if(!await exists(pool,t))throw Error("Database tidak kosong tetapi tabel baseline "+t+" hilang.");for(const c of required[t])if(!await column(pool,t,c))throw Error("Baseline verification gagal: "+t+"."+c+" tidak ditemukan.");}}
+export const legacyCoreTables=["products","stock_locations","stock_movements","suppliers","supplier_payments"] as const;
+export async function preflight033(pool:Pool,pairs:IndexPair[]):Promise<void>{
+ const missing:string[]=[];
+ for(const table of [...new Set(pairs.map(p=>p.table))]){if(!await exists(pool,table)){missing.push("table "+table);continue;}if(!await column(pool,table,"tenant_id"))missing.push("column "+table+".tenant_id");}
+ if(missing.length)throw Error("033 schema preflight gagal; seluruh objek yang hilang:\\n- "+missing.join("\\n- "));
+}
+async function provisionLegacyCoreTables(pool:Pool,dry:boolean):Promise<void>{
+ const sql=fs.readFileSync(path.join(dir,"000_legacy_core_tables.sql"),"utf8");
+ for(const table of legacyCoreTables){if(await exists(pool,table)){console.log("legacy table",table,"already exists; unchanged.");continue;}if(dry){console.log("legacy table",table,"CREATE TABLE IF NOT EXISTS planned.");continue;}const statement=splitSqlStatements(sql).find(s=>s.startsWith("CREATE TABLE IF NOT EXISTS `"+table+"`"));if(!statement)throw Error("Legacy DDL missing for "+table);await pool.query(statement);if(!await exists(pool,table))throw Error("Legacy table creation verification failed: "+table);}
+}
 async function dupPreflight(pool:Pool,pairs:IndexPair[]):Promise<void>{
  for(const p of pairs){const q="SELECT tenant_id,"+qi(p.column)+" AS duplicate_value,COUNT(*) AS duplicate_count FROM "+qi(p.table)+" GROUP BY tenant_id,"+qi(p.column)+" HAVING COUNT(*)>1 LIMIT 1";const [r]=await pool.query<RowDataPacket[]>(q);if(r.length)throw Error("Duplikat 033 pada "+p.table+"."+p.column+" contoh tenant_id="+r[0].tenant_id+", value="+r[0].duplicate_value+", count="+r[0].duplicate_count);}
 }
 async function apply033(pool:Pool,sql:string,pairs:IndexPair[],dry:boolean,by:string):Promise<void>{
+ await preflight033(pool,pairs);
  await dupPreflight(pool,pairs);const operations:Array<{table:string,sql:string}>=[];
  for(const p of pairs){const old=await index(pool,p.table,p.oldIndex),next=await index(pool,p.table,p.newIndex);for(const action of planIndexChange({oldExists:old,newExists:next},p.oldIndex,p.newIndex)){operations.push({table:p.table,sql:action.startsWith("DROP INDEX ")? "ALTER TABLE "+qi(p.table)+" DROP INDEX "+qi(p.oldIndex):"ALTER TABLE "+qi(p.table)+" ADD UNIQUE INDEX "+qi(p.newIndex)+" (tenant_id,"+qi(p.column)+")"});}}
  if(dry){console.log("033 preflight PASS; operations planned:",operations.length);return;}
@@ -85,7 +96,7 @@ export async function runMigrationPlan(pool:Pool,list:string[],dry:boolean,by="g
   if(policy==="baseline-verify"){if(!dry&&hasLedger&&!await recorded(pool,v))await mark(pool,v,checksum(sql),by,"baseline-verified; historical SQL not executed");console.log(v,"baseline-verified.");continue;}
   if(hasLedger&&await recorded(pool,v)){await assertChecksum(pool,v,sql);console.log(v,"already recorded; skip.");continue;}await regular(pool,v,sql,dry,by);
  }
- const f33=list.find(f=>f.startsWith("033_"));if(f33){const sql=fs.readFileSync(path.join(dir,f33),"utf8");if(hasLedger&&await recorded(pool,"033"))await assertChecksum(pool,"033",sql);await apply033(pool,sql,parseMigration033(sql),dry,by);}
+ const f33=list.find(f=>f.startsWith("033_"));if(f33){await provisionLegacyCoreTables(pool,dry);const sql=fs.readFileSync(path.join(dir,f33),"utf8");if(hasLedger&&await recorded(pool,"033"))await assertChecksum(pool,"033",sql);await apply033(pool,sql,parseMigration033(sql),dry,by);}
  for(const f of list.filter(f=>Number(f.slice(0,3))>=34)){const v=f.slice(0,3),sql=fs.readFileSync(path.join(dir,f),"utf8");if(hasLedger&&await recorded(pool,v)){if(v==="034"){await assertChecksum(pool,v,sql);await apply034(pool,sql,dry,by);continue;}await assertChecksum(pool,v,sql);console.log(v,"recorded; skip.");continue;}if(v==="034")await apply034(pool,sql,dry,by);else await regular(pool,v,sql,dry,by);}
 }
 async function main():Promise<void>{
