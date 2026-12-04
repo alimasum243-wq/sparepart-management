@@ -7,7 +7,7 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "lint": "npm run typecheck",
     "test": "tsx --test test/*.test.ts",
     "test:integration": "tsx --test test/db-integration.test.ts",
