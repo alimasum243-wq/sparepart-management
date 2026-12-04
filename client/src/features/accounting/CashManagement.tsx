@@ -17,7 +17,7 @@ import {
   ClipboardList,
   Plus,
   Trash2,
-  RefreshCw,
+  Muat UlangCw,
   Save,
   AlertCircle,
   CheckCircle2,
@@ -263,7 +263,7 @@ export function CashManagement({ token }: { token: string }) {
             </p>
           </div>
           <button className="secondary-button" onClick={load}>
-            <RefreshCw size={15} /> Refresh
+            <Muat UlangCw size={15} /> Muat Ulang
           </button>
         </div>
         {error && <div className="form-alert error-alert">{error}</div>}
@@ -560,7 +560,7 @@ export function CashManagement({ token }: { token: string }) {
             </table>
           </div>
         )}
-  <ActionModal open={actionModal!==null} title={actionModal==="opening"?"Catat saldo awal kas/bank":"Posting transaksi kas/bank"} description={actionModal==="opening"?<>Saldo awal <strong>{accounts.find((a)=>String(a.id)===openingCashAccountId)?.account_name||"kas/bank"}</strong> sebesar {money(Number(openingAmount))} akan dijurnal ke Kas/Bank dan Ekuitas Saldo Awal.</>:<>{type==="CAPITAL"?"Setoran modal":type==="DRAW"?"Prive pemilik":"Transfer kas/bank"} sebesar <strong>{money(Number(amount))}</strong> akan langsung dibukukan.</>} busy={busy} confirmLabel={actionModal==="opening"?"Catat saldo awal":"Posting transaksi"} onClose={()=>{if(!busy)setActionModal(null)}} onConfirm={actionModal==="opening"?confirmOpeningBalance:confirmCashManagement}/>
+  <ActionModal open={actionModal!==null} title={actionModal==="opening"?"Catat saldo awal kas/bank":"Catat Permanen transaksi kas/bank"} description={actionModal==="opening"?<>Saldo awal <strong>{accounts.find((a)=>String(a.id)===openingCashAccountId)?.account_name||"kas/bank"}</strong> sebesar {money(Number(openingAmount))} akan dijurnal ke Kas/Bank dan Ekuitas Saldo Awal.</>:<>{type==="CAPITAL"?"Setoran modal":type==="DRAW"?"Prive pemilik":"Transfer kas/bank"} sebesar <strong>{money(Number(amount))}</strong> akan langsung dibukukan.</>} busy={busy} confirmLabel={actionModal==="opening"?"Catat saldo awal":"Catat Permanen transaksi"} onClose={()=>{if(!busy)setActionModal(null)}} onConfirm={actionModal==="opening"?confirmOpeningBalance:confirmCashManagement}/>
       </section>
     </div>
   );
