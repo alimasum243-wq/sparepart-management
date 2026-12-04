@@ -5,7 +5,7 @@ import { pool } from '../../db.js';
 import { hashPassword, rateLimit, rateKey } from '../sales-canvas/shared.js';
 
 const router=Router();
-const emailPattern=/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+const emailPattern=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const usernamePattern=/^[a-zA-Z0-9._-]{4,50}$/;
 const otpHash=(code:string)=>createHash('sha256').update(String(process.env.AUTH_TOKEN_SECRET||'')+':'+code).digest('hex');
 const safeEqual=(a:string,b:string)=>{const x=Buffer.from(a,'hex'),y=Buffer.from(b,'hex');return x.length===y.length&&timingSafeEqual(x,y);};
