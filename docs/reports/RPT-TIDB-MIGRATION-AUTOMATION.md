@@ -21,8 +21,14 @@
 - Runner requires DB env only; does not reference OWNER_SETUP_KEY or AUTH_TOKEN_SECRET.
 - Workflow requires DB_HOST, DB_USER, DB_PASSWORD, DB_NAME Secrets. Push to main paths triggers apply; dispatch offers dry-run/apply and optional DB tests.
 
+## Follow-up hardening in PR #91
+- `server/scripts/migrate-tidb.ts`: corrected `auth_password_reset_tokens` baseline columns to `id,user_id,code_hash,expires_at`; 027 explicitly returns `protected-skip` for non-empty databases; SQL line comments are stripped before statement splitting.
+- `server/test/migrate-tidb.test.ts`: added exact required-column/schema snapshot contract and semicolon-in-line-comment parser case.
+- `server/test/db-integration.test.ts`: corrected `assertAccountingPeriodOpen(conn, periodStart, 1)` and ID allocator to `SELECT COALESCE(MAX(id),0)+1 next_id FROM ${table} FOR UPDATE` (global primary key); expanded server TypeScript test compilation to `src`, `test`, and `scripts` using `tsconfig.test.json`.
+- Added/adjusted types in existing tests required for the newly enabled full test-source typecheck; switched rate-limit test import to NodeNext `.js` specifier.
+
 ## Validation
-- Offline contract tests: PASS under GitHub Actions run 47357523388.
+- Initial CI run 47357523388 passed before these follow-up changes. The updated head is undergoing CI validation; final pass evidence will be recorded once confirmed.
 - Local typecheck/tests/build were not run here (node_modules absent); GitHub Actions typecheck/tests/build passed.
 - No SQL was executed against TiDB from this sandbox.
 - Go-live remains pending production migration evidence, integration/UAT, and backup/restore verification.
