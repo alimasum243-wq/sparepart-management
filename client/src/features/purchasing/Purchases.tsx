@@ -143,12 +143,21 @@ export function Purchases({token,onNavigate}:{token:string;onNavigate?:(page:str
     {(options.purchase_schema_missing||[]).length>0 && <div className="form-alert error-alert"><AlertCircle size={18}/><span>Form pembelian dinonaktifkan sampai kolom database tersedia: {(options.purchase_schema_missing||[]).join(', ')}. Setelah perubahan skema TiDB dilakukan, tekan Muat ulang.</span></div>}
 
     {loading ? <div className="panel loading-panel">Memuat data pemasok dan produk...</div> :
-    options.suppliers.length === 0 || options.products.length === 0 ?
+    options.products.length === 0 ?
       <div className="panel empty-state">
         <Package size={30}/>
-        <h3>Data pemasok atau produk belum tersedia</h3>
-        <p></p>
-        <button className="primary-button" type="button" onClick={loadOptions}><RefreshCw size={16}/> Periksa lagi</button>
+        <h3>Produk belum tersedia</h3>
+        <p>Belum ada data produk. Tambahkan produk terlebih dahulu di menu Produk & Persediaan, lalu kembali ke sini untuk mencatat pembelian.</p>
+        <div className="empty-state-actions">
+          <button className="primary-button" type="button" onClick={() => onNavigate?.('Produk & Persediaan')}>Produk &amp; Persediaan</button>
+          <button className="secondary-button" type="button" onClick={loadOptions} disabled={loading}><RefreshCw size={16}/> Muat ulang</button>
+        </div>
+      </div> : options.suppliers.length === 0 ?
+      <div className="panel empty-state">
+        <Package size={30}/>
+        <h3>Pemasok belum tersedia</h3>
+        <p>Belum ada data pemasok. Tambahkan pemasok pertama Anda untuk mulai mencatat pembelian.</p>
+        <button className="primary-button" type="button" onClick={() => { setError(''); setSupplierModalOpen(true) }}><Plus size={16}/> Tambah Pemasok</button>
       </div> :
       <form onSubmit={submit}>
         <div className="panel purchase-panel">
