@@ -33,6 +33,9 @@ test('authentication URL guards preserve registration and valid module deep link
   assert.ok(app.includes("path==='/login'||publicRegistration||!routeLabels[path]"));
   assert.ok(app.includes("locationPath==='/daftar-usaha'||locationPath==='/register'"));
   assert.ok(app.includes("initialMode={registrationPath?'signup':'login'}"));
+  assert.ok(app.includes('databaseStatus={databaseStatus}'));
+  assert.ok(app.includes('setApiConnection'));
+  assert.ok(app.includes('setDatabaseStatus'));
   assert.ok(app.includes("setLocationPath(path)"));
   assert.ok(app.includes("setLocationPath('/dashboard')"));
 });
