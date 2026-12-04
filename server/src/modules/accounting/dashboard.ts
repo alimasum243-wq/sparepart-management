@@ -22,7 +22,7 @@ router.get("/api/dashboard/summary", async (req,res) => {
     `,[tenantId]);
     const [receivable]=await pool.query<RowDataPacket[]>(`
       SELECT GREATEST(COALESCE((SELECT SUM(i.line_total) FROM distributor_sales_reports r JOIN distributor_sales_report_items i ON i.report_id=r.id AND i.tenant_id=r.tenant_id WHERE r.status='APPROVED' AND r.tenant_id=?),0)-
-      COALESCE((SELECT SUM(total) FROM distributor_sales_returns WHERE status='POSTED' AND tenant_id=?),0)-
+      COALESCE((SELECT SUM(dr.total) FROM distributor_sales_returns dr WHERE dr.status='POSTED' AND dr.tenant_id=?),0)-
       COALESCE((SELECT SUM(a.allocated_amount) FROM distributor_payment_allocations a JOIN distributor_payment_submissions p ON p.id=a.payment_submission_id AND p.tenant_id=a.tenant_id WHERE p.status='VERIFIED' AND a.tenant_id=?),0),0) total`,[tenantId,tenantId,tenantId]);
     const [expenses]=await pool.query<RowDataPacket[]>(`SELECT COALESCE(SUM(amount),0) total FROM expenses WHERE expense_date>=? AND expense_date<DATE_ADD(?,INTERVAL 1 MONTH) AND tenant_id=?`,[monthStart,monthStart,tenantId]);
     const [inventory]=await pool.query<RowDataPacket[]>(`

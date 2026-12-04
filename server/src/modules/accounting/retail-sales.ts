@@ -30,12 +30,12 @@ router.get("/api/retail/options", async (req, res) => {
         COALESCE(st.stock_qty,0) AS stock_qty
        FROM products p
        LEFT JOIN (
-         SELECT product_id,
-           SUM(CASE WHEN to_location_id=? THEN quantity ELSE 0 END) -
-           SUM(CASE WHEN from_location_id=? THEN quantity ELSE 0 END) AS stock_qty
-         FROM stock_movements
-         WHERE tenant_id=? AND (to_location_id=? OR from_location_id=?)
-         GROUP BY product_id
+         SELECT sm.product_id,
+           SUM(CASE WHEN sm.to_location_id=? THEN sm.quantity ELSE 0 END) -
+           SUM(CASE WHEN sm.from_location_id=? THEN sm.quantity ELSE 0 END) AS stock_qty
+         FROM stock_movements sm
+         WHERE sm.tenant_id=? AND (sm.to_location_id=? OR sm.from_location_id=?)
+         GROUP BY sm.product_id
        ) st ON st.product_id=p.id
        WHERE p.tenant_id=? AND p.is_active=1 ORDER BY p.product_name`,
       [warehouseId,warehouseId,tenantId,warehouseId,warehouseId,tenantId]
@@ -163,7 +163,7 @@ router.post('/api/expenses', async (req,res) => {
     await conn.beginTransaction();
     await assertAccountingPeriodOpen(conn,data.expense_date,tenantId);
     const [expenseAccount] = await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE tenant_id=? AND account_code='6100' AND is_active=1 LIMIT 1`,[tenantId]);
-    const [cashAccount] = await conn.execute<RowDataPacket[]>(`SELECT ca.id,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id,COALESCE(mapped.account_code,fallback.account_code) ledger_code FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.tenant_id=ca.tenant_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.tenant_id=ca.tenant_id AND fallback.is_active=1 WHERE ca.tenant_id=? AND ca.id=COALESCE(?,(SELECT id FROM cash_accounts WHERE tenant_id=? AND account_type=? AND is_active=1 ORDER BY id LIMIT 1)) AND ca.is_active=1 FOR UPDATE`,[tenantId,data.cash_account_id||null,tenantId,data.payment_method]);
+    const [cashAccount] = await conn.execute<RowDataPacket[]>(`SELECT ca.id,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id,COALESCE(mapped.account_code,fallback.account_code) ledger_code FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.tenant_id=ca.tenant_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.tenant_id=ca.tenant_id AND fallback.is_active=1 WHERE ca.tenant_id=? AND ca.id=COALESCE(?,(SELECT c2.id FROM cash_accounts c2 WHERE c2.tenant_id=? AND c2.account_type=? AND c2.is_active=1 ORDER BY c2.id LIMIT 1)) AND ca.is_active=1 FOR UPDATE`,[tenantId,data.cash_account_id||null,tenantId,data.payment_method]);
     if (!expenseAccount.length || !cashAccount.length || !cashAccount[0].ledger_id || String(cashAccount[0].account_type).toUpperCase()!==data.payment_method || !validCashLedgerAccount(String(cashAccount[0].account_type),String(cashAccount[0].ledger_code))) throw new Error('Akun beban atau ledger kas/bank tidak tersedia atau tidak sesuai kelompok akun.');
     await assertCashBalance(conn,Number(cashAccount[0].ledger_id),data.amount,'kas/bank untuk pengeluaran',tenantId);
     const expenseCode = `BEB-${new Date().toISOString().replace(/[-:.TZ]/g,'').slice(0,14)}-${randomUUID().slice(0,6).toUpperCase()}`;
