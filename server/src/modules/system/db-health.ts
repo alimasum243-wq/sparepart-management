@@ -12,6 +12,42 @@ export const authSchemaRequirements: Record<string, string[]> = {
   audit_logs: ["user_id", "action", "entity_type", "entity_id", "description"]
 };
 
+export type DbProbeFailureReason =
+  | "NETWORK_UNREACHABLE"
+  | "HOST_NOT_FOUND"
+  | "ACCESS_DENIED"
+  | "UNKNOWN_DATABASE"
+  | "TLS_HANDSHAKE_FAILED"
+  | "CONNECTION_FAILED";
+
+const reasonByCode: Record<string, DbProbeFailureReason> = {
+  ETIMEDOUT: "NETWORK_UNREACHABLE",
+  ECONNREFUSED: "NETWORK_UNREACHABLE",
+  ENETUNREACH: "NETWORK_UNREACHABLE",
+  EHOSTUNREACH: "NETWORK_UNREACHABLE",
+  ENOTFOUND: "HOST_NOT_FOUND",
+  ER_ACCESS_DENIED_ERROR: "ACCESS_DENIED",
+  ER_BAD_DB_ERROR: "UNKNOWN_DATABASE"
+};
+
+export function classifyDbProbeFailure(error: unknown): DbProbeFailureReason {
+  const code = error && typeof error === "object" && "code" in error
+    ? String((error as { code?: unknown }).code ?? "").toUpperCase()
+    : "";
+  if (reasonByCode[code]) return reasonByCode[code];
+  if (/(?:SSL|TLS|CERT|HANDSHAKE)/i.test(code)) return "TLS_HANDSHAKE_FAILED";
+
+  const message = error instanceof Error
+    ? error.message
+    : error && typeof error === "object" && "message" in error
+      ? String((error as { message?: unknown }).message ?? "")
+      : String(error ?? "");
+  if (/\b(?:SSL|TLS|CERTIFICATE|CERT|HANDSHAKE)\b|ERR_SSL|ERR_TLS/i.test(message)) {
+    return "TLS_HANDSHAKE_FAILED";
+  }
+  return "CONNECTION_FAILED";
+}
+
 export function createDbHealthHandler(db: Pick<Pool, "query">, databaseName: string) {
   return async (_req: Request, res: Response) => {
     try {
@@ -44,10 +80,12 @@ export function createDbHealthHandler(db: Pick<Pool, "query">, databaseName: str
       return res.json({ ok: true, database: "connected", schema: "compatible" });
     } catch (error) {
       const diagnostic = error instanceof Error ? error.message : String(error);
+      const reason = classifyDbProbeFailure(error);
       console.error("[health/db] Database probe failed:", diagnostic);
       return res.status(503).json({
         ok: false,
         database: "unavailable",
+        reason,
         message: "Koneksi database gagal. Periksa konfigurasi server."
       });
     }
