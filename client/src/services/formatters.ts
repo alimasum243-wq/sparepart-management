@@ -29,7 +29,7 @@ export const displayUtcSqlDateTime=(value:any)=>{if(!value)return '—';const ra
 
 export const splitMoneyParts = (value:number|string) => {
   const formatted = money(Number(value) || 0);
-  const match = formatted.match(/^(.*?)([\\d.]+)$/u);
+  const match = formatted.match(/^(.*?)([\d.]+)$/u);
   return { prefix: (match?.[1] || 'Rp').trim(), amount: match?.[2] || '0' };
 };
 
