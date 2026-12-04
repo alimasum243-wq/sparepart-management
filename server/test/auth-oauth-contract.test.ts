@@ -1,7 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { oauthProviderStatus, signOAuthPayload, verifyOAuthPayload } from "../src/modules/auth/oauth.js";
+import { before } from "node:test";
+type OAuthHelpers = typeof import("../src/modules/auth/oauth.js");
+let oauthHelpers: OAuthHelpers;
+before(async () => {
+  const keys = ["DB_HOST", "DB_USER", "DB_PASSWORD", "DB_NAME"] as const;
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  process.env.DB_HOST ||= "127.0.0.1";
+  process.env.DB_USER ||= "oauth-contract";
+  process.env.DB_PASSWORD ||= "oauth-contract";
+  process.env.DB_NAME ||= "oauth_contract";
+  oauthHelpers = await import("../src/modules/auth/oauth.js");
+  for (const key of keys) {
+    if (previous[key] === undefined) delete process.env[key];
+    else process.env[key] = previous[key];
+  }
+});
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const oauth = read("../src/modules/auth/oauth.ts");
@@ -11,8 +26,8 @@ const index = read("../src/index.ts");
 const tenants = read("../src/modules/system/tenants.ts");
 
 test("OAuth provider availability depends on complete server credentials", () => {
-  assert.deepEqual(oauthProviderStatus({}), { google: false, facebook: false });
-  assert.deepEqual(oauthProviderStatus({ GOOGLE_CLIENT_ID: "google-id", GOOGLE_CLIENT_SECRET: "google-secret", FACEBOOK_APP_ID: "facebook-id", FACEBOOK_APP_SECRET: "facebook-secret" }), { google: true, facebook: true });
+  assert.deepEqual(oauthHelpers.oauthProviderStatus({}), { google: false, facebook: false });
+  assert.deepEqual(oauthHelpers.oauthProviderStatus({ GOOGLE_CLIENT_ID: "google-id", GOOGLE_CLIENT_SECRET: "google-secret", FACEBOOK_APP_ID: "facebook-id", FACEBOOK_APP_SECRET: "facebook-secret" }), { google: true, facebook: true });
   for (const key of ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "FACEBOOK_APP_ID", "FACEBOOK_APP_SECRET", "OAUTH_REDIRECT_BASE_URL"]) assert.ok(env.includes(key + "="), "Missing " + key);
   assert.ok(oauth.includes("/auth/oauth/providers"));
 });
@@ -20,11 +35,11 @@ test("OAuth provider availability depends on complete server credentials", () =>
 test("OAuth state signatures reject tampering and expiration", () => {
   const key = "oauth-contract-test-secret-".padEnd(64, "x");
   const now = 1_800_000_000_000;
-  const token = signOAuthPayload({ provider: "google", exp: now + 60_000 }, key);
-  assert.equal(verifyOAuthPayload(token, key, now)?.provider, "google");
-  assert.equal(verifyOAuthPayload(token, key, now + 60_001), null);
-  assert.equal(verifyOAuthPayload(token + "tampered", key, now), null);
-  assert.equal(verifyOAuthPayload(token, "short", now), null);
+  const token = oauthHelpers.signOAuthPayload({ provider: "google", exp: now + 60_000 }, key);
+  assert.equal(oauthHelpers.verifyOAuthPayload(token, key, now)?.provider, "google");
+  assert.equal(oauthHelpers.verifyOAuthPayload(token, key, now + 60_001), null);
+  assert.equal(oauthHelpers.verifyOAuthPayload(token + "tampered", key, now), null);
+  assert.equal(oauthHelpers.verifyOAuthPayload(token, "short", now), null);
 });
 
 test("OAuth authorization-code callbacks verify provider profiles and signed state", () => {
