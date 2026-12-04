@@ -17,7 +17,7 @@ import {
   ClipboardList,
   Plus,
   Trash2,
-  Muat UlangCw,
+  RefreshCw,
   Save,
   AlertCircle,
   CheckCircle2,
@@ -263,7 +263,7 @@ export function CashManagement({ token }: { token: string }) {
             </p>
           </div>
           <button className="secondary-button" onClick={load}>
-            <Muat UlangCw size={15} /> Muat Ulang
+            <RefreshCw size={15} /> Muat Ulang
           </button>
         </div>
         {error && <div className="form-alert error-alert">{error}</div>}
