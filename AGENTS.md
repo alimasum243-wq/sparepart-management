@@ -1,11 +1,11 @@
 # AGENTS.md — Sparepart Management
 
 ## Aturan awal sesi
-1. Baca **HANYA** `docs/CURRENT_STATE.md` terlebih dahulu untuk mengetahui status dan item kerja berikutnya.
+1. Gunakan `docs/CURRENT_STATE.md` sebagai referensi bila tersedia; jika hilang, buat/perbarui langsung tanpa menghentikan pekerjaan.
 2. DILARANG membaca `docs/archive/` atau mengulang analisis penuh repo kecuali Owner meminta secara eksplisit.
 3. Jangan mengulang analisis bisnis/akunting yang sudah diputuskan. Ikuti status dan urutan pada `docs/CURRENT_STATE.md`.
-4. **1 Sesi / 1 PR = eksekusi tepat 1 item [NEXT] dari `docs/CURRENT_STATE.md` + jalankan test + update `docs/CURRENT_STATE.md` + simpan tepat 1 file laporan di `docs/reports/`.**
-5. Jangan mulai item berikutnya dalam PR yang sama. Jangan menyatakan pekerjaan selesai jika perubahan, test, atau bukti belum tersedia.
+4. Ruang lingkup PR ditentukan instruksi Owner; beberapa item yang diminta eksplisit boleh diselesaikan dalam satu PR.
+5. State file hilang bukan blocker: AI wajib membuat/memperbarui `docs/CURRENT_STATE.md` dan laporan. Klaim test/release harus berdasarkan bukti aktual.
 
 ## Batas perubahan
 - Kerjakan hanya scope item [NEXT]. Jangan mengubah fitur di luar scope.
@@ -27,7 +27,8 @@
 - `tenant_id` hanya boleh berasal dari konteks tepercaya server/database setelah autentikasi; jangan percaya body, query, params, browser, atau input klien.
 - Jangan pernah rerun migration **027**.
 - Jangan mengubah migrasi historis **001–032**. Perubahan skema baru harus memakai migrasi baru yang terpisah dan ditinjau.
-- Jangan menjalankan migrasi terhadap database aktif tanpa persetujuan eksplisit Owner, backup terverifikasi, dan rencana pemulihan.
+- Perubahan kode, test, migrasi `.sql`, dan `docs/` di GitHub tidak memerlukan konfirmasi Owner; langsung push branch/PR.
+- Konfirmasi Owner hanya diperlukan saat eksekusi SQL ke database produksi TiDB; backup dan rencana pemulihan tetap diwajibkan.
 - Semua query baru/refactor wajib membatasi SELECT, JOIN, INSERT, UPDATE, dan DELETE dengan `tenant_id`.
 - Jangan menganggap tenant selain tenant 1 siap digunakan sebelum seluruh isolasi dan provisioning selesai serta tervalidasi.
 

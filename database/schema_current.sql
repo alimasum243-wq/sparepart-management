@@ -6,8 +6,7 @@
 -- idx_<table>_tenant_id. tenant_settings retains uq_tenant_settings_tenant.
 -- users has uq_users_tenant_username; the reported duplicate distributor_id
 -- unique indexes remain documented for later cleanup.
--- Existing global business UNIQUE keys are preserved pending Wave 3, after
--- backend query isolation is complete. This is a reference snapshot, NOT a
+-- Business-code UNIQUE keys are tenant-scoped composite keys after migration 033. This is a reference snapshot, NOT a
 -- migration or a complete mysqldump.
 --
 CREATE TABLE `accounting_period_guard` (
@@ -27,7 +26,7 @@ CREATE TABLE `accounting_periods` (
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_accounting_period_status_end` (`status`, `period_end`),
-  UNIQUE KEY `uq_accounting_period_start` (`period_start`),
+  UNIQUE KEY `uq_accounting_periods_period_start` (`tenant_id`, `period_start`),
   KEY `idx_accounting_periods_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
 
@@ -40,7 +39,7 @@ CREATE TABLE `accounts` (
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_accounts_code` (`account_code`),
+  UNIQUE KEY `uq_accounts_account_code` (`tenant_id`, `account_code`),
   KEY `idx_accounts_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
 
@@ -98,7 +97,7 @@ CREATE TABLE `bank_statement_imports` (
   PRIMARY KEY (`id`),
   KEY `idx_bank_statement_import_account_period` (`cash_account_id`, `statement_period_start`, `statement_period_end`),
   UNIQUE KEY `uq_bank_statement_file_fingerprint` (`file_fingerprint`),
-  UNIQUE KEY `uq_bank_statement_import_code` (`import_code`),
+  UNIQUE KEY `uq_bank_statement_imports_import_code` (`tenant_id`, `import_code`),
   KEY `idx_bank_statement_imports_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
 
@@ -143,7 +142,7 @@ CREATE TABLE `cash_accounts` (
   `source_type` varchar(20) NOT NULL DEFAULT 'GENERAL',
   PRIMARY KEY (`id`),
   KEY `idx_cash_accounts_ledger_account` (`ledger_account_id`),
-  UNIQUE KEY `uq_cash_account_code` (`account_code`),
+  UNIQUE KEY `uq_cash_accounts_account_code` (`tenant_id`, `account_code`),
   KEY `idx_cash_accounts_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
 
@@ -168,7 +167,7 @@ CREATE TABLE `cash_reconciliation_sessions` (
   PRIMARY KEY (`id`),
   KEY `idx_cash_reconciliation_account_status` (`cash_account_id`, `status`, `opened_at`),
   KEY `idx_cash_reconciliation_date` (`opened_at`, `status`),
-  UNIQUE KEY `uq_cash_reconciliation_code` (`session_code`),
+  UNIQUE KEY `uq_cash_reconciliation_sessions_session_code` (`tenant_id`, `session_code`),
   KEY `idx_cash_reconciliation_sessions_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
 
@@ -191,7 +190,7 @@ CREATE TABLE `cash_transactions` (
   KEY `idx_cash_transaction_date_type` (`transaction_date`, `transaction_type`),
   KEY `idx_cash_transaction_from` (`from_cash_account_id`),
   KEY `idx_cash_transaction_to` (`to_cash_account_id`),
-  UNIQUE KEY `uq_cash_transaction_code` (`transaction_code`),
+  UNIQUE KEY `uq_cash_transactions_transaction_code` (`tenant_id`, `transaction_code`),
   KEY `idx_cash_transactions_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
 
@@ -225,7 +224,7 @@ CREATE TABLE `consignment_deliveries` (
   PRIMARY KEY (`id`),
   KEY `idx_consignment_distributor_date` (`distributor_id`, `delivery_date`),
   KEY `idx_consignment_status` (`status`),
-  UNIQUE KEY `uq_consignment_delivery_code` (`delivery_code`),
+  UNIQUE KEY `uq_consignment_deliveries_delivery_code` (`tenant_id`, `delivery_code`),
   KEY `idx_consignment_deliveries_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
 
@@ -292,7 +291,7 @@ CREATE TABLE `distributor_consignment_return_requests` (
   PRIMARY KEY (`id`),
   KEY `idx_consignment_return_distributor_status` (`distributor_id`, `status`, `request_date`),
   KEY `idx_consignment_return_status_date` (`status`, `request_date`),
-  UNIQUE KEY `uq_consignment_return_request_code` (`request_code`),
+  UNIQUE KEY `uq_distributor_consignment_return_requests_request_code` (`tenant_id`, `request_code`),
   KEY `idx_distributor_consignment_return_requests_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
 
@@ -329,7 +328,7 @@ CREATE TABLE `distributor_payment_submissions` (
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_distributor_payment_status` (`distributor_id`, `status`, `payment_date`),
-  UNIQUE KEY `uq_distributor_payment_code` (`submission_code`),
+  UNIQUE KEY `uq_distributor_payment_submissions_submission_code` (`tenant_id`, `submission_code`),
   KEY `idx_distributor_payment_submissions_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
 
@@ -387,7 +386,7 @@ CREATE TABLE `distributor_sales_reports` (
   `due_date` date NULL,
   PRIMARY KEY (`id`),
   KEY `idx_distributor_report_status` (`distributor_id`, `status`, `report_date`),
-  UNIQUE KEY `uq_distributor_report_code` (`report_code`),
+  UNIQUE KEY `uq_distributor_sales_reports_report_code` (`tenant_id`, `report_code`),
   KEY `idx_distributor_sales_reports_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
 
@@ -427,7 +426,7 @@ CREATE TABLE `distributor_sales_returns` (
   PRIMARY KEY (`id`),
   KEY `idx_distributor_sales_return_date` (`return_date`),
   KEY `idx_distributor_sales_return_report` (`sales_report_id`),
-  UNIQUE KEY `uq_distributor_sales_return_code` (`return_code`),
+  UNIQUE KEY `uq_distributor_sales_returns_return_code` (`tenant_id`, `return_code`),
   KEY `idx_distributor_sales_returns_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
 
@@ -484,7 +483,7 @@ CREATE TABLE `distributors` (
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `distributor_code` (`distributor_code`),
+  UNIQUE KEY `uq_distributors_distributor_code` (`tenant_id`, `distributor_code`),
   KEY `idx_distributors_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
 
@@ -504,7 +503,7 @@ CREATE TABLE `expenses` (
   `cancelled_by_user_id` bigint NULL,
   `cancellation_reason` text NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `expense_code` (`expense_code`),
+  UNIQUE KEY `uq_expenses_expense_code` (`tenant_id`, `expense_code`),
   KEY `idx_expenses_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
 
@@ -539,7 +538,7 @@ CREATE TABLE `journal_entries` (
   PRIMARY KEY (`id`),
   KEY `idx_journal_date` (`journal_date`),
   KEY `idx_journal_source` (`source_type`, `source_id`),
-  UNIQUE KEY `uq_journal_code` (`journal_code`),
+  UNIQUE KEY `uq_journal_entries_journal_code` (`tenant_id`, `journal_code`),
   KEY `idx_journal_entries_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
 
@@ -573,7 +572,7 @@ CREATE TABLE `opening_balance_batches` (
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_opening_balance_batches_date` (`balance_date`),
-  UNIQUE KEY `uq_opening_balance_batch_code` (`batch_code`),
+  UNIQUE KEY `uq_opening_balance_batches_batch_code` (`tenant_id`, `batch_code`),
   UNIQUE KEY `uq_opening_balance_cash_account` (`cash_account_id`),
   UNIQUE KEY `uq_opening_balance_journal` (`journal_entry_id`),
   UNIQUE KEY `uq_opening_balance_ledger_account` (`ledger_account_id`),
@@ -641,7 +640,7 @@ CREATE TABLE `products` (
   `sales_moq` decimal(18,3) NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   KEY `fk_products_supplier` (`supplier_id`),
-  UNIQUE KEY `sku` (`sku`),
+  UNIQUE KEY `uq_products_sku` (`tenant_id`, `sku`),
   CONSTRAINT `fk_products_supplier` FOREIGN KEY (`supplier_id`) REFERENCES `suppliers` (`id`),
   KEY `idx_products_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
@@ -695,7 +694,7 @@ CREATE TABLE `purchase_returns` (
   PRIMARY KEY (`id`),
   KEY `idx_purchase_return_date` (`return_date`),
   KEY `idx_purchase_return_purchase` (`purchase_id`),
-  UNIQUE KEY `uq_purchase_return_code` (`return_code`),
+  UNIQUE KEY `uq_purchase_returns_return_code` (`tenant_id`, `return_code`),
   KEY `idx_purchase_returns_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
 
@@ -722,7 +721,7 @@ CREATE TABLE `purchases` (
   `cash_account_id` bigint NULL,
   PRIMARY KEY (`id`),
   KEY `idx_purchase_supplier` (`supplier_id`),
-  UNIQUE KEY `purchase_code` (`purchase_code`),
+  UNIQUE KEY `uq_purchases_purchase_code` (`tenant_id`, `purchase_code`),
   CONSTRAINT `fk_purchase_supplier` FOREIGN KEY (`supplier_id`) REFERENCES `suppliers` (`id`),
   KEY `idx_purchases_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
@@ -792,7 +791,7 @@ CREATE TABLE `retail_sale_returns` (
   PRIMARY KEY (`id`),
   KEY `idx_retail_sale_return_date` (`return_date`),
   KEY `idx_retail_sale_return_sale` (`retail_sale_id`),
-  UNIQUE KEY `uq_retail_sale_return_code` (`return_code`),
+  UNIQUE KEY `uq_retail_sale_returns_return_code` (`tenant_id`, `return_code`),
   KEY `idx_retail_sale_returns_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
 
@@ -811,7 +810,7 @@ CREATE TABLE `retail_sales` (
   PRIMARY KEY (`id`),
   KEY `idx_retail_sale_date` (`sale_date`),
   KEY `idx_retail_sale_status` (`status`),
-  UNIQUE KEY `uq_retail_sale_code` (`sale_code`),
+  UNIQUE KEY `uq_retail_sales_sale_code` (`tenant_id`, `sale_code`),
   KEY `idx_retail_sales_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
 
@@ -826,7 +825,7 @@ CREATE TABLE `stock_locations` (
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `fk_location_distributor` (`distributor_id`),
-  UNIQUE KEY `location_code` (`location_code`),
+  UNIQUE KEY `uq_stock_locations_location_code` (`tenant_id`, `location_code`),
   CONSTRAINT `fk_location_distributor` FOREIGN KEY (`distributor_id`) REFERENCES `distributors` (`id`),
   KEY `idx_stock_locations_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
@@ -851,7 +850,7 @@ CREATE TABLE `stock_movements` (
   KEY `fk_movement_from` (`from_location_id`),
   KEY `fk_movement_product` (`product_id`),
   KEY `fk_movement_to` (`to_location_id`),
-  UNIQUE KEY `movement_code` (`movement_code`),
+  UNIQUE KEY `uq_stock_movements_movement_code` (`tenant_id`, `movement_code`),
   CONSTRAINT `fk_movement_from` FOREIGN KEY (`from_location_id`) REFERENCES `stock_locations` (`id`),
   CONSTRAINT `fk_movement_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`),
   CONSTRAINT `fk_movement_to` FOREIGN KEY (`to_location_id`) REFERENCES `stock_locations` (`id`),
@@ -870,7 +869,7 @@ CREATE TABLE `supplier_credit_notes` (
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_supplier_credit_supplier_status` (`supplier_id`, `status`),
-  UNIQUE KEY `uq_supplier_credit_code` (`credit_code`),
+  UNIQUE KEY `uq_supplier_credit_notes_credit_code` (`tenant_id`, `credit_code`),
   UNIQUE KEY `uq_supplier_credit_return` (`purchase_return_id`),
   KEY `idx_supplier_credit_notes_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
@@ -894,7 +893,7 @@ CREATE TABLE `supplier_credit_settlements` (
   KEY `idx_supplier_credit_settlement_date` (`settlement_date`),
   KEY `idx_supplier_credit_settlement_note` (`credit_note_id`),
   KEY `idx_supplier_credit_settlement_purchase` (`purchase_id`),
-  UNIQUE KEY `uq_supplier_credit_settlement_code` (`settlement_code`),
+  UNIQUE KEY `uq_supplier_credit_settlements_settlement_code` (`tenant_id`, `settlement_code`),
   UNIQUE KEY `uq_supplier_credit_settlement_journal` (`journal_entry_id`),
   KEY `idx_supplier_credit_settlements_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
@@ -933,7 +932,7 @@ CREATE TABLE `supplier_payments` (
   PRIMARY KEY (`id`),
   KEY `fk_supplier_payment_supplier` (`supplier_id`),
   KEY `idx_supplier_payments_cash_account_id` (`cash_account_id`),
-  UNIQUE KEY `payment_code` (`payment_code`),
+  UNIQUE KEY `uq_supplier_payments_payment_code` (`tenant_id`, `payment_code`),
   CONSTRAINT `fk_supplier_payment_supplier` FOREIGN KEY (`supplier_id`) REFERENCES `suppliers` (`id`),
   KEY `idx_supplier_payments_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
@@ -946,7 +945,7 @@ CREATE TABLE `suppliers` (
   `phone` varchar(30) NULL,
   `address` text NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `supplier_code` (`supplier_code`),
+  UNIQUE KEY `uq_suppliers_supplier_code` (`tenant_id`, `supplier_code`),
   KEY `idx_suppliers_tenant_id` (`tenant_id`)
 ) ENGINE=InnoDB;
 
@@ -985,7 +984,7 @@ CREATE TABLE `inventory_adjustments` (
   `posted_at` timestamp NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_inventory_adjustment_code` (`adjustment_code`),
+  UNIQUE KEY `uq_inventory_adjustments_adjustment_code` (`tenant_id`, `adjustment_code`),
   KEY `idx_inventory_adjustment_date_status` (`adjustment_date`,`status`),
   KEY `idx_inventory_adjustment_location` (`location_id`),
   KEY `idx_inventory_adjustments_tenant_id` (`tenant_id`)

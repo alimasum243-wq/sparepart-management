@@ -12,6 +12,8 @@ import { DistributorPortal } from './features/sales-canvas/portal.js'
 import { ChannelAudit, ReviewCenter } from './features/sales-canvas/reports.js'
 import { BalanceSheet, Accounting, Dashboard, RetailSales, Expenses, TransactionHistory, ProfitLoss, ReceivablesAging, CashReconciliation, CashManagement, BankReconciliation, InvestorContribution } from './features/accounting/index.js'
 
+const postV1Enabled = import.meta.env.VITE_ENABLE_POST_V1 === 'true'
+
 export default function App() {
   const [token,setToken]=useState('cookie')
   const [user,setUser]=useState<User|null>(null)
@@ -59,8 +61,8 @@ export default function App() {
        active==='Aging Piutang'?<ReceivablesAging token={token}/>:
        active==='Piutang Retur Pemasok'?<SupplierCredits token={token}/>:
        active==='Klaim Kekurangan'?<section className="panel purchase-panel"><div className="section-head"><div><h2>Klaim Kekurangan Dinonaktifkan</h2><p>Fitur klaim kekurangan belum dibuka untuk operasional karena perlakuan stok, piutang, kas, dan jurnal akuntansinya belum ditetapkan. Pengajuan, persetujuan, dan settlement tidak tersedia.</p></div></div></section>:
-       active==='Rekonsiliasi Bank'?<BankReconciliation token={token}/>:
-       active==='Kontribusi Investor'?<InvestorContribution token={token}/>:
+       active==='Rekonsiliasi Bank'&&!postV1Enabled?<section className="panel coming"><h2>Fitur Post-V1 disembunyikan</h2></section>:active==='Rekonsiliasi Bank'?<BankReconciliation token={token}/>:
+       active==='Kontribusi Investor'&&!postV1Enabled?<section className="panel coming"><h2>Fitur Post-V1 disembunyikan</h2></section>:active==='Kontribusi Investor'?<InvestorContribution token={token}/>:
        <section className="panel coming"><div className="panel-icon"><Package size={24}/></div><h2>{active}</h2><p>Modul ini masih dalam tahap implementasi. Data transaksi tidak diubah dari halaman ini.</p><span className="tag">Dalam pembangunan</span></section>}
       <footer>Sparepart Management System <span>•</span> MVP 0.3.0</footer></main></div>
 }
