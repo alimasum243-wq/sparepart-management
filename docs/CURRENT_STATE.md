@@ -85,4 +85,5 @@ Shortage claims have no operational navigation entry; bank reconciliation and in
 - Public `/daftar-usaha` and `/register` routes now open the new signup screen instead of the legacy administrator provisioning form.
 - This PR is intentionally UI-only. Signup/recovery OTP sending, OTP verification, account activation, and password reset submission remain unconnected until the email provider is configured. No email sender, secret, database, or production environment configuration was changed.
 - Added client contract tests for the new authentication copy, routes, responsive styles, and deferred OTP integration.
-- CI evidence: pending GitHub Actions. No local typecheck, tests, build, or deployment is claimed.
+- GitHub Actions CI run `47400746390` (run #1814) PASS on head `930d3660f6e14d42e5909966c9c9aefcab0d1af6`: server/client typecheck, server/client tests, and server/client artifact builds all PASS.
+- Local typecheck/tests/build and production deployment are not claimed.
