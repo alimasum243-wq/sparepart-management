@@ -439,7 +439,7 @@ async function generateTenantCode(): Promise<string> {
 
 router.get("/auth/oauth/providers", (_req, res) => {
   res.setHeader("Cache-Control", "no-store");
-  return res.json({ ok: true, providers: oauthProviderStatus() });
+  return res.json(oauthProviderStatus());
 });
 
 router.get("/auth/oauth/google", (req, res) => { void startOAuth(req, res, "google"); });
