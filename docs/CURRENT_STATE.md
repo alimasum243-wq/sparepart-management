@@ -106,3 +106,11 @@ Shortage claims have no operational navigation entry; bank reconciliation and in
 - Auth UI adds Google/Facebook buttons and provider status handling, OAuth onboarding and ambiguity resolution, Indonesian copy, clickable legal modals, navy dashboard-style card header, corrected remember-me checkbox sizing, and error-only technical status warning.
 - No OAuth credentials are committed. Configure the four provider credentials and optionally `OAUTH_REDIRECT_BASE_URL` in the server environment. OAuth provider console callback URLs must match `/api/auth/oauth/google/callback` and `/api/auth/oauth/facebook/callback` on that origin.
 - Migration SQL is committed only; no production TiDB SQL was executed. GitHub Actions CI #1841 PASS: server/client typecheck, server/client tests, and both builds via `npm run build:artifacts`.
+
+## Beginner-friendly store UX refresh (branch `feat/beginner-friendly-store-ux`)
+- Frontend-only Indonesian terminology helpers now map document statuses and stock-adjustment types without changing backend enum values or API contracts.
+- Sidebar navigation adds separate daily-operations and finance/bookkeeping captions while preserving the original `navGroups`, single `.nav-groups` scroll container, and `activeGroup` expansion lookup.
+- Dashboard adds a dismissible, localStorage-persisted three-step quick-start checklist only when all requested opening-business metrics are zero.
+- Inventory, retail-sales, transaction-history, and sales-canvas operational product tables gain mobile card presentation and per-cell labels at <=640px; dense report wrappers retain `.table-wrap`.
+- Added regression tests for Indonesian status/type labels, quick-start visibility contract, sidebar captions, and mobile table styling.
+- No backend logic, backend enums, API endpoints, or server files are changed. Browser viewport screenshot checks and client/server CI are pending; no local npm test/build is claimed.
