@@ -184,7 +184,7 @@ export function DistributorPortal({
         escapeHtml(note.delivery_code) +
         "<br/>Tanggal: " +
         escapeHtml(String(note.delivery_date).slice(0, 10)) +
-        "<br/>Distributor: " +
+        "<br/>Sales: " +
         escapeHtml(user.full_name || user.username) +
         "<br/>Cetak ke-" +
         log.print_count +
@@ -196,7 +196,7 @@ export function DistributorPortal({
         money(note.total) +
         '</p><p class="note">Barang merupakan titipan dan bukan penjualan. Piutang timbul setelah penjualan dilaporkan dan disetujui pemilik.</p>' +
         (note.notes ? "<p>Catatan: " + escapeHtml(note.notes) + "</p>" : "") +
-        '<p style="margin-top:40px">Distributor: ____________________ &nbsp;&nbsp; Pemilik: ____________________</p>';
+        '<p style="margin-top:40px" >Sales: ____________________ &nbsp;&nbsp; Pemilik: ____________________</p>';
       printHtml("Nota Titipan " + note.delivery_code, html);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal mencetak nota titipan");
@@ -256,7 +256,7 @@ export function DistributorPortal({
         escapeHtml(note.report_code) +
         "<br/>Tanggal laporan: " +
         escapeHtml(String(note.report_date).slice(0, 10)) +
-        "<br/>Distributor: " +
+        "<br/>Sales: " +
         escapeHtml(user.full_name || user.username) +
         "<br/>Status verifikasi: " +
         escapeHtml(note.status) +
@@ -270,7 +270,7 @@ export function DistributorPortal({
         money(note.total) +
         '</p><p class="note">Laporan penjualan yang dikirim menunggu verifikasi pemilik. Hanya laporan disetujui yang menjadi penjualan/piutang final.</p>' +
         (note.notes ? "<p>Catatan: " + escapeHtml(note.notes) + "</p>" : "") +
-        '<p style="margin-top:40px">Distributor: ____________________ &nbsp;&nbsp; Pemilik: ____________________</p>';
+        '<p style="margin-top:40px" >Sales: ____________________ &nbsp;&nbsp; Pemilik: ____________________</p>';
       printHtml("Nota Laporan Penjualan " + note.report_code, html);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal mencetak nota laporan penjualan");
