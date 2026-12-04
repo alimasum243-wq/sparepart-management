@@ -13,18 +13,19 @@ test('styles for ActionModal, ToastProvider, Sidebar and core feature classes ex
   for (const selector of required) assert.ok(css.includes(selector), 'Missing CSS selector ' + selector);
 });
 
-test('authentication layout includes responsive status footer styles', () => {
+test('authentication layout includes responsive technical connection warning styles', () => {
   assert.ok(css.includes('.auth-status-footer'));
   assert.ok(css.includes('.auth-status-dot.is-online'));
   assert.ok(css.includes('@media (max-width: 480px)'));
-  assert.ok(login.includes('<footer className="auth-status-footer">'));
-  assert.ok(login.indexOf('</form>') < login.indexOf('<footer className="auth-status-footer">'));
-  assert.ok(login.includes('API {apiLabel}'));
-  assert.ok(login.includes('Database {databaseLabel}'));
+  assert.ok(css.includes('.auth-status-warning'));
+  assert.ok(css.includes('.auth-status-dot.is-error'));
+  assert.ok(login.includes('showTechnicalWarning'));
+  assert.ok(login.includes('Koneksi API bermasalah'));
+  assert.ok(login.includes('Koneksi database bermasalah'));
 });
 
 test('authentication screens include the agreed Indonesian copy and six separate OTP inputs', () => {
-  for (const copy of ['Kata sandi', 'Email / Nomor telepon', 'Contoh: budi@email.com', 'Ingat saya', 'Lupa kata sandi?', 'Belum punya akun?', 'Buat Akun', 'Nama Lengkap', 'No. Telepon', 'Daftar dengan Gmail', 'Sudah punya akun?', 'Lupa Kata Sandi', 'Email / Nomor telepon terdaftar', 'Verifikasi OTP', 'Atur Kata Sandi Baru', 'Simpan Kata Sandi Baru']) {
+  for (const copy of ['Kata sandi', 'Email / Nomor telepon', 'Contoh: budi@email.com', 'Ingat saya', 'Lupa kata sandi?', 'Belum punya akun?', 'Buat Akun', 'Nama Lengkap', 'No. Telepon', 'Daftar dengan Google', 'Daftar dengan Facebook', 'Masuk dengan Google', 'Masuk dengan Facebook', 'Sudah punya akun?', 'Lupa Kata Sandi', 'Email / Nomor telepon terdaftar', 'Verifikasi OTP', 'Atur Kata Sandi Baru', 'Simpan Kata Sandi Baru']) {
     assert.ok(login.includes(copy), 'Missing auth copy: ' + copy);
   }
   assert.ok(login.includes('otp.map((digit, index)'));

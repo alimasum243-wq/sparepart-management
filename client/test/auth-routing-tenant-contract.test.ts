@@ -27,7 +27,9 @@ test('sidebar retains its single-scroll navigation structure', () => {
 });
 
 test('login keeps tenant code conditional and uses the requested credential labels', () => {
-  assert.ok(login.includes('ambiguous &&'));
+  assert.ok(login.includes("const showTenantChoice = (ambiguous || oauthError === 'ambiguous') && mode === 'login'"));
+  assert.ok(login.includes('{showTenantChoice && ('));
+  assert.ok(login.includes("oauthError === 'ambiguous' && ("));
   assert.ok(login.includes('Email / Nomor telepon'));
   assert.ok(login.includes('Kata sandi'));
   assert.ok(authRouter.includes('ambiguous:rows.length>1'));
