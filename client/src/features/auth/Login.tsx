@@ -10,11 +10,12 @@ type LoginProps = {
   ambiguous?: boolean
   initialMode?: Mode
   apiStatus: string
+  databaseStatus: string
 }
 
 const otpLength = 6
 
-export default function Login({ onLogin, error, ambiguous = false, initialMode, apiStatus }: LoginProps) {
+export default function Login({ onLogin, error, ambiguous = false, initialMode, apiStatus, databaseStatus }: LoginProps) {
   const [mode, setMode] = useState<Mode>(initialMode ?? (window.location.pathname === '/daftar-usaha' || window.location.pathname === '/register' ? 'signup' : 'login'))
   const [otpPurpose, setOtpPurpose] = useState<OtpPurpose>('signup')
   const [identifier, setIdentifier] = useState('')
@@ -130,7 +131,8 @@ export default function Login({ onLogin, error, ambiguous = false, initialMode, 
 
   const destination = otpPurpose === 'signup' ? (email || phone) : identifier
   const apiLabel = apiStatus === 'ok' ? 'Terhubung' : apiStatus === 'error' ? 'Bermasalah' : 'Memeriksa'
-  const apiClass = apiStatus === 'error' ? 'is-error' : apiStatus === 'ok' ? 'is-online' : 'is-checking'
+  const databaseLabel = databaseStatus === 'ok' ? 'Terhubung' : databaseStatus === 'error' ? 'Bermasalah' : 'Memeriksa'
+  const apiClass = apiStatus === 'error' || databaseStatus === 'error' ? 'is-error' : apiStatus === 'ok' && databaseStatus === 'ok' ? 'is-online' : 'is-checking'
 
   return (
     <main className="login-screen">
@@ -370,7 +372,7 @@ export default function Login({ onLogin, error, ambiguous = false, initialMode, 
         <span className={`auth-status-dot ${apiClass}`} />
         <span>API {apiLabel}</span>
         <span className="auth-status-separator">•</span>
-        <span>Database {apiLabel}</span>
+        <span>Database {databaseLabel}</span>
       </footer>
     </main>
   )
