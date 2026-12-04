@@ -3029,3 +3029,5 @@ html,body,#root { width:100%; max-width:100%; overflow-x:clip; }
   table.product-table.mobile-cards .product-actions button, table.product-table.mobile-cards .review-actions button { flex: 1 1 100%; justify-content: center; min-height: 38px; }
   table.product-table.mobile-cards td button { max-width: 100%; white-space: normal; }
 }
+
+.form-helper-note { margin: 2px 0 10px; color: #728399; font-size: 10px; line-height: 1.55; }
