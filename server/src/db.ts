@@ -19,6 +19,17 @@ if (isProduction && process.env.OWNER_SETUP_ENABLED !== "false" && (!process.env
   throw new Error("OWNER_SETUP_KEY production wajib minimal 32 karakter.");
 }
 
+const ssl = sslEnabled
+  ? {
+      minVersion: "TLSv1.2" as const,
+      servername: process.env.DB_HOST,
+      rejectUnauthorized: true,
+      ...(process.env.DB_SSL_CA
+        ? { ca: process.env.DB_SSL_CA.replace(/\\n/g, "\\n") }
+        : {})
+    }
+  : undefined;
+
 export const pool = mysql.createPool({
   host: process.env.DB_HOST,
   port: Number(process.env.DB_PORT || 4000),
@@ -28,7 +39,8 @@ export const pool = mysql.createPool({
   waitForConnections: true,
   connectionLimit: 5,
   queueLimit: 0,
+  connectTimeout: 10000,
   enableKeepAlive: true,
-  ssl: sslEnabled ? (process.env.DB_SSL_CA ? { ca: process.env.DB_SSL_CA } : {}) : undefined,
+  ssl,
   decimalNumbers: false
 });
