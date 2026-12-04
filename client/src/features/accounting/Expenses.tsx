@@ -178,6 +178,7 @@ export function Expenses({ token }: { token: string }) {
           Keterangan
           <input value={description} onChange={(e) => setDescription(e.target.value)} />
         </label>
+        <p className="form-helper-note">Periksa tanggal, kategori, dan nominal. Setelah disimpan, saldo kas langsung diperbarui.</p>
         <button className="primary-button" disabled={busy || !cashId}>
           {busy ? "Menyimpan..." : "Simpan pengeluaran"}
         </button>

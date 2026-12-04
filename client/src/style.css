@@ -3217,3 +3217,43 @@ html,body,#root { width:100%; max-width:100%; overflow-x:clip; }
   .auth-card-body { padding: 20px 18px; }
   .login-card .auth-card-header h1 { font-size: 22px; }
 }
+
+/* Beginner-friendly navigation sections and first-run guidance. */
+.nav-group-slot { display: contents; }
+.nav-section-caption { margin: 12px 8px 7px; padding: 0 7px 7px; border-bottom: 1px solid rgba(126,147,170,.18); color: #91a0b2; font-size: 9px; font-weight: 800; letter-spacing: 1.15px; }
+.nav-section-caption-finance { margin-top: 19px; padding-top: 13px; border-top: 1px solid rgba(126,147,170,.18); }
+.dashboard-quick-start { display: grid; gap: 13px; padding: 16px; border: 1px solid #dce8f3; border-radius: 14px; background: linear-gradient(145deg,#f8fbff,#fff); }
+.dashboard-quick-start-heading { display: flex; justify-content: space-between; gap: 12px; }
+.dashboard-quick-start-heading > div { min-width: 0; }
+.dashboard-quick-start-kicker { color: #64809d; font-size: 9px; font-weight: 800; letter-spacing: 1px; }
+.dashboard-quick-start-heading h3 { margin: 3px 0; color: #203f60; font-size: 16px; }
+.dashboard-quick-start-heading p { margin: 0; color: #75869a; font-size: 11px; line-height: 1.5; }
+.dashboard-quick-start-dismiss { flex: 0 0 32px; width: 32px; height: 32px; border: 1px solid #e2eaf2; border-radius: 9px; background: #fff; color: #718096; font-size: 21px; cursor: pointer; }
+.dashboard-quick-start-steps { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; }
+.dashboard-quick-start-steps button { display: grid; grid-template-columns: 28px minmax(0,1fr) 16px; align-items: center; gap: 9px; min-width: 0; padding: 11px; border: 1px solid #e4ebf3; border-radius: 11px; background: #fff; color: #52677f; text-align: left; cursor: pointer; }
+.dashboard-quick-start-steps button:hover { border-color: #aac1da; background: #f8fbff; }
+.dashboard-quick-start-number { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: #eaf2fa; color: #285b8d; font-size: 12px; font-weight: 800; }
+.dashboard-quick-start-steps button > span:nth-child(2) { display: grid; gap: 4px; min-width: 0; }
+.dashboard-quick-start-steps strong { color: #304b68; font-size: 11px; line-height: 1.35; }
+.dashboard-quick-start-steps small { color: #8290a1; font-size: 9px; line-height: 1.45; }
+@media (max-width: 767px) { .dashboard-quick-start { padding: 12px; gap: 10px; } .dashboard-quick-start-steps { grid-template-columns: minmax(0,1fr); gap: 7px; } .dashboard-quick-start-steps button { padding: 9px; } }
+/* Operational lists become cards on phones; dense report tables retain .table-wrap scrolling. */
+@media (max-width: 640px) {
+  .product-table-wrap { overflow: visible; }
+  .table-wrap:has(> table.product-table.mobile-cards) { overflow: visible; }
+  table.product-table.mobile-cards { display: block; width: 100%; min-width: 0; border: 0; border-collapse: separate; border-spacing: 0; }
+  table.product-table.mobile-cards thead { display: none; }
+  table.product-table.mobile-cards tbody { display: grid; gap: 10px; width: 100%; }
+  table.product-table.mobile-cards tbody tr { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 9px 12px; min-width: 0; margin: 0; padding: 12px; border: 1px solid #e3eaf1; border-radius: 12px; background: #fff; box-shadow: 0 2px 8px rgba(25,48,75,.035); }
+  table.product-table.mobile-cards tbody td { display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; min-width: 0; padding: 0; border: 0; color: #344b63; font-size: 11px; overflow-wrap: anywhere; }
+  table.product-table.mobile-cards tbody td::before { content: attr(data-label); color: #8492a3; font-size: 9px; font-weight: 700; line-height: 1.35; }
+  table.product-table.mobile-cards tbody td:first-child { grid-column: 1 / -1; padding-bottom: 7px; border-bottom: 1px solid #edf1f5; font-size: 12px; }
+  table.product-table.mobile-cards tbody td:last-child { grid-column: 1 / -1; padding-top: 7px; border-top: 1px solid #edf1f5; }
+  table.product-table.mobile-cards .product-actions, table.product-table.mobile-cards .review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  table.product-table.mobile-cards .product-actions button, table.product-table.mobile-cards .review-actions button { flex: 1 1 100%; justify-content: center; min-height: 38px; }
+  table.product-table.mobile-cards td button { max-width: 100%; white-space: normal; }
+}
+
+.form-helper-note { margin: 2px 0 10px; color: #728399; font-size: 10px; line-height: 1.55; }
+
+/* Mobile UX verification checkpoint: operational card tables must not widen the viewport. */
