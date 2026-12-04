@@ -16,6 +16,8 @@ test('purchasing empty states guide users to create required master data', () =>
   assert.ok(purchases.includes('Belum ada data pemasok. Tambahkan pemasok pertama Anda untuk mulai mencatat pembelian.'));
   assert.ok(purchases.includes("onNavigate?.('Produk & Persediaan')"));
   assert.ok(purchases.includes('setSupplierModalOpen(true)'));
+  assert.ok(purchases.includes('{supplierModalOpen && ('));
+  assert.ok(purchases.includes('onClick={createSupplier}'));
   assert.ok(purchases.includes('Muat ulang'));
   assert.ok(app.includes('<Purchases token={token} onNavigate={setActivePage}/>'));
   assert.doesNotMatch(purchases, /Impor belanja KAK ALI|data Excel yang sudah diterima/);
