@@ -1,0 +1,87 @@
+name: TiDB Production Migration
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Migration runner mode
+        type: choice
+        options: [apply, dry-run]
+        default: apply
+        required: true
+      run_db_tests:
+        description: Run database integration tests after successful apply
+        type: boolean
+        default: true
+        required: true
+  push:
+    branches: [main]
+    paths:
+      - 'server/migrations/**'
+      - 'server/scripts/migrate-tidb.ts'
+      - '.github/workflows/tidb-migrate.yml'
+
+concurrency:
+  group: tidb-production-migrate
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Verify required repository secrets
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+        run: |
+          missing=()
+          for key in DB_HOST DB_USER DB_PASSWORD DB_NAME; do
+            if [ -z "${!key}" ]; then missing+=("$key"); fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing GitHub repository Secrets: ${missing[*]}. Owner must configure them in Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+      - name: Install server dependencies
+        run: npm ci --prefix server
+      - name: Select migration mode
+        id: mode
+        env:
+          REQUESTED_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'apply' }}
+        run: echo "mode=$REQUESTED_MODE" >> "$GITHUB_OUTPUT"
+      - name: TiDB migration preflight/apply
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_SSL: ${{ secrets.DB_SSL || 'true' }}
+          DB_SSL_CA: ${{ secrets.DB_SSL_CA }}
+        run: npm run migrate:tidb --prefix server -- --${{ steps.mode.outputs.mode }}
+      - name: Run database integration tests
+        if: steps.mode.outputs.mode == 'apply' && (github.event_name != 'workflow_dispatch' || inputs.run_db_tests)
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_SSL: ${{ secrets.DB_SSL || 'true' }}
+          DB_SSL_CA: ${{ secrets.DB_SSL_CA }}
+          RUN_DB_TESTS: 'true'
+        run: npm run test:integration --prefix server

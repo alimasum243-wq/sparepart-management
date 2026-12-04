@@ -19,7 +19,7 @@ function schemaRows(): ColumnRow[] {
 }
 
 async function invokeHealth(
-  query: Pool["query"],
+  query: (...args: any[]) => Promise<any>,
   databaseName = "sparepart_db"
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   let status = 200;
