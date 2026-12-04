@@ -139,11 +139,11 @@ export const code = (prefix:string) => `${prefix}-${new Date().toISOString().rep
 export const assertAccountingPeriodOpen = async (conn:any,tenantId:number,date:string):Promise<void> => {
   const [guard]=await conn.execute("SELECT id FROM accounting_period_guard WHERE id=1 FOR UPDATE");
   if(!(guard as RowDataPacket[]).length)throw new Error('Pengaman periode akuntansi belum tersedia; jalankan migration 010.');
-  const [periods]=await conn.execute("SELECT id,status FROM accounting_periods WHERE period_start<=? AND period_end>=? FOR UPDATE",[date,date]);
+  const [periods]=await conn.execute<RowDataPacket[]>(`SELECT id,status FROM accounting_periods WHERE period_start<=? AND period_end>=? AND accounting_periods.tenant_id=? FOR UPDATE`,[date,date,tenantId]);
   if((periods as RowDataPacket[]).some(p=>p.status==='CLOSED'))throw new Error('Periode akuntansi tanggal ini sudah ditutup. Posting transaksi tidak diperbolehkan.');
 };
 export async function accountId(conn:any, tenantId:number, codeValue:string):Promise<number> {
-  const [rows] = await conn.execute('SELECT id FROM accounts WHERE account_code=? AND is_active=1 LIMIT 1',[codeValue]);
+  const [rows] = await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE account_code=? AND is_active=1 AND accounts.tenant_id=? LIMIT 1`,[codeValue,tenantId]);
   if (!(rows as RowDataPacket[]).length) throw new Error(`Akun ${codeValue} belum tersedia.`);
   return Number((rows as RowDataPacket[])[0].id);
 }
