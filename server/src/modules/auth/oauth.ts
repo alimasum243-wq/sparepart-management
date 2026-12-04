@@ -329,6 +329,14 @@ async function linkIdentityAndLogin(profile: OAuthProfile, user: OAuthUser, res:
   }
 }
 
+async function oauthIdentityExists(provider: Provider, providerUserId: string): Promise<boolean> {
+  const [rows] = await pool.execute<RowDataPacket[]>(
+    "SELECT id FROM user_oauth_identities WHERE provider=? AND provider_user_id=? LIMIT 1",
+    [provider, providerUserId]
+  );
+  return rows.length > 0;
+}
+
 async function loginExistingIdentity(provider: Provider, providerUserId: string, tenantCode: string, res: Response): Promise<boolean> {
   const user = await loadLinkedUser(provider, providerUserId);
   if (!user) return false;
@@ -358,6 +366,10 @@ async function handleProfile(req: Request, res: Response, provider: Provider): P
     if (await loginExistingIdentity(provider, profile.providerUserId, tenantCode, res)) {
       clearCookie(res, "oauth_state_" + provider);
       redirectTo(req, res, "/dashboard");
+      return;
+    }
+    if (await oauthIdentityExists(provider, profile.providerUserId)) {
+      redirectError(req, res, "account_unavailable");
       return;
     }
 
@@ -470,6 +482,10 @@ router.post("/auth/oauth/complete-signup", async (req, res) => {
     if (await loginExistingIdentity(profile.provider, profile.providerUserId, "", res)) {
       clearCookie(res, "oauth_onboarding");
       return res.status(200).json({ ok: true, redirect: "/dashboard" });
+    }
+    if (await oauthIdentityExists(profile.provider, profile.providerUserId)) {
+      clearCookie(res, "oauth_onboarding");
+      return res.status(403).json({ ok: false, message: "Akun OAuth tertaut ke usaha yang tidak aktif. Hubungi administrator usaha." });
     }
     const matches = await findUsersByEmail(profile.email);
     if (matches.length === 1) {
