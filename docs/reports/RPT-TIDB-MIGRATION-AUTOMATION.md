@@ -1,7 +1,7 @@
 # RPT-TIDB-MIGRATION-AUTOMATION
 
 ## Status
-**CODE_COMPLETE_PENDING_TIDB_GO_LIVE**. Runner and workflow implementation are in branch `feat/tidb-migration-runner-serverless`; PR CI validation pending. No SQL was executed from this sandbox and no production migration result is claimed.
+**CODE_COMPLETE_PENDING_TIDB_GO_LIVE**. Runner and workflow implementation are in PR #91 on branch `feat/tidb-migration-runner-serverless-v2`; GitHub Actions CI run 47357523388 PASS on head 705cd59baa3983ccef2c332fe4df4607d3989535. No SQL was executed from this sandbox and no production migration result is claimed.
 
 ## Delivered scope
 - `server/scripts/migrate-tidb.ts`: standalone TLS-enabled runner with `--dry-run` / `--apply`, schema_migrations SHA-256 ledger, historic baseline verification, duplicate preflight and idempotent index planner for 033, information_schema verification and safe table swap/recovery for 034.
@@ -22,7 +22,7 @@
 - Workflow requires DB_HOST, DB_USER, DB_PASSWORD, DB_NAME Secrets. Push to main paths triggers apply; dispatch offers dry-run/apply and optional DB tests.
 
 ## Validation
-- Offline contract tests are authored; their CI result is pending.
-- Local typecheck/tests/build were not run here (node_modules absent).
+- Offline contract tests: PASS under GitHub Actions run 47357523388.
+- Local typecheck/tests/build were not run here (node_modules absent); GitHub Actions typecheck/tests/build passed.
 - No SQL was executed against TiDB from this sandbox.
 - Go-live remains pending production migration evidence, integration/UAT, and backup/restore verification.
