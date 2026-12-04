@@ -78,9 +78,12 @@ export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expa
         <button className={`nav-item nav-dashboard ${active === 'Beranda' ? 'selected' : ''}`} onClick={() => { setActive('Beranda'); setMenuOpen(false) }}>
           <LayoutDashboard size={18} /><span>Beranda</span>{active === 'Beranda' && <ChevronRight size={16} className="nav-arrow" />}
         </button>
-        {navGroups.map((group) => {
+        {navGroups.map((group, index) => {
           const open = expandedGroups.includes(group.label)
-          return <section className="nav-group" key={group.label}>
+          return <div className="nav-group-slot" key={group.label}>
+            {index === 0 && <div className="nav-section-caption">OPERASIONAL HARIAN</div>}
+            {index === 5 && <div className="nav-section-caption nav-section-caption-finance">KEUANGAN &amp; PEMBUKUAN</div>}
+            <section className="nav-group">
             <button className={`nav-group-toggle ${group.items.some((item) => item.label === active) ? 'group-active' : ''}`} aria-expanded={open} onClick={() => toggleGroup(group.label)}>
               <span className="nav-group-title"><group.icon size={15} /><span>{group.label}</span></span><ChevronDown size={15} className={open ? 'group-chevron expanded' : 'group-chevron'} />
             </button>
@@ -93,7 +96,8 @@ export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expa
                 {active === item.label && <ChevronRight size={15} className="nav-arrow" />}
               </button>
             })}</div>}
-          </section>
+            </section>
+          </div>
         })}
       </nav>
       <div className="sidebar-bottom"><div className="sidebar-identity"><ShieldCheck size={16} /><div className="sidebar-account"><span>Masuk sebagai {roleLabels[role || ''] || 'Pengguna'}</span>{businessName&&<small title={businessName}>{businessName}</small>}</div></div><button className="sidebar-logout" type="button" onClick={onLogout}><LogOut size={16}/><span>Keluar</span></button></div>
