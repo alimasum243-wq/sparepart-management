@@ -96,3 +96,11 @@ Shortage claims have no operational navigation entry; bank reconciliation and in
 - Added client and server dashboard contract tests. Responsive CSS covers the requested 360px, 390px, 768px, and 1280px layout ranges; browser-based screenshot verification is pending CI/runtime availability.
 - GitHub Actions CI run `47408293207` (run #1823) PASS on head `c1ff0ede1da4db3cb47514e0c84f1c30e6f5a0ea`: server/client typecheck, all server/client tests, and server/client builds PASS.
 - Local typecheck/tests/build and production deployment are not claimed. Browser screenshot verification was not run.
+
+## Beginner-friendly store UX refresh (branch `feat/beginner-friendly-store-ux`)
+- Frontend-only Indonesian terminology helpers now map document statuses and stock-adjustment types without changing backend enum values or API contracts.
+- Sidebar navigation adds separate daily-operations and finance/bookkeeping captions while preserving the original `navGroups`, single `.nav-groups` scroll container, and `activeGroup` expansion lookup.
+- Dashboard adds a dismissible, localStorage-persisted three-step quick-start checklist only when all requested opening-business metrics are zero.
+- Inventory, retail-sales, transaction-history, and sales-canvas operational product tables gain mobile card presentation and per-cell labels at <=640px; dense report wrappers retain `.table-wrap`.
+- Added regression tests for Indonesian status/type labels, quick-start visibility contract, sidebar captions, and mobile table styling.
+- No backend logic, backend enums, API endpoints, or server files are changed. Browser viewport screenshot checks and client/server CI are pending; no local npm test/build is claimed.
