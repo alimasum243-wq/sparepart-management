@@ -30,6 +30,7 @@ const expected = [
   "PATCH /api/products/:id/status",
   "GET /api/purchases/options",
   "POST /api/suppliers",
+  "POST /api/system/tenants/provision",
   "POST /api/purchases",
   "GET /api/retail/options",
   "POST /api/retail/sales",
