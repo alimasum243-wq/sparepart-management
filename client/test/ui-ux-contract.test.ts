@@ -15,8 +15,9 @@ test('authentication layout includes responsive status footer styles', () => {
   assert.ok(css.includes('.auth-status-dot.is-online'));
   assert.ok(css.includes('@media (max-width: 480px)'));
   assert.ok(login.includes('<footer className="auth-status-footer">'));
+  assert.ok(login.indexOf('</form>') < login.indexOf('<footer className="auth-status-footer">'));
   assert.ok(login.includes('API {apiLabel}'));
-  assert.ok(login.includes('Database {apiLabel}'));
+  assert.ok(login.includes('Database {databaseLabel}'));
 });
 
 test('authentication screens include the agreed Indonesian copy and six separate OTP inputs', () => {
