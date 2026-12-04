@@ -14,7 +14,8 @@ import { BalanceSheet, Accounting, Dashboard, RetailSales, Expenses, Transaction
 
 const postV1Enabled = import.meta.env.VITE_ENABLE_POST_V1 === 'true'
 
-const roleLabel = (role?: string) => ({ OWNER: 'Pemilik Usaha', DISTRIBUTOR: 'Sales', ADMIN: 'Administrator', MANAGER: 'Pengelola' }[role || ''] || 'Pengguna')
+const roleLabels: Record<string, string> = { OWNER: 'Pemilik Usaha', DISTRIBUTOR: 'Sales', ADMIN: 'Administrator', MANAGER: 'Pengelola' }
+const roleLabel = (role?: string) => roleLabels[role || ''] || 'Pengguna'
 
 export default function App() {
   const [token,setToken]=useState('cookie')
