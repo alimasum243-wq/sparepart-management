@@ -40,11 +40,12 @@ router.post('/auth/forgot-password',async(req,res)=>{
  const key='forgot:'+rateKey(req);
  if(rateLimit(key,3,15*60*1000))return res.status(429).json({ok:false,message:'Terlalu banyak permintaan OTP. Coba lagi 15 menit.'});
  const email=String(req.body?.email||'').trim().toLowerCase();
- if(!emailPattern.test(email)||email.length>190)return res.status(400).json({ok:false,message:'Alamat email tidak valid.'});
+ const tenantCode=String(req.body?.tenant_code||'').trim().toUpperCase();
+ if(!emailPattern.test(email)||email.length>190||tenantCode.length>30)return res.status(400).json({ok:false,message:'Email atau kode usaha tidak valid.'});
  if(rateLimit('forgot-email:'+createHash('sha256').update(email).digest('hex'),3,15*60*1000))return res.status(429).json({ok:false,message:'Terlalu banyak permintaan OTP. Coba lagi 15 menit.'});
  try{
   // Search across all tenants. If an email is shared by multiple tenants, do not guess which account to reset.
-  const [users]=await pool.execute<RowDataPacket[]>(`SELECT id,tenant_id,email FROM users WHERE LOWER(email)=? AND is_active=1 AND password_hash IS NOT NULL LIMIT 2`,[email]);
+  const [users]=await pool.execute<RowDataPacket[]>(`SELECT u.id,u.tenant_id,u.email FROM users u JOIN tenants t ON t.id=u.tenant_id AND t.status='ACTIVE' WHERE LOWER(u.email)=? AND (?='' OR t.tenant_code=?) AND u.is_active=1 AND u.password_hash IS NOT NULL AND (t.expires_at IS NULL OR t.expires_at>CURRENT_TIMESTAMP) LIMIT 2`,[email,tenantCode,tenantCode]);
   if(users.length===1){
    const userId=Number(users[0].id),tenantId=Number(users[0].tenant_id);
    if(rateLimit('forgot-user:'+userId,3,15*60*1000))return res.status(429).json({ok:false,message:'Terlalu banyak permintaan OTP untuk akun ini. Coba lagi 15 menit.'});
@@ -63,15 +64,16 @@ router.post('/auth/forgot-password',async(req,res)=>{
 
 router.post('/auth/reset-password',async(req,res)=>{
  const email=String(req.body?.email||'').trim().toLowerCase();
+ const tenantCode=String(req.body?.tenant_code||'').trim().toUpperCase();
  const code=String(req.body?.otp||'').trim();
  const password=String(req.body?.password||'');
- if(!emailPattern.test(email)||email.length>190||!/^[0-9]{6}$/.test(code)||password.length<10||password.length>128)return res.status(400).json({ok:false,message:'Email, OTP, atau password tidak valid. Password harus 10–128 karakter.'});
+ if(!emailPattern.test(email)||email.length>190||tenantCode.length>30||!/^[0-9]{6}$/.test(code)||password.length<10||password.length>128)return res.status(400).json({ok:false,message:'Email, OTP, atau password tidak valid. Password harus 10–128 karakter.'});
  const key='reset:'+rateKey(req);
  if(rateLimit(key,5,15*60*1000))return res.status(429).json({ok:false,message:'Terlalu banyak percobaan OTP dari sumber ini. Coba lagi 15 menit.'});
  const conn=await pool.getConnection();
  try{
   await conn.beginTransaction();
-  const [users]=await conn.execute<RowDataPacket[]>(`SELECT id,tenant_id FROM users WHERE LOWER(email)=? AND is_active=1 AND password_hash IS NOT NULL LIMIT 2 FOR UPDATE`,[email]);
+  const [users]=await conn.execute<RowDataPacket[]>(`SELECT u.id,u.tenant_id FROM users u JOIN tenants t ON t.id=u.tenant_id AND t.status='ACTIVE' WHERE LOWER(u.email)=? AND (?='' OR t.tenant_code=?) AND u.is_active=1 AND u.password_hash IS NOT NULL AND (t.expires_at IS NULL OR t.expires_at>CURRENT_TIMESTAMP) LIMIT 2 FOR UPDATE`,[email,tenantCode,tenantCode]);
   if(users.length!==1){await conn.rollback();return res.status(400).json({ok:false,message:'OTP tidak valid, akun ambigu, atau kedaluwarsa.'});}
   const userId=Number(users[0].id),tenantId=Number(users[0].tenant_id);
   const [tokens]=await conn.execute<RowDataPacket[]>(`SELECT id,code_hash,attempts,locked_at FROM auth_password_reset_tokens WHERE user_id=? AND consumed_at IS NULL AND expires_at>CURRENT_TIMESTAMP ORDER BY id DESC LIMIT 1 FOR UPDATE`,[userId]);
