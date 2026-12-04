@@ -25,9 +25,7 @@ test('semantic component classes used by the application have Vanilla CSS rules'
 test('sidebar keeps only the central navigation list scrollable', () => {
   assert.match(css, /\.sidebar\s*\{[^}]*height:\s*100vh;[^}]*height:\s*100dvh;[^}]*overflow:\s*hidden/);
   assert.match(css, /\.sidebar nav\.nav-groups\s*\{[^}]*flex:\s*1 1 auto;[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto/);
-  for (const selector of ['.nav-dashboard', '.nav-group', '.nav-group-items', '.nav-item']) {
-    assert.match(css, new RegExp(escapeSelector(selector) + '\\s*\\{[^}]*flex-shrink:\\s*0'));
-  }
+  assert.match(css, /\.nav-dashboard,\.nav-group,\.nav-group-items,\.nav-item\s*\{[^}]*flex-shrink:\s*0/);
   for (const selector of ['.nav-group', '.nav-group-items']) {
     const blocks = [...css.matchAll(new RegExp(escapeSelector(selector) + '\\s*\\{([^}]*)\\}', 'g'))];
     assert.ok(blocks.length > 0);
