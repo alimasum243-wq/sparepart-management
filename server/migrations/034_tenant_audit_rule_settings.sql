@@ -1,9 +1,26 @@
--- 034: tenant-scope owner audit rule settings.
--- Existing singleton settings row remains assigned to tenant 1 (tenant_id DEFAULT 1).
--- Run once after migration 033; do not rerun after its ledger entry is recorded.
-ALTER TABLE audit_rule_settings
-  ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+-- 034_tenant_audit_rule_settings.sql
+-- TiDB clustered-primary-key-safe, idempotent v2 table swap.
+-- Runner adapts COALESCE to literal 1 when source table has no tenant_id.
+CREATE TABLE IF NOT EXISTS audit_rule_settings_v2 (
+  tenant_id BIGINT NOT NULL DEFAULT 1,
+  id TINYINT NOT NULL,
+  retail_drop_threshold_percent DECIMAL(5,2) NOT NULL DEFAULT 20.00,
+  sales_rise_threshold_percent DECIMAL(5,2) NOT NULL DEFAULT 20.00,
+  rapid_sales_note_minutes INT NOT NULL DEFAULT 10,
+  updated_by_user_id BIGINT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (tenant_id, id)
+) ENGINE=InnoDB;
 
-ALTER TABLE audit_rule_settings
-  DROP PRIMARY KEY,
-  ADD PRIMARY KEY (tenant_id, id);
+TRUNCATE TABLE audit_rule_settings_v2;
+
+INSERT INTO audit_rule_settings_v2
+  (tenant_id, id, retail_drop_threshold_percent, sales_rise_threshold_percent, rapid_sales_note_minutes, updated_by_user_id, updated_at)
+SELECT
+  COALESCE(tenant_id, 1), id, retail_drop_threshold_percent, sales_rise_threshold_percent, rapid_sales_note_minutes, updated_by_user_id, updated_at
+FROM audit_rule_settings;
+
+RENAME TABLE audit_rule_settings TO audit_rule_settings_legacy_034,
+             audit_rule_settings_v2 TO audit_rule_settings;
+
+DROP TABLE audit_rule_settings_legacy_034;
