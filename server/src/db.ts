@@ -3,7 +3,7 @@ import mysql from "mysql2/promise";
 const required = ["DB_HOST", "DB_USER", "DB_PASSWORD", "DB_NAME"] as const;
 for (const key of required) {
   if (!process.env[key]) {
-    throw new Error(\`Environment variable \${key} belum diisi.\`);
+    throw new Error("Environment variable " + key + " belum diisi.");
   }
 }
 
