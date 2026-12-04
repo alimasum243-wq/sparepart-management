@@ -4,6 +4,9 @@ import { readFileSync } from 'node:fs';
 
 const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
 const login = readFileSync(new URL('../src/features/auth/Login.tsx', import.meta.url), 'utf8');
+const cashManagement = readFileSync(new URL('../src/features/accounting/CashManagement.tsx', import.meta.url), 'utf8');
+const inventory = readFileSync(new URL('../src/features/inventory/index.tsx', import.meta.url), 'utf8');
+const transactionHistory = readFileSync(new URL('../src/features/accounting/TransactionHistory.tsx', import.meta.url), 'utf8');
 
 test('styles for ActionModal, ToastProvider, Sidebar and core feature classes exist', () => {
   const required = ['.action-modal', '.action-modal-header', '.modal-close-button', '.action-modal-description', '.action-modal-body', '.action-modal-actions', '.danger-button', '.modal-error', '.toast-viewport', '.toast-success', '.toast-error', '.module-tabs', '.password-field', '.icon-button', '.total-row', '.tag.danger', '.stat-card', '.dashboard-grid', '.table-wrap'];
