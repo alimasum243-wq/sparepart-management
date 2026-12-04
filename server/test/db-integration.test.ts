@@ -11,8 +11,6 @@ if (process.env.RUN_DB_TESTS !== "true") {
     const [rows] = await conn.query(`SELECT COALESCE(MAX(id),0)+1 next_id FROM ${table} FOR UPDATE`);
     return Number(rows[0].next_id);
   }
-    return Number(rows[0].next_id);
-  }
 
   test.after(async () => { await pool.end(); });
 
