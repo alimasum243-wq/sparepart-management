@@ -11,7 +11,7 @@ const authRouter = read('../../server/src/modules/auth/router.ts');
 const oauthRouter = read('../../server/src/modules/auth/oauth.ts');
 
 test('semantic component classes used by the application have Vanilla CSS rules', () => {
-  const required = ['.action-modal', '.action-modal-header', '.modal-close-button', '.action-modal-description', '.action-modal-body', '.action-modal-actions', '.danger-button', '.modal-error', '.toast-viewport', '.toast', '.toast-success', '.toast-error', '.module-tabs', '.password-field', '.icon-button', '.total-row', '.tag.danger', '.stat-card', '.dashboard-grid', '.table-wrap', '.topbar-tenant-badge', '.otp-inputs', '.auth-card-header', '.auth-card-body', '.auth-status-warning', '.auth-legal-dialog'];
+  const required = ['.action-modal', '.action-modal-header', '.modal-close-button', '.action-modal-description', '.action-modal-body', '.action-modal-actions', '.danger-button', '.modal-error', '.toast-viewport', '.toast', '.toast-success', '.toast-error', '.module-tabs', '.password-field', '.icon-button', '.total-row', '.tag.danger', '.stat-card', '.dashboard-grid', '.table-wrap', '.otp-inputs', '.auth-card-header', '.auth-card-body', '.auth-status-warning', '.auth-legal-dialog'];
   for (const selector of required) assert.ok(css.includes(selector), 'Missing CSS selector ' + selector);
 });
 
@@ -79,4 +79,11 @@ test('beginner-friendly sidebar sections remain visible without changing active-
   assert.ok(sidebar.includes('KEUANGAN &amp; PEMBUKUAN'));
   assert.ok(css.includes('.nav-section-caption'));
   assert.ok(css.includes('.nav-section-caption-finance'));
+});
+
+
+test('shared authenticated UI never renders tenant business names', () => {
+  assert.doesNotMatch(app, /user\\.businessName|businessName=\\{/);
+  assert.doesNotMatch(sidebar, /businessName|tenant business/i);
+  assert.ok(sidebar.includes('Masuk sebagai'));
 });
