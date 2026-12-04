@@ -78,12 +78,12 @@ router.post("/api/retail/sales", async (req,res) => {
     await assertCashBalance(conn,Number(cash[0].ledger_id),0,'akun penerimaan penjualan retail',tenantId);
     const warehouseId=await getWarehouseLocationId(conn,tenantId);
     const cashCode=String(cash[0].account_type).toUpperCase()==="BANK"?"1110":"1100";
-    const accountCodes=["4000","5000","1300"];
+    const accountCodes=["4100","5100","1300"];
     const [accounts]=await conn.query<RowDataPacket[]>(
       `SELECT id,account_code FROM accounts WHERE tenant_id=? AND account_code IN (?,?,?) AND is_active=1`,[tenantId,...accountCodes]
     );
     const accountId=(code:string)=>Number(accounts.find((a:any)=>String(a.account_code)===code)?.id||0);
-    const cashAccount=Number(cash[0].ledger_id||accountId(cashCode)),revenueAccount=accountId("4000"),cogsAccount=accountId("5000"),inventoryAccount=accountId("1300");
+    const cashAccount=Number(cash[0].ledger_id||accountId(cashCode)),revenueAccount=accountId("4100"),cogsAccount=accountId("5100"),inventoryAccount=accountId("1300");
     if(!cashAccount||!revenueAccount||!cogsAccount||!inventoryAccount) throw new Error("Akun akuntansi kas, penjualan, HPP, atau persediaan belum lengkap.");
     const prepared:any[]=[];
     let subtotal=0,costTotal=0;
@@ -162,7 +162,7 @@ router.post('/api/expenses', async (req,res) => {
   try {
     await conn.beginTransaction();
     await assertAccountingPeriodOpen(conn,data.expense_date,tenantId);
-    const [expenseAccount] = await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE tenant_id=? AND account_code='5100' AND is_active=1 LIMIT 1`,[tenantId]);
+    const [expenseAccount] = await conn.execute<RowDataPacket[]>(`SELECT id FROM accounts WHERE tenant_id=? AND account_code='6100' AND is_active=1 LIMIT 1`,[tenantId]);
     const [cashAccount] = await conn.execute<RowDataPacket[]>(`SELECT ca.id,ca.account_type,COALESCE(mapped.id,fallback.id) ledger_id,COALESCE(mapped.account_code,fallback.account_code) ledger_code FROM cash_accounts ca LEFT JOIN accounts mapped ON mapped.id=ca.ledger_account_id AND mapped.tenant_id=ca.tenant_id AND mapped.is_active=1 LEFT JOIN accounts fallback ON fallback.account_code=IF(UPPER(ca.account_type)='BANK','1110','1100') AND fallback.tenant_id=ca.tenant_id AND fallback.is_active=1 WHERE ca.tenant_id=? AND ca.id=COALESCE(?,(SELECT id FROM cash_accounts WHERE tenant_id=? AND account_type=? AND is_active=1 ORDER BY id LIMIT 1)) AND ca.is_active=1 FOR UPDATE`,[tenantId,data.cash_account_id||null,tenantId,data.payment_method]);
     if (!expenseAccount.length || !cashAccount.length || !cashAccount[0].ledger_id || String(cashAccount[0].account_type).toUpperCase()!==data.payment_method || !validCashLedgerAccount(String(cashAccount[0].account_type),String(cashAccount[0].ledger_code))) throw new Error('Akun beban atau ledger kas/bank tidak tersedia atau tidak sesuai kelompok akun.');
     await assertCashBalance(conn,Number(cashAccount[0].ledger_id),data.amount,'kas/bank untuk pengeluaran',tenantId);
