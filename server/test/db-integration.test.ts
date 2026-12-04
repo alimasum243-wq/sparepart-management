@@ -15,7 +15,7 @@ if (process.env.RUN_DB_TESTS !== "true") {
   test.after(async () => { await pool.end(); });
 
   test("real transaction rolls back writes after a mid-transaction failure", async () => {
-    const conn = await pool.getConnection();
+    const conn: any = await pool.getConnection();
     const [users] = await conn.query("SELECT id FROM users WHERE tenant_id=1 AND role IN ('OWNER','ADMIN') AND is_active=1 ORDER BY id LIMIT 1");
     assert.ok(users.length, "An OWNER/ADMIN fixture user is required.");
     const auditId = await nextId(conn, "audit_logs");
@@ -29,7 +29,7 @@ if (process.env.RUN_DB_TESTS !== "true") {
   });
 
   test("closed accounting period blocks posting inside a real transaction", async () => {
-    const conn = await pool.getConnection();
+    const conn: any = await pool.getConnection();
     const periodStart="2099-01-01"; let periodId=0;
     try {
       const [guard]=await conn.query("SELECT id FROM accounting_period_guard WHERE id=1");
@@ -49,7 +49,7 @@ if (process.env.RUN_DB_TESTS !== "true") {
   });
 
   test("concurrent stock checks cannot oversell the same product", async () => {
-    const setup=await pool.getConnection(); let productId=0,movementId=0,warehouseId=0;
+    const setup: any = await pool.getConnection(); let productId=0,movementId=0,warehouseId=0;
     const suffix=Date.now().toString(36)+"_"+Math.random().toString(16).slice(2,8);
     try {
       const [locations]=await setup.query("SELECT id FROM stock_locations WHERE tenant_id=1 AND location_type='WAREHOUSE' AND is_active=1 ORDER BY id LIMIT 1");
@@ -60,7 +60,7 @@ if (process.env.RUN_DB_TESTS !== "true") {
       await setup.execute("INSERT INTO stock_movements (tenant_id,id,movement_code,product_id,from_location_id,to_location_id,movement_type,quantity,unit_cost,note) VALUES (?,?,?,?,?,?,?,?,?,?,?)",[1,movementId,"__DBIT_"+suffix+"_IN",productId,null,warehouseId,"INTEGRATION_FIXTURE",1,10,"db integration fixture"]);
       await setup.commit();
       const outcomes=await Promise.all([1,2].map(async n=>{
-        const conn=await pool.getConnection();
+        const conn: any = await pool.getConnection();
         try {
           await conn.beginTransaction();
           await conn.query("SELECT id FROM products WHERE tenant_id=1 AND id=? AND is_active=1 FOR UPDATE",[productId]);
