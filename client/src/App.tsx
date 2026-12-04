@@ -26,14 +26,16 @@ export default function App() {
   const routePaths:Record<string,string>={'Beranda':'/dashboard','Produk & Persediaan':'/persediaan','Kartu Stok':'/kartu-stok','Histori Harga':'/histori-harga','Stok Opname & Penyesuaian':'/stock-opname','Pembelian':'/pembelian','Retur Transaksi':'/retur-pembelian','Piutang Retur Pemasok':'/retur-pemasok','Gudang Sales':'/sales/gudang','Pengembalian Stok Sales':'/sales/retur-titipan','Verifikasi & Setoran Sales':'/sales/review','Umur Piutang':'/sales/piutang','Klaim Kekurangan':'/sales/klaim','Audit Kanal Penjualan':'/sales/audit','Kasir Eceran':'/kasir-retail','Kas & Pengeluaran':'/keuangan/pengeluaran','Kas, Modal & Transfer':'/keuangan/kas','Rekonsiliasi Kas':'/keuangan/rekonsiliasi-kas','Rekonsiliasi Bank':'/keuangan/rekonsiliasi-bank','Histori Transaksi':'/histori-transaksi','Laporan':'/laporan','Neraca':'/neraca','Kontribusi Investor':'/kontribusi-investor','Daftar Akun & Jurnal':'/coa-jurnal'};const routeLabels=Object.fromEntries(Object.entries(routePaths).map(([label,path])=>[path,label]));const [active,setActive]=useState(()=>routeLabels[window.location.pathname]||'Beranda');const setActivePage=(label:string)=>{setActive(label);const path=routePaths[label]||'/dashboard';if(window.location.pathname!==path)window.history.pushState({},'',path);setLocationPath(path)}
   const [menuOpen,setMenuOpen]=useState(false)
   const [expandedGroups,setExpandedGroups]=useState<string[]>(['Sales'])
-  const [apiStatus,setApiStatus]=useState<'checking'|'ok'|'error'>('checking')
+  const [apiConnection,setApiConnection]=useState<'checking'|'ok'|'error'>('checking')
+  const [databaseStatus,setDatabaseStatus]=useState<'checking'|'ok'|'error'>('checking')
+  const apiStatus=apiConnection==='ok'&&databaseStatus==='ok'?'ok':apiConnection==='error'||databaseStatus==='error'?'error':'checking'
   const [authLoading,setAuthLoading]=useState(Boolean(token))
   const [authError,setAuthError]=useState('')
   const [pendingCounts,setPendingCounts]=useState({sales:0,payments:0})
 
   useEffect(()=>{const syncRoute=()=>{const path=window.location.pathname;setLocationPath(path);if(routeLabels[path])setActive(routeLabels[path])};window.addEventListener('popstate',syncRoute);return()=>window.removeEventListener('popstate',syncRoute)},[])
   useEffect(()=>{if(authLoading)return;const path=window.location.pathname;const publicRegistration=path==='/daftar-usaha'||path==='/register';if(token&&user){if(path==='/'||path==='/login'||publicRegistration||!routeLabels[path]){window.history.replaceState({},'','/dashboard');setLocationPath('/dashboard');setActive('Beranda')}else setLocationPath(path)}else if(!publicRegistration&&path!=='/login'){window.history.replaceState({},'','/login');setLocationPath('/login')}},[authLoading,token,user,locationPath])
-  useEffect(()=>{Promise.all([fetch(`${API}/api/health`,{credentials:'include'}),fetch(`${API}/api/health/db`,{credentials:'include'})]).then(async([api,db])=>{if(!api.ok||!db.ok)throw new Error();const d=await db.json();if(d.ok!==true||d.database!=='connected')throw new Error();setApiStatus('ok')}).catch(()=>setApiStatus('error'))},[])
+  useEffect(()=>{let active=true;fetch(`${API}/api/health`,{credentials:'include'}).then(response=>{if(!response.ok)throw new Error();if(active)setApiConnection('ok')}).catch(()=>{if(active)setApiConnection('error')});fetch(`${API}/api/health/db`,{credentials:'include'}).then(async response=>{if(!response.ok)throw new Error();const data=await response.json();if(data.ok!==true||data.database!=='connected')throw new Error();if(active)setDatabaseStatus('ok')}).catch(()=>{if(active)setDatabaseStatus('error')});return()=>{active=false}},[])
   useEffect(()=>{if(!token){setAuthLoading(false);return} request('/api/auth/me',token).then(d=>setUser(d.user)).catch(()=>{setToken('');setUser(null)}).finally(()=>setAuthLoading(false))},[token])
   useEffect(()=>{if(!user||user.role==='DISTRIBUTOR'||!token)return;let alive=true;const load=()=>Promise.all([request('/api/admin/sales-reports',token),request('/api/admin/payments',token)]).then(([r,p])=>{if(alive)setPendingCounts({sales:(r.reports||[]).filter((x:any)=>x.status==='SUBMITTED').length,payments:(p.payments||[]).filter((x:any)=>x.status==='PENDING').length})}).catch(()=>{});load();const timer=setInterval(load,60000);return()=>{alive=false;clearInterval(timer)}},[token,user])
 
@@ -43,7 +45,7 @@ export default function App() {
   if(authLoading)return <div className="panel loading-panel">Memeriksa sesi masuk...</div>
   const registrationPath=locationPath==='/daftar-usaha'||locationPath==='/register'
   const authPublicPath=locationPath==='/login'||registrationPath
-  if(!token||!user){if(!authPublicPath)return <div className="panel loading-panel">Mengarahkan ke halaman login...</div>;return <Login key={locationPath} onLogin={login} error={authError} ambiguous={ambiguousLogin} initialMode={registrationPath?'provision':'login'} apiStatus={apiStatus}/>}
+  if(!token||!user){if(!authPublicPath)return <div className="panel loading-panel">Mengarahkan ke halaman login...</div>;return <Login key={locationPath} onLogin={login} error={authError} ambiguous={ambiguousLogin} initialMode={registrationPath?'signup':'login'} apiStatus={apiConnection} databaseStatus={databaseStatus}/>}
   if(locationPath==='/'||locationPath==='/login'||registrationPath||!routeLabels[locationPath])return <div className="panel loading-panel">Membuka dashboard...</div>
   if(user.role==='DISTRIBUTOR')return <DistributorPortal token={token} user={user} onLogout={logout}/>
 
