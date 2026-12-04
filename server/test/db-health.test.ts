@@ -94,7 +94,7 @@ test("database probe failures receive safe classifications without leaking crede
   console.error = () => undefined;
   try {
     for (const [code, reason] of cases) {
-      const raw = \`host=db-secret.example username=admin password=top-secret \${code}\`;
+      const raw = "host=db-secret.example username=admin password=top-secret " + code;
       const error = Object.assign(new Error(raw), { code });
       const result = await invokeHealth(async () => { throw error; });
       assert.equal(result.status, 503);
