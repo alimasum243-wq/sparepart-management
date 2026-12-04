@@ -235,17 +235,17 @@ export function Dashboard({ token, onNavigate, pendingCounts }: Props) {
       </div>
 
       <div className="dashboard-lower-grid">
-        <section className="panel dashboard-section dashboard-actions-section">
-          <div className="dashboard-section-heading">
-            <div><h3>Perlu Tindakan Hari Ini</h3><p>Hal yang perlu diperiksa atau disetujui</p></div>
-            <ClipboardCheck size={19} />
+        {pendingActions.length === 0 ? (
+          <div className="dashboard-empty dashboard-empty-compact">
+            <CheckCircle2 size={18} />
+            <span>Semua beres — belum ada laporan atau setoran sales yang perlu diperiksa.</span>
           </div>
-          {pendingActions.length === 0 ? (
-            <div className="dashboard-empty dashboard-empty-compact">
-              <CheckCircle2 size={18} />
-              <span>Semua beres — belum ada laporan atau setoran sales yang perlu diperiksa.</span>
+        ) : (
+          <section className="panel dashboard-section dashboard-actions-section">
+            <div className="dashboard-section-heading">
+              <div><h3>Perlu Tindakan Hari Ini</h3><p>Hal yang perlu diperiksa atau disetujui</p></div>
+              <ClipboardCheck size={19} />
             </div>
-          ) : (
             <div className="dashboard-pending-list">
               {pendingActions.map((item) => (
                 <button className="dashboard-pending-item" type="button" key={item.label} onClick={() => onNavigate(item.target)}>
@@ -253,8 +253,8 @@ export function Dashboard({ token, onNavigate, pendingCounts }: Props) {
                 </button>
               ))}
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
         <section className="panel dashboard-section">
           <div className="dashboard-section-heading">
