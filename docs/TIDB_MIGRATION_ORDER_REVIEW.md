@@ -68,3 +68,13 @@ Before preparing an execution package, produce an exact migration-by-migration t
 
 ## Additional auth recovery migration
 - `server/migrations/032_auth_password_reset_tokens.sql` is a new additive table for hashed, expiring password-reset OTPs. Include it after migration 031 in the provisional inventory; confirm live schema and TiDB syntax during preflight before application.
+
+
+## Tenant wave 2/3 migration notes (2026-12-04)
+
+- `030_multi_tenant_foundation.sql` creates tenant registry/settings and adds tenant identity to users, sessions, and audit logs. It depends on the legacy `users`, `auth_sessions`, and `audit_logs` tables.
+- `031_multi_tenant_wave2_columns.sql` adds tenant_id to 48 operational tables. It depends on every listed table already existing; it does not by itself prove application query isolation.
+- `032_auth_password_reset_tokens.sql` creates password-reset token storage and is independent of operational table data, but still requires the users table for its user_id relationship at application level.
+- `033_tenant_scoped_audit_rule_settings.sql` depends on migration 013 (`audit_rule_settings`) and tenant foundation 030 (`tenants`/tenant 1). It adds tenant_id with DEFAULT 1 so the existing global settings row remains assigned to UMI-001, widens the row key, and enforces one settings row per tenant. It does not change existing threshold values.
+- The audit settings API in `reports.ts` now reads, locks, updates, and audit-logs settings using the authenticated `req.identity.tenantId`. Do not enable additional tenants until the wider operational routes have passed tenant-isolation tests.
+- Migration 033 has not been run against any TiDB database. Test it first on `sparepart_tenant_migration_test` after a verified baseline and the required prior migrations; never infer that an empty database can run 030–033 without its prerequisite tables.
