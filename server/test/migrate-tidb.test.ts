@@ -22,7 +22,7 @@ test("033 parser yields all 27 table/code index pairs",()=>{
   assert.equal(pairs.length,27);
   assert.ok(pairs.every(p=>p.table&&p.column&&p.oldIndex&&p.newIndex));
   assert.equal(new Set(pairs.map(p=>p.table+"."+p.column)).size,27);
-  assert.match(runner,/GROUP BY tenant_id,[\s\S]*HAVING COUNT\(\)>1 LIMIT 1/);
+  assert.match(runner,/GROUP BY tenant_id,[\s\S]*HAVING COUNT\(\*\)>1 LIMIT 1/);
 });
 
 test("index planner idempotency: new index skip, old present drop then add, old absent add-only",()=>{
