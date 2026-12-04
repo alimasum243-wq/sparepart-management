@@ -8,7 +8,7 @@ const login = read('../src/features/auth/Login.tsx');
 const app = read('../src/App.tsx');
 const sidebar = read('../src/components/Sidebar.tsx');
 const authRouter = read('../../server/src/modules/auth/router.ts');
-const escapeSelector = (value: string) => value.replaceAll('.', '\\.');
+const escapeSelector = (value: string) => value.replaceAll('.', '\\\\.');
 
 test('semantic component classes used by the application have Vanilla CSS rules', () => {
   const required = [
@@ -23,44 +23,42 @@ test('semantic component classes used by the application have Vanilla CSS rules'
 });
 
 test('sidebar keeps only the central navigation list scrollable', () => {
-  assert.match(css, /\.sidebar\s*\{[^}]*height:\s*100vh;[^}]*height:\s*100dvh;[^}]*overflow:\s*hidden/);
-  assert.match(css, /\.sidebar nav\.nav-groups\s*\{[^}]*flex:\s*1 1 auto;[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto/);
-  assert.match(css, /\.nav-dashboard,\.nav-group,\.nav-group-items,\.nav-item\s*\{[^}]*flex-shrink:\s*0/);
+  assert.match(css, /\\.sidebar\\s*\\{[^}]*height:\\s*100vh;[^}]*height:\\s*100dvh;[^}]*overflow:\\s*hidden/);
+  assert.match(css, /\\.sidebar nav\\.nav-groups\\s*\\{[^}]*flex:\\s*1 1 auto;[^}]*min-height:\\s*0;[^}]*overflow-y:\\s*auto/);
+  assert.match(css, /\\.nav-dashboard,\\.nav-group,\\.nav-group-items,\\.nav-item\\s*\\{[^}]*flex-shrink:\\s*0/);
   for (const selector of ['.nav-group', '.nav-group-items']) {
-    const blocks = [...css.matchAll(new RegExp(escapeSelector(selector) + '\\s*\\{([^}]*)\\}', 'g'))];
+    const blocks = [...css.matchAll(new RegExp(escapeSelector(selector) + '\\\\s*\\\\{([^}]*)\\\\}', 'g'))];
     assert.ok(blocks.length > 0);
-    for (const block of blocks) assert.doesNotMatch(block[1], /overflow(?:-y)?:\s*(?:hidden|auto|scroll)/);
+    for (const block of blocks) assert.doesNotMatch(block[1], /overflow(?:-y)?:\\s*(?:hidden|auto|scroll)/);
   }
-  assert.match(sidebar, /activeGroup\s*=\s*navGroups\.find/);
-  assert.match(sidebar, /setExpandedGroups\(\[\.\.\.expandedGroups, activeGroup\.label\]\)/);
+  assert.match(sidebar, /activeGroup\\s*=\\s*navGroups\\.find/);
+  assert.match(sidebar, /setExpandedGroups\\(\\[\\.\\.\\.expandedGroups, activeGroup\\.label\\]\\)/);
 });
 
-test('login shows two normal credentials and only reveals tenant code after ambiguous response', () => {
-  const loginMode = login.slice(login.indexOf("{mode==='login'&&"), login.indexOf("{mode==='provision'&&"));
-  assert.match(loginMode, /ambiguous&&<label className="field">Kode usaha \/ tenant/);
-  assert.match(loginMode, /Username \/ Email \/ Nomor telepon/);
-  assert.match(loginMode, /Password/);
-  assert.doesNotMatch(loginMode, /Kode usaha \/ tenant \(opsional/);
-  assert.match(authRouter, /ambiguous:rows\.length>1/);
-  assert.match(authRouter, /WHERE \(u\.username=\? OR LOWER\(u\.email\)=\? OR u\.phone=\?\)/);
+test('login preserves the normal credentials and only reveals tenant code after ambiguous response', () => {
+  assert.match(login, /ambiguous = false/);
+  assert.match(login, /Email \\/ Nomor telepon/);
+  assert.match(login, /Kata sandi/);
+  assert.match(login, /ambiguous &&/);
+  assert.match(authRouter, /ambiguous:rows\\.length>1/);
+  assert.match(authRouter, /WHERE \\(u\\.username=\\? OR LOWER\\(u\\.email\\)=\\? OR u\\.phone=\\?\\)/);
 });
 
 test('authentication URL guards preserve registration and valid module deep links', () => {
-  assert.match(app, /path==='\/login'\|\|publicRegistration\|\|!routeLabels\[path\]/);
-  assert.match(app, /window\.history\.replaceState\(\{\},''\s*,?'\s*\/login'\)/);
-  assert.match(app, /window\.history\.replaceState\(\{\},''\s*,?'\s*\/dashboard'\)/);
-  assert.match(app, /locationPath==='\/daftar-usaha'\|\|locationPath==='\/register'/);
-  assert.match(app, /setLocationPath\(path\)/);
-  assert.match(app, /setLocationPath\('\/dashboard'\)/);
+  assert.match(app, /path==='\\/login'\\|\\|publicRegistration\\|\\|!routeLabels\\[path\\]/);
+  assert.match(app, /window\\.history\\.replaceState\\(\\{\\},''\\s*,?'\\s*\\/login'\\)/);
+  assert.match(app, /window\\.history\\.replaceState\\(\\{\\},''\\s*,?'\\s*\\/dashboard'\\)/);
+  assert.match(app, /locationPath==='\\/daftar-usaha'\\|\\|locationPath==='\\/register'/);
+  assert.match(app, /initialMode=\\{registrationPath\\?'signup':'login'\\}/);
+  assert.match(app, /setLocationPath\\(path\\)/);
+  assert.match(app, /setLocationPath\\('\\/dashboard'\\)/);
 });
 
-test('tenant registration uses the provisioning header and complete payload contract', () => {
-  assert.match(login, /\/api\/system\/tenants\/provision/);
-  assert.match(login, /'x-provision-key':provisionKey/);
-  for (const key of ['tenantCode', 'businessName', 'planTier', 'businessPhone', 'businessAddress', 'ownerFullName', 'ownerUsername', 'ownerEmail', 'ownerPhone', 'ownerPassword']) {
-    assert.match(login, new RegExp(key));
-  }
-  assert.match(login, /minLength=\{12\}/);
+test('signup and recovery visual flow is UI-only pending email OTP configuration', () => {
+  for (const path of ['signup', 'forgot', 'otp', 'profile', 'reset']) assert.ok(login.includes(`'${path}'`));
+  assert.match(login, /Pengiriman OTP akan diaktifkan setelah konfigurasi email selesai/);
   assert.match(login, /\/daftar-usaha/);
-  assert.match(login, /Masuk ke Usaha Baru/);
+  assert.doesNotMatch(login, /\/api\\/system\\/tenants\\/provision|x-provision-key/);
+  assert.match(css, /\\.otp-inputs\\s*\\{/);
+  assert.match(css, /\\.auth-status-dot\\.is-online/);
 });
