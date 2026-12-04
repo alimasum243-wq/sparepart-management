@@ -47,7 +47,7 @@ router.post('/auth/login', async (req,res) => {
       WHERE (u.username=? OR LOWER(u.email)=? OR u.phone=?) AND (?='' OR t.tenant_code=?) AND (t.expires_at IS NULL OR t.expires_at>CURRENT_TIMESTAMP)
       LIMIT 2`,[identifier,normalizedEmail,identifier,tenantCode,tenantCode]);
     const user = rows.length===1 ? rows[0] : null;
-    if (!user || !user.is_active || !user.password_hash || !verifyPassword(password,String(user.password_hash))) return res.status(401).json({ok:false,message:rows.length>1?'Identitas ini digunakan di lebih dari satu usaha. Masukkan Kode Usaha/Tenant untuk melanjutkan.':'Identitas atau password salah.'});
+    if (!user || !user.is_active || !user.password_hash || !verifyPassword(password,String(user.password_hash))) return res.status(401).json({ok:false,ambiguous:rows.length>1,message:rows.length>1?'Identitas ini digunakan di lebih dari satu usaha. Masukkan Kode Usaha/Tenant untuk melanjutkan.':'Identitas atau password salah.'});
     if (!secret) return res.status(503).json({ok:false,message:'Server belum mengatur AUTH_TOKEN_SECRET.'});
     const identity:Identity = {id:Number(user.id),tenantId:Number(user.tenant_id),username:String(user.username),role:String(user.role),distributorId:user.distributor_id==null?null:Number(user.distributor_id),tenantCode:String(user.tenant_code),businessName:String(user.business_name)};
     const sessionId=randomBytes(16).toString('hex');
