@@ -2561,3 +2561,8 @@ footer span {
   .dashboard-purchase-summary { grid-template-columns: minmax(0, 1fr); }
   .dashboard-heading-actions { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+/* Active tenant identity in the authenticated application header. */
+.session-tenant { margin-top: 4px; color: #49627f; font-size: 12px; font-weight: 700; line-height: 1.4; }
+@media (max-width: 760px) { .session-tenant { font-size: 11px; overflow-wrap: anywhere; } }
