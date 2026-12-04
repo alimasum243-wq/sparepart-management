@@ -57,3 +57,12 @@ test("dashboard stays two columns at narrow phone widths and provides thumb navi
   assert.match(css, /\.money-digits[^}]*font-variant-numeric:\s*tabular-nums/);
   assert.match(css, /\.sidebar nav\.nav-groups\s*\{[^}]*overflow-y:\s*auto/);
 });
+
+test("new businesses get a dismissible three-step onboarding checklist", () => {
+  for (const token of ["Mulai Cepat dalam 3 Langkah", "Isi Saldo Kas Awal", "Tambah Daftar Barang", "Catat Pembelian / Penjualan Pertama", "sparepart-dashboard-quick-start-dismissed", "isNewBusiness", "Kas, Modal & Transfer", "Produk & Persediaan", "onNavigate(\"Pembelian\")"]) {
+    assert.ok(dashboard.includes(token), "Missing quick-start behavior: " + token);
+  }
+  for (const metric of ["inventory_value", "retail_sales_today", "retail_sales_month", "purchases_month"]) {
+    assert.ok(dashboard.includes(`numeric(summary.${metric}) === 0`));
+  }
+});
