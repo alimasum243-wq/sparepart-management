@@ -71,3 +71,10 @@ Shortage claims have no operational navigation entry; bank reconciliation and in
 - Vanilla CSS refinements cover modal/toast components, mobile touch sizing, one-column item fields, login-card sizing and overflow containment. Post-V1 remains disabled unless explicitly enabled; no V1 accounting/journal logic was changed.
 - Client contract coverage added for styling, sidebar scroll behavior, auth routing, ambiguous-login fallback and tenant provisioning payload.
 - GitHub Actions CI run 47374453466 (run #1793) passed on code/test commit `c452212a5c9bf6455718d9ef3f791d929c5ab910`: server typecheck/tests, client typecheck/tests, and server/client artifact builds all PASS. No local test/build claim.
+
+
+## TiDB migration legacy-schema preflight correction (branch `fix/tidb-migration-legacy-schema-preflight`)
+- Added `server/migrations/000_legacy_core_tables.sql` with idempotent `CREATE TABLE IF NOT EXISTS` DDL for products, stock_locations, stock_movements, suppliers, and supplier_payments, sourced from `database/schema_current.sql`.
+- Migration runner creates only missing allowlisted legacy tables in `--apply`; existing tables are skipped and left untouched. Dry-run reports the bootstrap plan without executing DDL.
+- Before migration 033, preflight validates every one of its 27 target tables and `tenant_id` column using information_schema and aggregates missing objects. Missing non-legacy tables remain blockers with diagnostics.
+- Added tests for the 27-target preflight contract, information_schema table/column checks, official schema DDL equality, and existing-table skip behavior. CI evidence pending PR checks; no SQL executed from sandbox.
