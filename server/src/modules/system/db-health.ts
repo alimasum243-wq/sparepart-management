@@ -35,6 +35,7 @@ export function classifyDbProbeFailure(error: unknown): DbProbeFailureReason {
     ? String((error as { code?: unknown }).code ?? "").toUpperCase()
     : "";
   if (reasonByCode[code]) return reasonByCode[code];
+  if (/(?:SSL|TLS|CERT|HANDSHAKE)/i.test(code)) return "TLS_HANDSHAKE_FAILED";
 
   const message = error instanceof Error
     ? error.message
