@@ -15,6 +15,6 @@
 - `docs/CURRENT_STATE.md`
 
 ## Validation
-- GitHub Actions: pending.
+- GitHub Actions CI run `47400746390` (run #1814): PASS on `930d3660f6e14d42e5909966c9c9aefcab0d1af6`; server/client typecheck, server/client tests, and server/client artifact builds all PASS.
 - Local typecheck/tests/build: not run in the repository environment.
 - Production deployment and email configuration: not performed.
