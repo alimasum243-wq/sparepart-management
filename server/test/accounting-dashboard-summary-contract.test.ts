@@ -20,7 +20,7 @@ test("dashboard comparison queries use Jakarta calendar dates and tenant-scoped 
   assert.match(source, /retail_sales WHERE status='POSTED' AND sale_date>=\? AND sale_date<=\? AND tenant_id=\?/);
   assert.match(source, /je\.tenant_id=\? AND je\.status='POSTED'/);
   assert.ok(source.includes("[tenantId,previousMonthStart,previousMonthEnd]"));
-  assert.ok(source.includes("[tenantId,sevenDaysStart,today]"));
+  assert.ok(source.includes("[sevenDaysStart,today,tenantId]"));
 });
 
 test("seven-day retail series always contains seven date buckets including zero-sales days", () => {
