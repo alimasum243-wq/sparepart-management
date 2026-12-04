@@ -70,4 +70,4 @@ Shortage claims have no operational navigation entry; bank reconciliation and in
 - Dashboard header now separates the page title from the tenant/role identity badge; technical tenant codes are not displayed in the header.
 - Vanilla CSS refinements cover modal/toast components, mobile touch sizing, one-column item fields, login-card sizing and overflow containment. Post-V1 remains disabled unless explicitly enabled; no V1 accounting/journal logic was changed.
 - Client contract coverage added for styling, sidebar scroll behavior, auth routing, ambiguous-login fallback and tenant provisioning payload.
-- Validation status: pending GitHub Actions CI for this branch. No local test/build claim.
+- GitHub Actions CI run 47374453466 (run #1793) passed on code/test commit `c452212a5c9bf6455718d9ef3f791d929c5ab910`: server typecheck/tests, client typecheck/tests, and server/client artifact builds all PASS. No local test/build claim.
