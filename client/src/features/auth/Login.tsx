@@ -118,7 +118,8 @@ export default function Login({ onLogin, error, ambiguous = false, initialMode, 
     setNotice('')
     setFormError('')
     setOtp(Array(otpLength).fill(''))
-    const paths: Record<Mode, string> = { login: '/login', signup: '/daftar-usaha', forgot: '/lupa-kata-sandi', otp: '/verifikasi-otp', profile: '/lengkapi-profil', reset: '/atur-kata-sandi' };\n    window.history.replaceState({}, '', paths[next])
+    const paths: Record<Mode, string> = { login: '/login', signup: '/daftar-usaha', forgot: '/lupa-kata-sandi', otp: '/verifikasi-otp', profile: '/lengkapi-profil', reset: '/atur-kata-sandi' };
+    window.history.replaceState({}, '', paths[next])
   }
 
   function startOAuth(provider: OAuthProvider, flow: 'login' | 'signup') {
