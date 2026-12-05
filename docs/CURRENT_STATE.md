@@ -114,3 +114,8 @@ Shortage claims have no operational navigation entry; bank reconciliation and in
 - Inventory, retail-sales, transaction-history, and sales-canvas operational product tables gain mobile card presentation and per-cell labels at <=640px; dense report wrappers retain `.table-wrap`.
 - Added regression tests for Indonesian status/type labels, quick-start visibility contract, sidebar captions, and mobile table styling.
 - No backend logic, backend enums, API endpoints, or server files are changed. Browser viewport screenshot checks and client/server CI are pending; no local npm test/build is claimed.
+
+
+## Repository instructions — two AI work modes
+- Updated root `AGENTS.md` on branch `chore/agents-two-work-modes` to distinguish Discussion/Audit/Debugging from PR Execution while keeping business rules, tenant/database security, migration immutability, and verification honesty locked in both modes.
+- This documentation-only change does not alter application code, tests, migrations, or database state.
