@@ -50,8 +50,8 @@ export default function App() {
   if(user.role==='DISTRIBUTOR')return <DistributorPortal token={token} user={user} onLogout={logout}/>
 
   return <div className="shell">
-    <Sidebar active={active} setActive={setActivePage} menuOpen={menuOpen} setMenuOpen={setMenuOpen} expandedGroups={expandedGroups} setExpandedGroups={setExpandedGroups} pendingCounts={pendingCounts} businessName={user.businessName} role={user.role} onLogout={logout}/>
-    <main className="main"><header className="topbar"><button className="menu-toggle" onClick={()=>setMenuOpen(true)} aria-label="Buka menu"><Menu/></button><div className="topbar-heading"><span className="eyebrow">SISTEM MANAJEMEN USAHA</span><h1>{active==='Beranda'?'Beranda':active}</h1></div><div className="topbar-meta">{user.businessName&&<span className="topbar-tenant-badge" title={user.businessName}>{user.businessName}</span>}<span className="topbar-role">{roleLabel(user.role)}</span>{apiStatus==='error'&&<div className="connection connection-warning"><span className="dot error"/><span>Koneksi server terganggu</span></div>}</div></header>
+    <Sidebar active={active} setActive={setActivePage} menuOpen={menuOpen} setMenuOpen={setMenuOpen} expandedGroups={expandedGroups} setExpandedGroups={setExpandedGroups} pendingCounts={pendingCounts} role={user.role} onLogout={logout}/>
+    <main className="main"><header className="topbar"><button className="menu-toggle" onClick={()=>setMenuOpen(true)} aria-label="Buka menu"><Menu/></button><div className="topbar-heading"><span className="eyebrow">SISTEM MANAJEMEN USAHA</span><h1>{active==='Beranda'?'Beranda':active}</h1></div><div className="topbar-meta"><span className="topbar-role">{roleLabel(user.role)}</span>{apiStatus==='error'&&<div className="connection connection-warning"><span className="dot error"/><span>Koneksi server terganggu</span></div>}</div></header>
       {active==='Beranda'?<Dashboard apiStatus={apiStatus} user={user} token={token} onNavigate={setActivePage} pendingCounts={pendingCounts}/>:
        active==='Audit Kanal Penjualan'?<ChannelAudit token={token}/>:
        active==='Produk & Persediaan'?<Products token={token}/>:

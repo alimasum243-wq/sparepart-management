@@ -51,12 +51,11 @@ type Props = {
   expandedGroups: string[]
   setExpandedGroups: (value: string[]) => void
   pendingCounts: { sales: number; payments: number }
-  businessName?: string
   role?: string
   onLogout: () => void
 }
 
-export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expandedGroups, setExpandedGroups, pendingCounts, businessName, role, onLogout }: Props) {
+export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expandedGroups, setExpandedGroups, pendingCounts, role, onLogout }: Props) {
   useEffect(() => {
     if (!menuOpen) return
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false) }
@@ -102,7 +101,7 @@ export default function Sidebar({ active, setActive, menuOpen, setMenuOpen, expa
           </div>
         })}
       </nav>
-      <div className="sidebar-bottom"><div className="sidebar-identity"><ShieldCheck size={16} /><div className="sidebar-account"><span>Masuk sebagai {roleLabels[role || ''] || 'Pengguna'}</span>{businessName&&<small title={businessName}>{businessName}</small>}</div></div><button className="sidebar-logout" type="button" onClick={onLogout}><LogOut size={16}/><span>Keluar</span></button></div>
+      <div className="sidebar-bottom"><div className="sidebar-identity"><ShieldCheck size={16} /><div className="sidebar-account"><span>Masuk sebagai {roleLabels[role || ''] || 'Pengguna'}</span></div></div><button className="sidebar-logout" type="button" onClick={onLogout}><LogOut size={16}/><span>Keluar</span></button></div>
     </aside>
     {menuOpen && <button className="scrim" onClick={() => setMenuOpen(false)} aria-label="Tutup navigasi" />}
   </>

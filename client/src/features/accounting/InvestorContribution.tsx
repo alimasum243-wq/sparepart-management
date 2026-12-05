@@ -129,7 +129,7 @@ export function InvestorContribution({ token }: { token: string }) {
         <>
           <div className="dashboard-grid">
             {channel("Ecer / Retail", data.channels.RETAIL)}
-            {channel("Distributor / Sales", data.channels.SALES)}
+            {channel("Sales", data.channels.SALES)}
             <div className="panel stat-card">
               <span>Kontribusi gabungan</span>
               <strong>{money(data.combined_contribution)}</strong>
@@ -193,14 +193,14 @@ export function InvestorContribution({ token }: { token: string }) {
                 </tbody>
               </table>
             </div>
-            <h3>Penjualan Distributor — transaksi</h3>
+            <h3>Penjualan Sales — transaksi</h3>
             <div className="product-table-wrap">
               <table className="product-table">
                 <thead>
                   <tr>
                     <th>Tanggal</th>
                     <th>Nomor</th>
-                    <th>Distributor</th>
+                    <th>Sales</th>
                     <th>Omzet</th>
                     <th>Retur</th>
                     <th>HPP</th>
@@ -222,7 +222,7 @@ export function InvestorContribution({ token }: { token: string }) {
                 </tbody>
               </table>
             </div>
-            <h3>Detail item Distributor</h3>
+            <h3>Detail item Sales</h3>
             <div className="product-table-wrap">
               <table className="product-table">
                 <thead>

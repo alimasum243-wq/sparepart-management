@@ -11,7 +11,7 @@ const authRouter = read('../../server/src/modules/auth/router.ts');
 const oauthRouter = read('../../server/src/modules/auth/oauth.ts');
 
 test('semantic component classes used by the application have Vanilla CSS rules', () => {
-  const required = ['.action-modal', '.action-modal-header', '.modal-close-button', '.action-modal-description', '.action-modal-body', '.action-modal-actions', '.danger-button', '.modal-error', '.toast-viewport', '.toast', '.toast-success', '.toast-error', '.module-tabs', '.password-field', '.icon-button', '.total-row', '.tag.danger', '.stat-card', '.dashboard-grid', '.table-wrap', '.topbar-tenant-badge', '.otp-inputs', '.auth-card-header', '.auth-card-body', '.auth-status-warning', '.auth-legal-dialog'];
+  const required = ['.action-modal', '.action-modal-header', '.modal-close-button', '.action-modal-description', '.action-modal-body', '.action-modal-actions', '.danger-button', '.modal-error', '.toast-viewport', '.toast', '.toast-success', '.toast-error', '.module-tabs', '.password-field', '.icon-button', '.total-row', '.tag.danger', '.stat-card', '.dashboard-grid', '.table-wrap', '.otp-inputs', '.auth-card-header', '.auth-card-body', '.auth-status-warning', '.auth-legal-dialog'];
   for (const selector of required) assert.ok(css.includes(selector), 'Missing CSS selector ' + selector);
 });
 
@@ -79,4 +79,40 @@ test('beginner-friendly sidebar sections remain visible without changing active-
   assert.ok(sidebar.includes('KEUANGAN &amp; PEMBUKUAN'));
   assert.ok(css.includes('.nav-section-caption'));
   assert.ok(css.includes('.nav-section-caption-finance'));
+});
+
+
+test('shared authenticated UI never renders tenant business names', () => {
+  assert.doesNotMatch(app, /user\.businessName|businessName=\{/);
+  assert.doesNotMatch(sidebar, /businessName|tenant business/i);
+  assert.ok(sidebar.includes('Masuk sebagai'));
+});
+
+
+test('user-facing sales terminology is consistent across operational screens', () => {
+  const returns = read('../src/features/purchasing/Returns.tsx');
+  const inventory = read('../src/features/inventory/index.tsx');
+  const receivables = read('../src/features/accounting/ReceivablesAging.tsx');
+  const investor = read('../src/features/accounting/InvestorContribution.tsx');
+  const salesAdmin = read('../src/features/sales-canvas/admin.tsx');
+  const salesPortal = read('../src/features/sales-canvas/portal.tsx');
+  const salesStock = read('../src/features/sales-canvas/portal/stock.tsx');
+  const salesReports = read('../src/features/sales-canvas/reports.tsx');
+
+  assert.match(returns, /Retur penjualan Sales/);
+  assert.doesNotMatch(returns, /Retur penjualan distributor|data-label="Distributor"/i);
+  assert.match(inventory, /Harga Sales/);
+  assert.doesNotMatch(inventory, /harga distributor|<th>Distributor<|data-label="Distributor"/i);
+  assert.match(receivables, /Umur Piutang Sales/);
+  assert.doesNotMatch(receivables, /"Distributor"|<th>Distributor</i);
+  assert.match(investor, /Penjualan Sales|Detail item Sales/);
+  assert.doesNotMatch(investor, /Distributor \/ Sales|Penjualan Distributor|Detail item Distributor/i);
+  assert.match(salesAdmin, /Akun Sales terdaftar|Harga Sales/);
+  assert.doesNotMatch(salesAdmin, /harga distributor|data-label="Distributor"/i);
+  assert.match(salesPortal, /Nota Laporan Penjualan Sales/);
+  assert.doesNotMatch(salesPortal, /Distributor:/);
+  assert.match(salesStock, /Harga Sales/);
+  assert.doesNotMatch(salesStock, /harga distributor/i);
+  assert.match(salesReports, /Pemeriksaan Laporan & Setoran Sales/);
+  assert.doesNotMatch(salesReports, /Periksa klaim distributor/i);
 });
